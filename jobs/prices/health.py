@@ -63,7 +63,8 @@ def check(conn: psycopg.Connection[Any]) -> Health:
     rows = conn.execute(
         "SELECT s.ticker, EXISTS (SELECT 1 FROM daily_prices d WHERE d.security_id = s.security_id"
         "                          AND d.session_date = %(d)s)"
-        " FROM securities s WHERE s.is_active AND s.first_listed_seen <= %(d)s - %(grace)s"
+        " FROM securities s WHERE s.is_active AND (s.first_listed_seen <= %(d)s - %(grace)s"
+        "  OR EXISTS (SELECT 1 FROM daily_prices p WHERE p.security_id = s.security_id))"
         " ORDER BY s.ticker",
         {"d": h.latest_session, "grace": NEW_LISTING_GRACE_DAYS},
     ).fetchall()

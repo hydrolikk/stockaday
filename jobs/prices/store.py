@@ -50,6 +50,49 @@ def upsert_bars(conn: psycopg.Connection[Any], ids: dict[str, int], bars: pd.Dat
     return n
 
 
+def load_full_history(
+    conn: psycopg.Connection[Any], security_id: int, bars: pd.DataFrame, cutoff: date
+) -> int:
+    """Replace a stock's history: weeks before `cutoff`'s week go straight to weekly_prices,
+    the rest to daily_prices. Writing old days to daily and moving them later would leave
+    millions of dead rows behind. Returns daily rows written."""
+    week_start = conn.execute("SELECT date_trunc('week', %s::date)::date", (cutoff,)).fetchone()
+    assert week_start is not None
+    conn.execute(
+        "CREATE TEMP TABLE IF NOT EXISTS _full (LIKE daily_prices INCLUDING DEFAULTS)"
+        " ON COMMIT DELETE ROWS"
+    )
+    conn.execute("DELETE FROM _full")
+    with conn.cursor().copy(
+        "COPY _full (security_id, session_date, open, high, low, close, volume) FROM STDIN"
+    ) as copy:
+        for r in records(bars):
+            vals = (float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"]))
+            if not all(math.isfinite(v) and v > 0 for v in vals):
+                continue
+            vol = int(r["volume"]) if pd.notna(r["volume"]) else 0
+            copy.write_row((security_id, r["session_date"], *vals, max(vol, 0)))
+    conn.execute(
+        """
+        INSERT INTO weekly_prices (security_id, week_end, open, high, low, close, volume)
+        SELECT security_id, max(session_date),
+               (array_agg(open ORDER BY session_date))[1], max(high), min(low),
+               (array_agg(close ORDER BY session_date DESC))[1], sum(volume)
+        FROM (SELECT DISTINCT ON (session_date) * FROM _full ORDER BY session_date) f
+        WHERE session_date < %s
+        GROUP BY security_id, date_trunc('week', session_date)
+        """,
+        (week_start[0],),
+    )
+    cur = conn.execute(
+        "INSERT INTO daily_prices SELECT DISTINCT ON (session_date) * FROM _full"
+        " WHERE session_date >= %s ORDER BY session_date",
+        (week_start[0],),
+    )
+    conn.execute("DELETE FROM _full")
+    return cur.rowcount
+
+
 def upsert_actions(
     conn: psycopg.Connection[Any], ids: dict[str, int], actions: pd.DataFrame
 ) -> None:

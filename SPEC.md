@@ -253,8 +253,8 @@ job_runs (run_id bigserial PK, job text, started_at timestamptz, finished_at tim
 
 | Table | Estimate |
 |---|---|
-| `daily_prices` (about 2,300 stocks × 5 years, including index) | ~260 MB |
-| `weekly_prices` (older history) | ~100 MB |
+| `daily_prices` (about 2,300 stocks × 5 years, including index) | ~260 MB (measured: 175 MB for 1,863 stocks) |
+| `weekly_prices` (older history) | ~100 MB (measured: 146 MB) |
 | `filings` (10 years) | ~100 MB |
 | `news_articles` (3 years, capped) | ~150 MB |
 | Everything else | <50 MB |
@@ -297,6 +297,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   - Order: stocks with `needs_full_refetch = true` first.
   - Resumable: progress lives in `price_fetch_status`, so it can stop at any point and continue.
   - Recommendation: run it **from your own computer**, because home IP addresses are rarely blocked by Yahoo. Run it against the local database, then copy to Neon with `pg_dump`/`pg_restore` in M8.
+  - Old history is written straight to `weekly_prices`; it never passes through `daily_prices`, which would leave millions of dead rows (measured: 1.9 GB before the fix, 343 MB after).
+  - Bars for a session that is still trading (before 17:00 New York time) are never stored.
 - **Nightly:**
   1. Retry last night's failed stocks first.
   2. Fetch every active stock from `last_success_session − 5 sessions` to today, upserting rows. Re-fetching a few days corrects late revisions.

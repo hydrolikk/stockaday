@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pandas as pd
@@ -10,7 +10,13 @@ import psycopg
 import pytest
 
 from jobs.prices import store
-from jobs.prices.service import BENCHMARK, RunConfig, fetch_with_retry, run
+from jobs.prices.service import (
+    BENCHMARK,
+    RunConfig,
+    fetch_with_retry,
+    run,
+    unfinished_session,
+)
 from jobs.tests.fake_prices import FakePriceProvider, synthetic_bars
 
 TODAY = date(2026, 12, 11)  # a Friday
@@ -231,3 +237,48 @@ def test_invalid_rows_are_skipped(conn: psycopg.Connection[Any]) -> None:
     rows.loc[2, "low"] = 0.0
     with conn.transaction():
         assert store.upsert_bars(conn, ids, rows) == 1
+
+
+@pytest.mark.parametrize(
+    "utc,expected",
+    [
+        ("2026-12-14T19:00", date(2026, 12, 14)),  # 14:00 in New York (EST): still trading
+        ("2026-12-14T22:30", None),  # 17:30 EST: final
+        ("2026-07-01T20:30", date(2026, 7, 1)),  # 16:30 EDT: inside the margin
+        ("2026-07-01T21:30", None),  # 17:30 EDT
+        ("2026-12-15T03:00", None),  # 22:00 EST on the 14th
+    ],
+)
+def test_unfinished_session(utc: str, expected: date | None) -> None:
+    now = datetime.fromisoformat(utc).replace(tzinfo=UTC)
+    assert unfinished_session(now) == expected
+
+
+def test_running_during_market_hours_skips_todays_partial_bar(
+    conn: psycopg.Connection[Any],
+) -> None:
+    ids = add_securities(conn, "KO")
+    p = provider("KO", start="2026-11-01")
+    during = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)  # 13:00 New York
+    run(conn, p, cfg("backfill"), TODAY, now=during)
+    last = count(
+        conn, "SELECT max(session_date) FROM daily_prices WHERE security_id = %s", ids["KO"]
+    )
+    assert last == date(2026, 12, 10)
+    assert count(conn, "SELECT max(session_date) FROM benchmark_prices") == date(2026, 12, 10)
+    # After the close, tonight's run picks the day up.
+    run(conn, p, cfg("nightly"), TODAY)
+    assert count(conn, "SELECT max(session_date) FROM daily_prices") == TODAY
+
+
+def test_full_history_leaves_no_dead_rows(conn: psycopg.Connection[Any]) -> None:
+    add_securities(conn, "KO")
+    run(conn, provider("KO", start="2010-01-01"), cfg("backfill"), TODAY)
+    conn.commit()
+    deleted = count(
+        conn,
+        "SELECT n_tup_del + n_tup_upd FROM pg_stat_xact_user_tables WHERE relname = 'daily_prices'",
+    )
+    assert deleted in (0, None)
+    weeks = count(conn, "SELECT count(*) FROM weekly_prices")
+    assert 600 < weeks < 620  # 2010-01 .. 2021-11, one row per week

@@ -38,7 +38,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     today = args.date or datetime.now(UTC).date()
     with db.connect() as conn, db.job_run(conn, f"prices_{args.mode}") as job:
-        result = run(conn, YahooPriceProvider(), cfg, today)
+        now = datetime.now(UTC) if args.date is None else None
+        result = run(conn, YahooPriceProvider(), cfg, today, now=now)
         job.stats = result.stats()
         if result.failed:
             job.status = "partial"

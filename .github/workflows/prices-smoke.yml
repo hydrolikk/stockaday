@@ -39,9 +39,10 @@ jobs:
           uv run --project jobs python -m jobs.prices backfill
           --limit ${{ inputs.limit }} --pause 2 4
       - name: Nightly update of the same sample
-        run: >-
-          uv run --project jobs python -m jobs.prices nightly
-          --limit ${{ inputs.limit }} --pause 2 4
+        run: |
+          TICKERS=$(psql -h localhost -U postgres -d tickerday -Atc \
+            "SELECT string_agg(s.ticker, ',') FROM price_fetch_status f JOIN securities s USING (security_id)")
+          uv run --project jobs python -m jobs.prices nightly --tickers "$TICKERS" --pause 2 4
       - name: Fail if any stock failed
         run: >-
           psql -h localhost -U postgres -d tickerday -v ON_ERROR_STOP=1 -c

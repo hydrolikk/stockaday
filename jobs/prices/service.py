@@ -12,8 +12,10 @@ import random
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from datetime import time as dtime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import psycopg
@@ -27,6 +29,33 @@ log = logging.getLogger(__name__)
 BENCHMARK = "^GSPC"
 LOOKBACK_DAYS = 10  # re-fetch ~5 sessions to pick up late corrections
 MAX_FULL_PER_NIGHT = 200
+NEW_YORK = ZoneInfo("America/New_York")
+SESSION_FINAL_AFTER = dtime(17, 0)  # NY time; the close is 16:00, plus a margin
+
+
+def unfinished_session(now: datetime) -> date | None:
+    """The New York date whose bar is still forming at `now` (UTC), if any.
+
+    Running while the market is open (e.g. a backfill in the afternoon) would otherwise
+    store a partial bar, with an open outside the day's high/low so far."""
+    ny = now.astimezone(NEW_YORK)
+    return ny.date() if ny.time() < SESSION_FINAL_AFTER else None
+
+
+@dataclass
+class FinishedSessionsOnly:
+    """Wraps a provider and drops bars of the session that is still trading at `now`."""
+
+    inner: PriceProvider
+    now: datetime
+    name: str = "finished-sessions"
+
+    def fetch(self, symbols: Sequence[str], start: date | None, end: date | None) -> PriceBatch:
+        batch = self.inner.fetch(symbols, start, end)
+        day = unfinished_session(self.now)
+        if day is not None and not batch.bars.empty:
+            batch.bars = batch.bars[batch.bars["session_date"] != day]
+        return batch
 
 
 @dataclass
@@ -174,7 +203,12 @@ def run(
     cfg: RunConfig,
     today: date,
     sleep: Callable[[float], None] = time.sleep,
+    now: datetime | None = None,
 ) -> RunResult:
+    """`now` (UTC) decides which session is still trading; default: after `today`'s close."""
+    if now is None:
+        now = datetime.combine(today + timedelta(days=1), dtime(4, 0), tzinfo=UTC)
+    provider = FinishedSessionsOnly(provider, now)
     result = RunResult()
     result.benchmark_rows = update_benchmark(conn, provider, today, cfg, sleep)
     cutoff = store.daily_cutoff(latest_session(conn) or today)
@@ -235,9 +269,8 @@ def run(
                     continue
                 store.clear_history(conn, t.security_id)
                 bars = batch.bars[batch.bars["symbol"] == t.ticker]
-                result.rows_written += store.upsert_bars(conn, ids, bars)
+                result.rows_written += store.load_full_history(conn, t.security_id, bars, cutoff)
                 store.upsert_actions(conn, ids, batch.actions[batch.actions["symbol"] == t.ticker])
-                store.compact(conn, cutoff, [t.security_id])
                 store.record_success(conn, t.security_id, full=True)
                 result.full_ok.append(t.ticker)
         log.info("full history: %d stocks done", len(result.full_ok))

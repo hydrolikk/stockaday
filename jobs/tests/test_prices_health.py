@@ -78,3 +78,10 @@ def test_sanity_checks(conn: psycopg.Connection[Any]) -> None:
 
 def test_no_benchmark_fails(conn: psycopg.Connection[Any]) -> None:
     assert not health.check(conn).ok
+
+
+def test_stocks_first_seen_today_count_once_they_have_prices(conn: psycopg.Connection[Any]) -> None:
+    setup(conn, 5, 5)
+    conn.execute("UPDATE securities SET first_listed_seen = %s", (DAY,))
+    h = health.check(conn)
+    assert h.expected == 5 and h.coverage == 1.0
