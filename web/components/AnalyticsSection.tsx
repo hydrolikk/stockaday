@@ -182,7 +182,7 @@ export function AnalyticsSection({ analytics, ticker, events, daily }: {
             <>
               <Figures items={[
                 { label: "Spikes (1 year)", value: String(vol.spikes), testId: "vol-spikes" },
-                { label: "Explained by a filing", value: vol.spikes ? formatShare(vol.share_explained, 0) : "—",
+                { label: "Explained by an event", value: vol.spikes ? formatShare(vol.share_explained, 0) : "—",
                   testId: "vol-explained", note: vol.spikes ? `${vol.explained} of ${vol.spikes}` : undefined },
               ]} />
               {spikes.length === 0 ? (
@@ -204,13 +204,13 @@ export function AnalyticsSection({ analytics, ticker, events, daily }: {
                           ))}
                         </ul>
                       ) : (
-                        <span className={styles.unexplained}>No filing that day or the day before</span>
+                        <span className={styles.unexplained}>No filing or headline that day or the day before</span>
                       )}
                     </li>
                   ))}
                 </ul>
               )}
-              <p className={styles.fine}>Spikes are also marked as grey ticks under the price chart.</p>
+              <p className={styles.fine}>Explained: a filing or a headline that day or the day before. Spikes are also marked as grey ticks under the price chart.</p>
             </>
           )}
         </Card>

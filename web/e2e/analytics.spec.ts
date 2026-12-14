@@ -46,7 +46,7 @@ test.describe("M6: analytics", () => {
     await expect(spikes.first()).toContainText("Earnings release");
     const june = spikes.filter({ hasText: "15 Jun 2026" });
     await expect(june).toHaveAttribute("data-explained", "0");
-    await expect(june).toContainText("No filing that day or the day before");
+    await expect(june).toContainText("No filing or headline that day or the day before");
 
     // The same spikes as grey ticks under the price chart (1Y range).
     const chart = page.getByTestId("price-chart");

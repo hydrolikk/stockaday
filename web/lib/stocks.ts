@@ -165,3 +165,26 @@ export async function getAnalytics(id: number): Promise<Analytics | null> {
   if (!rows.length) return null;
   return { asOf: rows[0].as_of, metrics: rows[0].metrics, series: rows[0].series };
 }
+
+/** News headlines (red dots, SPEC §2.4): only headline, source, time and link are stored. */
+export async function getNewsEvents(id: number): Promise<ChartEvent[]> {
+  const rows = await sql<{
+    article_id: string; published_at: Date; session: string; headline: string; source: string;
+    url: string;
+  }[]>`
+    SELECT article_id::text, published_at, session_date::text AS session, headline, source, url
+    FROM news_articles WHERE security_id = ${id}
+    ORDER BY published_at DESC`;
+  return rows.map((r) => ({
+    id: `news-${r.article_id}`, kind: "news", session: r.session,
+    at: r.published_at.toISOString(), label: "News", title: r.headline, source: r.source,
+    url: r.url, earnings: false,
+  }));
+}
+
+/** The first date news has been fetched from for this stock (the red dots' window), or null. */
+export async function getNewsFrom(id: number): Promise<string | null> {
+  const rows = await sql<{ from: string | null }[]>`
+    SELECT backfilled_from::text AS from FROM news_fetch_status WHERE security_id = ${id}`;
+  return rows[0]?.from ?? null;
+}
