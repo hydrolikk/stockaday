@@ -257,6 +257,7 @@ job_runs (run_id bigserial PK, job text, started_at timestamptz, finished_at tim
 | `weekly_prices` (older history) | ~100 MB (measured: 146 MB) |
 | `filings` (10 years) | ~100 MB |
 | `news_articles` (3 years, capped) | ~150 MB |
+| `analytics_latest` + `sector_index` | ~20 MB (measured on a synthetic 2,500-stock universe: 16 MB + 1.7 MB) |
 | Everything else | <50 MB |
 | **Total** | **~650 MB** |
 
@@ -509,6 +510,15 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
   - A list of spike days with their events
 
   Spikes are also drawn as small grey ticks under the chart.
+
+**Implementation choices (M6)**, where the definitions above leave room:
+- A dividend whose ex-date has no price for the stock is counted on its next priced session.
+- Series are aligned on the `^GSPC` sessions. A session where the stock has no price leaves the returns into and out of it missing, rather than spreading the move over the gap.
+- Beta, ρ and R² need at least 200 joint observations among the last 252 sessions, like volatility.
+- The sector index starts at 100 on the session before its first return (with 0 constituents there).
+- Percentile = 100 × (others lower + ½ × others equal) / others, over the sector's other active stocks with a YTD return.
+- The earnings-day multiple's normal days are the sessions of the last 3 years (up to the latest) that are not earnings sessions.
+- The job stores, per active stock, one `analytics_latest` row: `metrics` (the card numbers and a `status` per card) and `series` (earnings bars, the YTD lines rebased to 100, the weekly drawdown and the spike days). `sector_index` is rewritten in full each run. Rows of delisted stocks are left as they were.
 
 ### 6.4 Later (not v1)
 - **Event study:** cumulative abnormal return over [−5, +5] sessions around filings. The market model `r = α + β r^M` is fitted on the 250 sessions from t−260 to t−11.

@@ -1,0 +1,408 @@
+"""The analytics job (SPEC §6.3): metrics 1-5 for every active stock, and sector_index.
+
+Everything is loaded once (COPY to CSV, then pandas), computed per stock in memory and
+written back with COPY: about 3 million price rows for the whole universe.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import math
+import time
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+import pandas as pd
+import psycopg
+
+from jobs.analytics import metrics as m
+
+NO_SECTOR = {None, "", "Unclassified"}
+
+
+@dataclass
+class AnalyticsResult:
+    stocks: int = 0
+    written: int = 0
+    without_prices: int = 0
+    sectors: int = 0
+    exclusions: list[tuple[str, str, float]] = field(default_factory=list)
+    status: dict[str, Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
+    seconds: float = 0.0
+
+    def stats(self) -> dict[str, Any]:
+        return {
+            "stocks": self.stocks,
+            "written": self.written,
+            "without_prices": self.without_prices,
+            "sectors": self.sectors,
+            "exclusions": len(self.exclusions),
+            "exclusion_sample": self.exclusions[:20],
+            "status": {k: dict(v) for k, v in self.status.items()},
+            "seconds": round(self.seconds, 1),
+        }
+
+
+# --- loading --------------------------------------------------------------------------------
+
+
+def _frame(
+    conn: psycopg.Connection[Any], query: str, columns: list[str], dates: list[str]
+) -> pd.DataFrame:
+    buf = io.BytesIO()
+    with conn.cursor().copy(f"COPY ({query}) TO STDOUT WITH (FORMAT csv)") as cp:
+        for chunk in cp:
+            buf.write(chunk)
+    buf.seek(0)
+    if not buf.getbuffer().nbytes:
+        return pd.DataFrame(
+            {c: pd.Series(dtype="datetime64[ns]" if c in dates else object) for c in columns}
+        )
+    return pd.read_csv(buf, names=columns, parse_dates=dates)
+
+
+@dataclass
+class Inputs:
+    calendar: pd.DatetimeIndex
+    market: pd.Series
+    securities: pd.DataFrame
+    prices: pd.DataFrame
+    actions: pd.DataFrame
+    filings: pd.DataFrame
+
+
+def load(conn: psycopg.Connection[Any]) -> Inputs:
+    bench = _frame(
+        conn,
+        "SELECT session_date, close FROM benchmark_prices"
+        " WHERE symbol = '^GSPC' ORDER BY session_date",
+        ["d", "close"],
+        ["d"],
+    )
+    securities = _frame(
+        conn,
+        "SELECT security_id, ticker, sector, is_active, cik, is_foreign_filer FROM securities",
+        ["id", "ticker", "sector", "active", "cik", "foreign"],
+        [],
+    )
+    for col in ("active", "foreign"):
+        securities[col] = securities[col].astype(str).eq("t")
+    prices = _frame(
+        conn,
+        "SELECT security_id, session_date, close, volume FROM daily_prices"
+        " ORDER BY security_id, session_date",
+        ["id", "d", "close", "volume"],
+        ["d"],
+    )
+    actions = _frame(
+        conn,
+        "SELECT security_id, ex_date, action, value FROM corporate_actions",
+        ["id", "d", "action", "value"],
+        ["d"],
+    )
+    filings = _frame(
+        conn,
+        "SELECT cik, session_date, is_earnings FROM filings"
+        " WHERE NOT is_amendment AND session_date IS NOT NULL",
+        ["cik", "d", "earnings"],
+        ["d"],
+    )
+    filings["earnings"] = filings["earnings"].astype(str).eq("t")
+    calendar = pd.DatetimeIndex(bench["d"])
+    return Inputs(
+        calendar,
+        pd.Series(bench["close"].to_numpy(float), index=calendar),
+        securities,
+        prices,
+        actions,
+        filings,
+    )
+
+
+# --- output helpers -------------------------------------------------------------------------
+
+
+def num(x: Any, digits: int = 6) -> float | None:
+    """Rounded to `digits` significant digits; None for NaN/inf/None."""
+    if x is None:
+        return None
+    try:
+        f = float(x)
+    except (TypeError, ValueError):
+        return None
+    return float(f"{f:.{digits}g}") if math.isfinite(f) else None
+
+
+def day(t: Any) -> str | None:
+    return None if t is None or pd.isna(t) else pd.Timestamp(t).date().isoformat()
+
+
+# --- per stock ------------------------------------------------------------------------------
+
+
+@dataclass
+class StockWork:
+    sid: int
+    ticker: str
+    sector: str | None
+    tr: pd.Series  # own dates
+    metrics: dict[str, Any]
+    series: dict[str, Any]
+    ytd: float
+
+
+def _per_stock(
+    inp: Inputs,
+    sec: Any,
+    g: pd.DataFrame,
+    divs: pd.Series,
+    events: pd.DataFrame,
+    rm: pd.Series,
+    y0: pd.Timestamp | None,
+    today: date,
+    sigma_market: float,
+) -> tuple[pd.Series, StockWork | None]:
+    close = pd.Series(g["close"].to_numpy(float), index=pd.DatetimeIndex(g["d"]))
+    volume = pd.Series(g["volume"].to_numpy(float), index=close.index)
+    tr = m.total_return_index(close, divs)
+    r = m.simple_returns(m.on_calendar(tr, inp.calendar))
+    if not sec.active:
+        return r, None
+    latest = inp.calendar[-1]
+    metrics: dict[str, Any] = {}
+    series: dict[str, Any] = {}
+
+    # 1. Earnings reaction
+    if sec.foreign:
+        metrics["earnings"] = {"status": "foreign"}
+    elif pd.isna(sec.cik) or events.empty:
+        metrics["earnings"] = {"status": "no_filings"}
+    else:
+        er = m.earnings_reaction(r, rm, list(events.loc[events["earnings"], "d"]), latest)
+        metrics["earnings"] = {
+            k: (num(er[k]) if k not in ("status", "n") else er[k])
+            for k in (
+                "status",
+                "n",
+                "mean_r",
+                "mean_abs_r",
+                "mean_ar",
+                "mean_abs_ar",
+                "share_up",
+                "multiple",
+                "normal_mean_abs_r",
+            )
+            if k in er
+        }
+        series["earnings"] = [[day(e.session), num(e.r), num(e.rm)] for e in er["events"]]
+
+    # 2. Volatility and beta
+    sigma, obs = m.annual_volatility(m.log_returns(r))
+    b = m.beta(r, rm)
+    metrics["volatility"] = {
+        "status": "ok" if math.isfinite(sigma) else "insufficient",
+        "obs": obs,
+        "sigma": num(sigma),
+        "sigma_market": num(sigma_market),
+        "beta": num(b.beta),
+        "rho": num(b.rho),
+        "r2": num(b.r2),
+        "beta_obs": b.obs,
+    }
+
+    # 3. Year to date (the sector part is filled in once every stock is done)
+    status, ytd = m.ytd_return(tr, y0)
+    if today.year > latest.year:
+        status, ytd = "no_session_yet", math.nan
+    metrics["ytd"] = {"status": status, "y0": day(y0), "stock": num(ytd)}
+
+    # 4. Drawdown
+    dd = m.drawdown(tr)
+    if dd["status"] == "ok":
+        metrics["drawdown"] = {
+            "status": "ok",
+            "from": day(dd["from"]),
+            "max_dd": num(dd["max_dd"]),
+            "peak": day(dd["peak"]),
+            "trough": day(dd["trough"]),
+            "recovery": day(dd["recovery"]),
+            "current": num(dd["current"]),
+        }
+        weekly = m.weekly_last(dd["dd"])
+        if weekly.index[-1] != dd["dd"].index[-1]:
+            weekly = pd.concat([weekly, dd["dd"].iloc[-1:]])
+        series["drawdown"] = [[day(t), num(v, 4)] for t, v in weekly.items()]
+    else:
+        metrics["drawdown"] = {"status": "no_data"}
+
+    # 5. Volume spikes
+    event_days = set(events["d"]) if not events.empty else set()
+    vs = m.volume_spikes(m.on_calendar(volume, inp.calendar), event_days)
+    metrics["volume"] = {
+        "status": vs["status"],
+        "sessions": vs["sessions"],
+        "spikes": len(vs["spikes"]),
+        "explained": vs.get("explained", 0),
+        "share_explained": num(vs.get("share_explained")),
+    }
+    series["spikes"] = [[day(t), num(z, 4), int(v), int(why)] for t, z, v, why in vs["spikes"]]
+
+    return r, StockWork(
+        int(sec.id),
+        str(sec.ticker),
+        None if sec.sector in NO_SECTOR or pd.isna(sec.sector) else sec.sector,
+        tr,
+        metrics,
+        series,
+        ytd,
+    )
+
+
+# --- the run --------------------------------------------------------------------------------
+
+
+def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
+    started = time.monotonic()
+    result = AnalyticsResult()
+    inp = load(conn)
+    if len(inp.calendar) < 2:
+        raise RuntimeError("no S&P 500 sessions in benchmark_prices: run jobs.prices first")
+    latest = inp.calendar[-1]
+    rm = m.simple_returns(inp.market)
+    sigma_market, _ = m.annual_volatility(m.log_returns(rm))
+    y0 = m.year_start(inp.calendar, latest)
+
+    divs = {
+        sid: pd.Series(g["value"].to_numpy(float), index=pd.DatetimeIndex(g["d"]))
+        for sid, g in inp.actions[inp.actions["action"] == "dividend"].groupby("id")
+    }
+    split_rows = inp.actions[inp.actions["action"] == "split"]
+    splits = {
+        (int(sid), pd.Timestamp(d))
+        for sid, d in zip(split_rows["id"], split_rows["d"], strict=True)
+    }
+    by_cik = {int(float(str(c))): g for c, g in inp.filings.groupby("cik")}
+    no_events = inp.filings.iloc[:0]
+    empty_divs = pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    securities = inp.securities.set_index("id", drop=False)
+    result.stocks = int(securities["active"].sum())
+
+    returns_by_sector: dict[str, dict[int, pd.Series]] = defaultdict(dict)
+    work: list[StockWork] = []
+    priced: set[int] = set()
+    for key, g in inp.prices.groupby("id", sort=False):
+        sid = int(str(key))
+        if sid not in securities.index:
+            continue
+        priced.add(sid)
+        sec = securities.loc[sid]
+        cik = sec["cik"]
+        events = by_cik.get(int(float(str(cik))), no_events) if not pd.isna(cik) else no_events
+        r, w = _per_stock(
+            inp, sec, g, divs.get(sid, empty_divs), events, rm, y0, today, sigma_market
+        )
+        if not (pd.isna(sec.sector) or sec.sector in NO_SECTOR):
+            returns_by_sector[str(sec.sector)][sid] = r
+        if w is not None:
+            work.append(w)
+    result.without_prices = int(
+        securities.loc[securities["active"], "id"].map(lambda i: i not in priced).sum()
+    )
+
+    # Sector indices, then each stock's sector comparison.
+    tickers = securities["ticker"].to_dict()
+    levels: dict[str, pd.Series] = {}
+    index_rows: list[tuple[str, date, float, int]] = []
+    for sector, rets in sorted(returns_by_sector.items()):
+        si = m.sector_index(rets, inp.calendar, splits)
+        levels[sector] = si.level
+        result.exclusions += [
+            (tickers.get(sid, str(sid)), day(t) or "", round(x, 4)) for sid, t, x in si.exclusions
+        ]
+        index_rows += [
+            (sector, pd.Timestamp(t).date(), float(v), int(n))
+            for t, v, n in zip(
+                si.level.index, si.level.to_numpy(float), si.n.to_numpy(), strict=True
+            )
+        ]
+    result.sectors = len(levels)
+
+    ytd_by_sector: dict[str, list[float]] = defaultdict(list)
+    for w in work:
+        if w.sector and math.isfinite(w.ytd):
+            ytd_by_sector[w.sector].append(w.ytd)
+    for w in work:
+        _sector_part(w, levels.get(w.sector) if w.sector else None, y0, ytd_by_sector)
+        for card, values in w.metrics.items():
+            result.status[card][values["status"]] += 1
+
+    _write(conn, latest.date(), work, index_rows)
+    result.written = len(work)
+    result.seconds = time.monotonic() - started
+    return result
+
+
+def _sector_part(
+    w: StockWork,
+    level: pd.Series | None,
+    y0: pd.Timestamp | None,
+    ytd_by_sector: dict[str, list[float]],
+) -> None:
+    ytd = w.metrics["ytd"]
+    ytd["sector"] = w.sector
+    if ytd["status"] != "ok" or y0 is None:
+        return
+    base_stock = m.value_at(w.tr, y0)
+    stock_line = w.tr.loc[w.tr.index >= y0] / base_stock * 100.0
+    if level is None or level.loc[:y0].empty:
+        ytd["sector_status"] = "no_sector" if level is None else "no_index"
+        w.series["ytd"] = [[day(t), num(v, 5), None] for t, v in stock_line.items()]
+        return
+    base_sector = m.value_at(level, y0)
+    sector_line = level.loc[level.index >= y0] / base_sector * 100.0
+    sector_ytd = float(level.iloc[-1] / base_sector - 1.0)
+    others = list(ytd_by_sector[w.sector or ""])
+    others.remove(w.ytd)
+    pct, peers = m.percentile_rank(w.ytd, others)
+    ytd.update(
+        sector_status="ok",
+        sector_ytd=num(sector_ytd),
+        diff_pp=num((w.ytd - sector_ytd) * 100.0),
+        percentile=num(pct, 3),
+        peers=peers,
+    )
+    both = pd.concat([stock_line.rename("s"), sector_line.rename("x")], axis=1)
+    w.series["ytd"] = [[day(t), num(row.s, 5), num(row.x, 5)] for t, row in both.iterrows()]
+
+
+def _write(
+    conn: psycopg.Connection[Any],
+    as_of: date,
+    work: list[StockWork],
+    index_rows: list[tuple[str, date, float, int]],
+) -> None:
+    with conn.transaction():
+        conn.execute(
+            "DELETE FROM analytics_latest WHERE security_id = ANY(%s)", ([w.sid for w in work],)
+        )
+        with conn.cursor().copy(
+            "COPY analytics_latest (security_id, as_of_session, metrics, series) FROM STDIN"
+        ) as cp:
+            for w in work:
+                cp.write_row(
+                    (
+                        w.sid,
+                        as_of,
+                        json.dumps(w.metrics, allow_nan=False),
+                        json.dumps(w.series, allow_nan=False),
+                    )
+                )
+        conn.execute("DELETE FROM sector_index")
+        with conn.cursor().copy(
+            "COPY sector_index (sector, session_date, level, n_constituents) FROM STDIN"
+        ) as cp:
+            for row in index_rows:
+                cp.write_row(row)

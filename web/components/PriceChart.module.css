@@ -26,3 +26,6 @@
   .range { min-width: 40px; padding: 4px 6px; }
   .rangeChange { margin-left: 0; }
 }
+.legendSpikeItem { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; }
+.legendSpikeItem:first-child { margin-left: 0; }
+.legendSpike { display: inline-block; width: 2px; height: 10px; border-radius: 1px; background: var(--spike-tick); }

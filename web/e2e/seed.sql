@@ -1,6 +1,7 @@
 -- Deterministic e2e data (fake prices; never real market data, the repo is public).
 -- KO: weekly bars 1962-01-05 .. 2021-11-05, daily bars 2021-11-08 .. 2026-12-11 (weekdays).
 -- META: renamed from FB on 2022-06-09. OLDCO: delisted 2025-06-30.
+-- M6: a moving S&P 500, KO volume spikes and dividends for the analytics cards.
 -- M4: fake SEC filings and XBRL facts for KO; BRK.A/BRK.B (one CIK, multi-class) and FRGN
 -- (a 20-F filer) for the "n/a" cases. key_stats is then computed by the real jobs.stats.
 INSERT INTO securities (security_id, ticker, name, cik, sector, first_listed_seen) VALUES
@@ -38,9 +39,38 @@ CROSS JOIN LATERAL (SELECT round((60 + 10 * sin((d::date - '2021-11-08')::float 
 WHERE extract(isodow FROM d) < 6;
 
 -- The S&P 500 index defines the sessions (the pick's "price in the last 5 sessions" rule).
+-- M6: it wiggles (trend + slow wave + day-to-day noise from fast sines) so beta is defined.
 INSERT INTO benchmark_prices (symbol, session_date, close)
-SELECT '^GSPC', d::date, 4000 FROM generate_series('2021-11-08'::date, '2026-12-11'::date, interval '1 day') AS d
+SELECT '^GSPC', d::date,
+       round((4000 * exp(0.0002 * n + 0.05 * sin(n / 37.0)
+                         + 0.008 * sin(n * 2.3) + 0.006 * sin(n * 5.1 + 1)))::numeric, 2)
+FROM generate_series('2021-11-08'::date, '2026-12-11'::date, interval '1 day') AS d
+CROSS JOIN LATERAL (SELECT (d::date - '2021-11-08')::float AS n) AS k
 WHERE extract(isodow FROM d) < 6;
+
+-- M6 analytics: KO moves with the market's day-to-day noise at about 0.6x plus noise of its
+-- own; KOF (its only sector peer) with other noise. Small moves (a few %), so the fixed points
+-- below still hold.
+UPDATE daily_prices SET
+  close = round((close * exp(0.6 * (0.008 * sin(n * 2.3) + 0.006 * sin(n * 5.1 + 1))
+                             + 0.007 * sin(n * 3.7 + 2)))::numeric, 2)
+FROM (SELECT session_date AS sd, (session_date - '2021-11-08')::float AS n FROM benchmark_prices) k
+WHERE security_id = 1 AND session_date = k.sd;
+UPDATE daily_prices SET
+  close = round((close * exp(1.1 * (0.008 * sin(n * 2.3)) + 0.009 * sin(n * 4.4 + 0.5)
+                             - n / 4000))::numeric, 2)
+FROM (SELECT session_date AS sd, (session_date - '2021-11-08')::float AS n FROM benchmark_prices) k
+WHERE security_id = 7 AND session_date = k.sd;
+UPDATE daily_prices SET open = close, high = close + 1, low = close - 1 WHERE security_id IN (1, 7);
+-- Volume spikes: KO trades 30M shares on each earnings day of the last year (explained by the
+-- 8-K) and 28M on 15 Jun 2026, a day without a filing (unexplained).
+UPDATE daily_prices SET volume = 30000000
+  WHERE security_id = 1 AND session_date IN ('2026-01-27', '2026-04-27', '2026-07-27', '2026-10-27');
+UPDATE daily_prices SET volume = 28000000 WHERE security_id = 1 AND session_date = '2026-06-15';
+-- Quarterly KO dividends (so total return differs from price).
+INSERT INTO corporate_actions (security_id, ex_date, action, value)
+SELECT 1, d::date + CASE extract(isodow FROM d) WHEN 6 THEN 2 WHEN 7 THEN 1 ELSE 0 END, 'dividend', 0.5
+FROM generate_series('2021-12-14'::date, '2026-11-14'::date, interval '3 months') AS d;
 
 -- Search ranks ties by dollar volume: like the real ones, BRK.A and KOF trade far less than
 -- BRK.B and KO.
@@ -51,6 +81,7 @@ UPDATE daily_prices SET volume = volume / 20 WHERE security_id = 7;
 UPDATE daily_prices SET close = 94.18, open = 94.93, high = 95.65, low = 94.13, volume = 15074500
   WHERE security_id = 1 AND session_date = '2026-12-11';
 UPDATE daily_prices SET close = 95.18 WHERE security_id = 1 AND session_date = '2026-12-10';
+UPDATE daily_prices SET close = 85.00 WHERE security_id = 1 AND session_date = '2026-12-09'; -- past pick of 10 Dec
 UPDATE daily_prices SET high = 120.50 WHERE security_id = 1 AND session_date = '2026-03-02';
 UPDATE daily_prices SET low = 40.25 WHERE security_id = 1 AND session_date = '2026-07-15';
 -- Outside the 52-week window: must not count.

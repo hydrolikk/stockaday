@@ -1,3 +1,4 @@
+import Link from "next/link";
 import styles from "./SiteFooter.module.css";
 
 // Attributions and disclaimer (SPEC §2.6).
@@ -7,7 +8,8 @@ export function SiteFooter() {
       <div className="container">
         <p className={styles.disclaimer}>
           For informational and educational purposes only. Not investment advice. Data may be
-          delayed, incomplete or inaccurate.
+          delayed, incomplete or inaccurate.{" "}
+          <Link href="/about">How the analytics are calculated</Link>
         </p>
         <ul className={styles.sources}>
           <li>Price data: Yahoo Finance</li>

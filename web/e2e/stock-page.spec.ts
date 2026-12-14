@@ -77,7 +77,7 @@ test.describe("KO page", () => {
 
   test("chart draws and the data table matches", async ({ page }) => {
     await expect(page.locator("[data-testid=price-chart] canvas").first()).toBeVisible();
-    await page.getByText("Data table", { exact: true }).click();
+    await page.getByRole("region", { name: "Price history of KO" }).getByText("Data table", { exact: true }).click();
     await expect(page.getByRole("table", { name: /KO closing prices/ }).getByRole("row").nth(1)).toContainText("94.18");
   });
 

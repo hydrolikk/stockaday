@@ -1,0 +1,178 @@
+"""The analytics job end to end on a small seeded database."""
+
+from __future__ import annotations
+
+import json
+from datetime import date, timedelta
+from typing import Any
+
+import numpy as np
+import psycopg
+import pytest
+
+from jobs.analytics.service import run
+
+SESSIONS = [date(2025, 1, 1) + timedelta(days=i) for i in range(560)]
+SESSIONS = [d for d in SESSIONS if d.weekday() < 5]  # 2025-01-01 .. mid 2026
+LATEST = SESSIONS[-1]
+TODAY = LATEST + timedelta(days=1)
+rng = np.random.default_rng(7)
+MARKET = 5000 * np.cumprod(1 + rng.normal(0.0004, 0.01, len(SESSIONS)))
+
+
+def seed(conn: psycopg.Connection[Any]) -> None:
+    stocks = [  # id, ticker, sector, active, cik, foreign
+        (1, "AAA", "Consumer Staples", True, 100, False),
+        (2, "BBB", "Consumer Staples", True, None, False),
+        (3, "OLD", "Consumer Staples", False, None, False),  # delisted mid-way
+        (4, "FOR", "Technology", True, 400, True),
+        (5, "NEW", "Technology", True, None, False),  # listed this year
+    ]
+    with conn.transaction():
+        for sid, t, sector, active, cik, foreign in stocks:
+            conn.execute(
+                "INSERT INTO securities (security_id, ticker, name, sector, is_active, delisted_on,"
+                " cik, is_foreign_filer, first_listed_seen) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                (
+                    sid,
+                    t,
+                    f"{t} Inc.",
+                    sector,
+                    active,
+                    None if active else SESSIONS[300],
+                    cik,
+                    foreign,
+                    SESSIONS[0],
+                ),
+            )
+        with conn.cursor().copy("COPY benchmark_prices FROM STDIN") as cp:
+            for d, v in zip(SESSIONS, MARKET, strict=True):
+                cp.write_row(("^GSPC", d, float(v)))
+        with conn.cursor().copy(
+            "COPY daily_prices (security_id, session_date, open, high, low, close, volume)"
+            " FROM STDIN"
+        ) as cp:
+            for sid, beta in ((1, 0.5), (2, 1.5), (3, 1.0), (4, 1.0), (5, 1.0)):
+                price = 50.0
+                for i, d in enumerate(SESSIONS):
+                    if i:
+                        price *= 1 + beta * (MARKET[i] / MARKET[i - 1] - 1) + rng.normal(0, 0.004)
+                    if (sid == 3 and i > 300) or (sid == 5 and d.year < 2026):
+                        continue
+                    vol = 1_000_000 * (8 if sid == 1 and i == len(SESSIONS) - 20 else 1)
+                    vol = int(vol * (1 + 0.1 * rng.random()))
+                    cp.write_row((sid, d, price, price, price, price, vol))
+        # AAA: earnings 8-Ks every ~63 sessions, and an 8-K on the volume-spike day.
+        for k, i in enumerate(range(10, len(SESSIONS), 63)):
+            conn.execute(
+                "INSERT INTO filings (accession_no, cik, form_type, is_amendment, accepted_at,"
+                " items, is_earnings, title, url, session_date) VALUES (%s, 100, '8-K', false,"
+                " %s, '{2.02}', true, 't', 'u', %s)",
+                (f"a-{k}", SESSIONS[i], SESSIONS[i]),
+            )
+        conn.execute(
+            "INSERT INTO filings (accession_no, cik, form_type, is_amendment, accepted_at, items,"
+            " is_earnings, title, url, session_date) VALUES ('s-1', 100, '8-K', false, %s,"
+            " '{7.01}', false, 't', 'u', %s)",
+            (SESSIONS[-20], SESSIONS[-20]),
+        )
+        conn.execute(
+            "INSERT INTO corporate_actions VALUES (1, %s, 'dividend', 0.5)", (SESSIONS[100],)
+        )
+
+
+def analytics(conn: psycopg.Connection[Any], ticker: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    row = conn.execute(
+        "SELECT metrics, series FROM analytics_latest JOIN securities USING (security_id)"
+        " WHERE ticker = %s",
+        (ticker,),
+    ).fetchone()
+    assert row is not None
+    return row[0], row[1]
+
+
+def test_analytics_job(conn: psycopg.Connection[Any]) -> None:
+    seed(conn)
+    result = run(conn, TODAY)
+    assert (result.stocks, result.written, result.without_prices) == (4, 4, 0)
+
+    a, sa = analytics(conn, "AAA")
+    b, _ = analytics(conn, "BBB")
+    assert a["volatility"]["status"] == "ok" and a["volatility"]["obs"] == 252
+    assert 0.3 < a["volatility"]["beta"] < 0.7 < 1.3 < b["volatility"]["beta"] < 1.7
+    assert a["volatility"]["sigma_market"] == b["volatility"]["sigma_market"]
+
+    n_events = len(range(10, len(SESSIONS), 63))
+    assert a["earnings"]["status"] == "ok" and a["earnings"]["n"] == n_events == 7
+    assert [e[0] for e in sa["earnings"]] == [str(SESSIONS[i]) for i in range(10, 400, 63)]
+    assert analytics(conn, "FOR")[0]["earnings"] == {"status": "foreign"}
+    assert b["earnings"] == {"status": "no_filings"}
+
+    assert a["volume"]["spikes"] >= 1
+    spike = [s for s in sa["spikes"] if s[0] == str(SESSIONS[-20])]
+    assert spike and spike[0][3] == 1  # explained by the 8-K that day
+
+    assert analytics(conn, "NEW")[0]["ytd"]["status"] == "listed_after"
+    assert a["ytd"]["status"] == "ok" and a["ytd"]["y0"] == "2025-12-31"
+    assert a["ytd"]["peers"] == 1 and a["ytd"]["percentile"] in (0.0, 100.0)
+    assert a["ytd"]["diff_pp"] == pytest.approx(
+        (a["ytd"]["stock"] - a["ytd"]["sector_ytd"]) * 100, rel=1e-4
+    )
+    assert sa["ytd"][0] == ["2025-12-31", 100.0, 100.0]
+    assert sa["ytd"][-1][0] == str(LATEST)
+
+    assert a["drawdown"]["status"] == "ok" and a["drawdown"]["max_dd"] <= 0
+    assert sa["drawdown"][-1][0] == str(LATEST)
+    assert json.dumps(a, allow_nan=False)  # no NaN reaches the database
+
+
+def test_sector_index_includes_stocks_delisted_later(conn: psycopg.Connection[Any]) -> None:
+    seed(conn)
+    run(conn, TODAY)
+    rows = conn.execute(
+        "SELECT session_date, level, n_constituents FROM sector_index"
+        " WHERE sector = 'Consumer Staples' ORDER BY session_date"
+    ).fetchall()
+    assert rows[0][0] == SESSIONS[0] and rows[0][1] == 100.0 and rows[0][2] == 0
+    by_date = {d: n for d, _, n in rows}
+    assert by_date[SESSIONS[300]] == 3 and by_date[SESSIONS[301]] == 2  # OLD stops after 300
+    # Recompute day 2 by hand: the equal-weighted mean of three close-to-close returns.
+    closes = {
+        sid: [
+            r[0]
+            for r in conn.execute(
+                "SELECT close FROM daily_prices WHERE security_id = %s"
+                " ORDER BY session_date LIMIT 2",
+                (sid,),
+            )
+        ]
+        for sid in (1, 2, 3)
+    }
+    mean = sum(c[1] / c[0] - 1 for c in closes.values()) / 3
+    assert rows[1][1] == pytest.approx(100 * (1 + mean), rel=1e-9)
+
+
+def test_reruns_and_keeps_delisted_rows(conn: psycopg.Connection[Any]) -> None:
+    seed(conn)
+    with conn.transaction():
+        conn.execute(
+            "INSERT INTO analytics_latest (security_id, as_of_session, metrics, series)"
+            " VALUES (3, '2025-03-01', '{}', '{}')"
+        )
+    run(conn, TODAY)
+    run(conn, TODAY)
+    n = conn.execute("SELECT count(*) FROM analytics_latest").fetchone()
+    assert n is not None and n[0] == 5
+    old = conn.execute("SELECT metrics FROM analytics_latest WHERE security_id = 3").fetchone()
+    assert old is not None and old[0] == {}
+
+
+def test_no_session_yet_in_the_new_year(conn: psycopg.Connection[Any]) -> None:
+    seed(conn)
+    run(conn, date(LATEST.year + 1, 1, 1))
+    assert analytics(conn, "AAA")[0]["ytd"]["status"] == "no_session_yet"
+
+
+def test_needs_the_benchmark(conn: psycopg.Connection[Any]) -> None:
+    with pytest.raises(RuntimeError, match="S&P 500"):
+        run(conn, TODAY)
