@@ -3,7 +3,9 @@
 Rules run in order; the first match gives the exclusion kind and reason. Anything that
 matches no rule is 'common'. These are name heuristics: review
 reports/universe_classification.csv and correct mistakes with universe_overrides.
-Milestone 4 adds exact checks from SEC data (SIC 6770 for SPACs, N-CSR filers for funds).
+From milestone 4, SEC data adds exact checks after the name rules: industry code (SIC) 6770
+marks a SPAC, and N-CSR filings mark a registered fund. They apply once the sec job has
+fetched the company, i.e. from the universe run after it.
 """
 
 from __future__ import annotations
@@ -145,10 +147,27 @@ RULES: list[Rule] = [
 ]
 
 
+@dataclass(frozen=True)
+class SecFacts:
+    sic_code: int | None
+    files_ncsr: bool
+
+
+SIC_BLANK_CHECK = 6770
+
+SEC_RULES: list[tuple[str, str, Callable[[SecFacts], bool]]] = [
+    ("spac", "SEC industry code 6770 (blank check)", lambda s: s.sic_code == SIC_BLANK_CHECK),
+    ("closed_end_fund", "files N-CSR reports (registered fund)", lambda s: s.files_ncsr),
+]
+
+
 def classify(
-    row: DirectoryRow, overrides: dict[str, tuple[str, str]] | None = None
+    row: DirectoryRow,
+    overrides: dict[str, tuple[str, str]] | None = None,
+    sec: SecFacts | None = None,
 ) -> Classification:
-    """overrides maps act_symbol -> (action 'include'|'exclude', reason)."""
+    """overrides maps act_symbol -> (action 'include'|'exclude', reason); an override beats
+    every rule. sec is what the sec job learned about the row's company, if anything."""
     if overrides and row.act_symbol in overrides:
         action, reason = overrides[row.act_symbol]
         if action == "include":
@@ -157,4 +176,8 @@ def classify(
     for kind, reason, test in RULES:
         if test(row):
             return Classification(kind, reason)
+    if sec is not None:
+        for kind, reason, sec_test in SEC_RULES:
+            if sec_test(sec):
+                return Classification(kind, reason)
     return Classification(COMMON, None)

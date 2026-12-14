@@ -2,7 +2,7 @@ import httpx
 import pytest
 
 from jobs import config
-from jobs.net import RateLimiter, SecClient, get_with_retry
+from jobs.net import RateLimiter, SecClient, get_with_retry, peak_rate
 
 
 def _client(statuses: list[int], seen: list[httpx.Request]) -> httpx.Client:
@@ -46,13 +46,35 @@ def test_rate_limiter_spaces_calls() -> None:
     assert now[0] == pytest.approx(2.0)  # 11 calls at 5/s span 2 seconds
 
 
+def test_rate_limiter_holds_when_sleep_overshoots() -> None:
+    """Real sleeps wake up late. Live, counting from the planned time let 6 calls into one
+    second; counting from the actual wake-up time keeps every window at 5 or fewer."""
+    now = [0.0]
+    jitter = iter([0.013, 0.0, 0.002, 0.0, 0.009] * 20)
+
+    def sleep(s: float) -> None:
+        now[0] += s + next(jitter)  # oversleeps
+
+    limiter = RateLimiter(5, clock=lambda: now[0], sleep=sleep)
+    times = [limiter.wait() for _ in range(60)]
+    assert all(b - a >= 0.2 - 1e-12 for a, b in zip(times, times[1:], strict=False))
+    assert peak_rate(times) == 5
+
+
+def test_peak_rate() -> None:
+    assert peak_rate([]) == 0
+    assert peak_rate([0.0, 0.2, 0.4, 0.6, 0.8, 1.0]) == 5  # 1.0 falls in the next window
+    assert peak_rate([0.0, 0.2, 0.4, 0.6, 0.8, 0.99]) == 6
+
+
 def test_sec_client_sends_user_agent_and_is_rate_limited() -> None:
     seen: list[httpx.Request] = []
     calls: list[int] = []
 
     class CountingLimiter(RateLimiter):
-        def wait(self) -> None:
+        def wait(self) -> float:
             calls.append(1)
+            return 0.0
 
     client = SecClient(
         user_agent="TestApp contact@example.com", limiter=CountingLimiter(5), client=None

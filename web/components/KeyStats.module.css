@@ -2,4 +2,11 @@
 .item { min-width: 0; }
 .label { font-size: 0.8rem; color: var(--text-muted); }
 .value { margin: 2px 0 0; font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; }
+.value[title] { cursor: help; }
+.badge {
+  display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px;
+  font-size: 0.7rem; font-weight: 600; vertical-align: 2px; letter-spacing: 0.02em;
+  color: var(--text-secondary); border: 1px solid var(--border);
+}
+.reason { display: block; font-size: 0.78rem; font-weight: 400; color: var(--text-muted); }
 @media (max-width: 760px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

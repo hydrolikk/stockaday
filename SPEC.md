@@ -38,7 +38,7 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 - **Further exclusions:** a rule-based classifier applied in order. The first rule that matches records the exclusion reason.
   1. Symbol-format rules for preferreds, warrants, units and rights, using `$`, `.W`/`.WS`, `.U` and `.R`/`.RT` suffixes. The exact suffix list is confirmed against the real file in M1.
   2. Security-name keywords: "Preferred", "Depositary Shares … Preferred", "Warrant", "Unit", "Right", "Notes due", "Debentures", "Fund" (closed-end funds) and "Acquisition Corp" (SPACs).
-  3. SEC industry code (SIC) 6770 ("blank checks", i.e. SPACs). Available from M4.
+  3. SEC industry code (SIC) 6770 ("blank checks", i.e. SPACs), and companies that file N-CSR reports (registered funds the name rules missed). Available from M4; they apply on the `jobs.universe` run after `jobs.sec` has loaded the company.
   4. A manual override table (`universe_overrides`) that forces include or exclude, with a reason.
 - **Kept on purpose:** REITs, MLPs and limited partnerships, and each share class as its own stock (BRK.A and BRK.B are separate).
 - **Licensing:** a public file published for market participants. There is no licence restriction on reading it.
@@ -379,6 +379,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
    - Markers:
      - **Yellow** for filings and **red** for news, grouped per session date and color. A count is shown when more than one event shares a dot.
      - On the Max range, events are grouped per week.
+     - Same-color dots that would overlap on screen at the current zoom merge into one dot; its count and popover cover every event behind it, and the popover heading shows the date range.
      - Red and yellow on the same day sit stacked, yellow above.
    - **`EventPopover`:**
      - Lists each event's title, date and time (in New York time, labelled "ET"), source and an external link that opens in a new tab.
@@ -426,23 +427,24 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
 - **Average volume (3 months):** the mean of `V_t` over the last 63 sessions.
 - **52-week high/low:** max of `high` and min of `low` over sessions with `t > latest − 365 days`.
 - **Shares outstanding `S`:**
-  1. Take the most recent `dei:EntityCommonStockSharesOutstanding` value (by as-of date) from a 10-K or 10-Q.
-  2. If several values share the latest as-of date, the company reports one count per share class: set `multi_class`.
+  1. Take the most recent positive `dei:EntityCommonStockSharesOutstanding` value (by as-of date) from a 10-K or 10-Q. A value more than 400 days older than the latest session is not used (`missing`).
+  2. If the newest filing reports several different values for the latest as-of date, the company reports one count per share class: set `multi_class`. A stock is also multi-class when the universe flags it, or when its CIK is shared by more than one active ticker (BRK.A/BRK.B).
   3. Adjust for splits after that date: `S_adj = S · Π(split ratios with as-of date < ex_date ≤ latest)`.
 - **Market cap:** `P_latest · S_adj`.
 - **Diluted EPS, quarterly:**
   - Use `EarningsPerShareDiluted` facts lasting 80–100 days (fallback: `EarningsPerShareBasic`, flagged in the tooltip).
   - The fourth quarter is derived as `Q4 = FY − Q1 − Q2 − Q3`, where FY is the 350–380-day value. If only 9-month year-to-date figures exist: `Q4 = FY − YTD9M`.
   - When a value was restated (several values for the same period), the most recently filed one wins.
-  - Each quarter's EPS is divided by the product of the split ratios with ex-date after its period end.
-- **TTM EPS:** the sum of the 4 most recent consecutive quarters, with each gap between period ends ≤ 100 days. Otherwise `missing`.
+  - Each EPS value is divided by the product of the split ratios with ex-date after the date it was **filed** (not its period end), before quarters are derived. A filing made after a split already reports split-adjusted figures, including restated prior periods; adjusting by period end would divide them twice.
+- **TTM EPS:** the sum of the 4 most recent consecutive quarters, with each gap between period ends between 60 and 100 days. Otherwise `missing`.
   - Caveat: quarterly EPS doesn't add up exactly because the share count changes; this is the standard approximation.
 - **P/E (TTM):** `P_latest / EPS_TTM`.
 - **Status rules,** applied in order:
   1. Foreign filer → market cap and P/E "n/a".
   2. Multi-class → market cap and P/E "n/a".
-  3. Latest 10-K/10-Q filed more than 200 days ago → values shown with a "stale" badge.
-  4. `EPS_TTM ≤ 0` → P/E "n/m".
+  3. No share count or no TTM EPS → `missing`.
+  4. Latest 10-K/10-Q filed more than 200 days ago → values shown with a "stale" badge.
+  5. `EPS_TTM ≤ 0` → P/E "n/m".
 
 ### 6.3 Analytics section (v1: metrics 1–5)
 

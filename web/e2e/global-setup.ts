@@ -23,4 +23,8 @@ export default async function globalSetup() {
   } finally {
     await owner.end();
   }
+  // key_stats (market cap, P/E) come from the real job, run on the seeded rows.
+  execFileSync("uv", ["run", "--project", "jobs", "python", "-m", "jobs.stats"], {
+    cwd: root, stdio: "inherit", env: { ...process.env, DATABASE_URL: ownerUrl() },
+  });
 }

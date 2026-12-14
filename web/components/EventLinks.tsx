@@ -1,12 +1,66 @@
-// Every article and filing on the chart, newest first (SPEC §5.3). Filings arrive in
-// milestone 4 and news in milestone 7; until then this shows its empty state.
-export function EventLinks() {
+import { type ChartEvent, eventType, splitForList } from "@/lib/events";
+import { formatDate, formatEventTime } from "@/lib/format";
+import styles from "./EventLinks.module.css";
+
+// Every event that can appear on the chart, newest first (SPEC §5.3). Also the accessible
+// alternative to the dots, for keyboard and screen-reader users. News joins in milestone 7.
+export function EventLinks({ events, asOf }: { events: ChartEvent[]; asOf: string | null }) {
+  const list = splitForList(events, asOf ?? new Date().toISOString().slice(0, 10));
   return (
-    <section className="card section" aria-labelledby="events-title">
+    <section className="card section" aria-labelledby="events-title" data-testid="event-links">
       <h2 id="events-title" className="section-title">News and filings</h2>
-      <p className="muted" style={{ margin: 0 }}>
-        No events yet. SEC filings and news headlines will be listed here, newest first.
-      </p>
+      {events.length === 0 ? (
+        <p className="muted" style={{ margin: 0 }}>
+          No events yet. SEC filings and news headlines are listed here, newest first.
+        </p>
+      ) : (
+        <>
+          <p className={styles.intro}>
+            {events.length} SEC filing{events.length === 1 ? "" : "s"} over the last 10 years
+            (yellow dots on the chart). News headlines arrive in a later milestone.
+          </p>
+          {list.recent.length > 0 ? (
+            <EventList events={list.recent} label="Last 12 months" />
+          ) : (
+            <p className="muted">No events in the last 12 months.</p>
+          )}
+          {list.older.map(([year, es]) => (
+            <details key={year} className={styles.year}>
+              <summary>
+                {year} <span className="muted">({es.length})</span>
+              </summary>
+              <EventList events={es} label={year} />
+            </details>
+          ))}
+        </>
+      )}
     </section>
+  );
+}
+
+function EventList({ events, label }: { events: ChartEvent[]; label: string }) {
+  return (
+    <ul className={styles.list} aria-label={label}>
+      {events.map((e) => (
+        <li key={e.id} className={styles.row} data-testid="event-row">
+          <span className={`num ${styles.date}`}>
+            <time dateTime={e.at} title={formatEventTime(e.at)}>{formatDate(e.session)}</time>
+          </span>
+          <span className={styles.type}>
+            <span
+              className={styles.swatch}
+              data-kind={e.kind}
+              aria-hidden="true"
+            />
+            {eventType(e)}
+          </span>
+          <a className={styles.title} href={e.url} target="_blank" rel="noopener noreferrer">
+            {e.title}
+            <span className="visually-hidden"> (opens {e.source} in a new tab)</span>
+          </a>
+          <span className={styles.source}>{e.source}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

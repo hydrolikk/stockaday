@@ -6,6 +6,7 @@ import random
 import threading
 import time
 from collections.abc import Callable
+from typing import Any
 
 import httpx
 
@@ -58,13 +59,19 @@ class RateLimiter:
         self._next = 0.0
         self._lock = threading.Lock()
 
-    def wait(self) -> None:
+    def wait(self) -> float:
+        """Block until a call is allowed; returns the clock reading at which it was allowed.
+
+        The next slot is counted from the clock as read after waking, not from the planned
+        time: sleep() can overshoot, and counting from the plan would then let the following
+        call start less than one interval later (measured live: 6 calls in one second)."""
         with self._lock:
             now = self.clock()
             if now < self._next:
                 self.sleep(self._next - now)
-                now = self._next
+                now = max(self.clock(), self._next)
             self._next = now + self.interval
+            return now
 
 
 SEC_MAX_PER_SECOND = 5.0  # SEC's limit is 10; we stay at half
@@ -78,16 +85,33 @@ class SecClient:
         user_agent: str | None = None,
         client: httpx.Client | None = None,
         limiter: RateLimiter | None = None,
+        transport: httpx.BaseTransport | None = None,
+        waits: tuple[float, ...] = RETRY_WAITS,
     ) -> None:
         ua = user_agent or config.sec_user_agent()
         self.client = client or httpx.Client(
-            headers={"User-Agent": ua, "Accept-Encoding": "gzip, deflate"}, timeout=30.0
+            headers={"User-Agent": ua, "Accept-Encoding": "gzip, deflate"},
+            timeout=30.0,
+            transport=transport,
         )
         self.limiter = limiter or RateLimiter(SEC_MAX_PER_SECOND)
+        self.waits = waits
+        self.request_times: list[float] = []  # limiter clock at each first attempt
 
-    def get_json(self, url: str) -> object:
-        self.limiter.wait()
-        return get_with_retry(self.client, url).json()
+    def get_json(self, url: str) -> Any:
+        self.request_times.append(self.limiter.wait())
+        return get_with_retry(self.client, url, waits=self.waits, sleep=self.limiter.sleep).json()
+
+
+def peak_rate(times: list[float], window: float = 1.0) -> int:
+    """The most requests that started within any `window` seconds (half-open)."""
+    ts = sorted(times)
+    best, j = 0, 0
+    for i, t in enumerate(ts):
+        while ts[j] <= t - window + 1e-9:
+            j += 1
+        best = max(best, i - j + 1)
+    return best
 
 
 def public_client() -> httpx.Client:

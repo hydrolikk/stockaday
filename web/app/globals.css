@@ -12,6 +12,11 @@
   --accent: #1b64be;
   --series-1: #257de0;
   --series-1-fill: rgba(37, 125, 224, 0.12);
+  /* Event dots: yellow = SEC filings, red = news (SPEC §5.3). Validated with the dataviz
+     palette checker next to --series-1. Light yellow is under 3:1 on white, so dots get a
+     surface ring and the "News and filings" list is the table view. */
+  --event-filing: #f2a600;
+  --event-news: #ec4647;
   --focus: #1b64be;
   --radius: 10px;
   --max-width: 1080px;
@@ -30,6 +35,8 @@
     --accent: #6aabf1;
     --series-1: #338ced;
     --series-1-fill: rgba(51, 140, 237, 0.16);
+    --event-filing: #d28e05;
+    --event-news: #e8445a;  /* snapped from #eb6263: too close to the dark yellow (ΔE 14.4) */
     --focus: #6aabf1;
   }
 }

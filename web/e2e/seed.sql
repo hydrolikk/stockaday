@@ -1,12 +1,19 @@
 -- Deterministic e2e data (fake prices; never real market data, the repo is public).
 -- KO: weekly bars 1962-01-05 .. 2021-11-05, daily bars 2021-11-08 .. 2026-12-11 (weekdays).
 -- META: renamed from FB on 2022-06-09. OLDCO: delisted 2025-06-30.
+-- M4: fake SEC filings and XBRL facts for KO; BRK.A/BRK.B (one CIK, multi-class) and FRGN
+-- (a 20-F filer) for the "n/a" cases. key_stats is then computed by the real jobs.stats.
 INSERT INTO securities (security_id, ticker, name, cik, sector, first_listed_seen) VALUES
   (1, 'KO', 'Coca-Cola Company (The) Common Stock', 21344, 'Consumer Staples', '2026-12-01'),
   (2, 'META', 'Example Platforms Inc. Class A Common Stock', NULL, 'Communication Services', '2026-12-01'),
-  (3, 'OLDCO', 'Old Company Inc. Common Stock', NULL, 'Industrials', '2025-01-02');
+  (3, 'OLDCO', 'Old Company Inc. Common Stock', NULL, 'Industrials', '2025-01-02'),
+  (4, 'BRK.A', 'Berkshire Hathaway Inc. Common Stock', 1067983, 'Financials', '2026-12-01'),
+  (5, 'BRK.B', 'Berkshire Hathaway Inc. New Common Stock', 1067983, 'Financials', '2026-12-01'),
+  (6, 'FRGN', 'Foreign Example Ltd. American Depositary Shares', 9000003, 'Technology', '2026-12-01');
 UPDATE securities SET is_active = false, delisted_on = '2025-06-30' WHERE security_id = 3;
-SELECT setval('securities_security_id_seq', 3);
+UPDATE securities SET is_multi_class = true WHERE security_id IN (4, 5);
+UPDATE securities SET is_foreign_filer = true WHERE security_id = 6;
+SELECT setval('securities_security_id_seq', 6);
 
 INSERT INTO ticker_history (security_id, ticker, valid_from, valid_to) VALUES
   (2, 'FB', '2012-05-18', '2022-06-08'),
@@ -19,7 +26,10 @@ SELECT s.id, d::date,
        (10000000 + 1000000 * extract(isodow FROM d)::int)
 FROM (VALUES (1, '2021-11-08'::date, '2026-12-11'::date),
              (2, '2021-11-08'::date, '2026-12-11'::date),
-             (3, '2024-01-02'::date, '2025-06-27'::date)) AS s(id, first, last)
+             (3, '2024-01-02'::date, '2025-06-27'::date),
+             (4, '2025-11-03'::date, '2026-12-11'::date),
+             (5, '2025-11-03'::date, '2026-12-11'::date),
+             (6, '2025-11-03'::date, '2026-12-11'::date)) AS s(id, first, last)
 CROSS JOIN LATERAL generate_series(s.first, s.last, interval '1 day') AS d
 CROSS JOIN LATERAL (SELECT round((60 + 10 * sin((d::date - '2021-11-08')::float / 40)
                                  + (d::date - '2021-11-08')::float / 100)::numeric, 2)::real AS c) AS p
@@ -38,3 +48,53 @@ INSERT INTO weekly_prices (security_id, week_end, open, high, low, close, volume
 SELECT 1, w::date, c, c + 1, c - 1, c, 50000000
 FROM generate_series('1962-01-05'::date, '2021-11-05'::date, interval '7 days') AS w
 CROSS JOIN LATERAL (SELECT (1 + (w::date - '1962-01-05')::float / 365)::real AS c) AS p;
+
+-- SEC filings for KO (fake accession numbers). Each quarter: an earnings 8-K at 06:58 ET
+-- (plotted that day) and a 10-Q/10-K the next day at 16:30 ET (after the close: plotted on
+-- the following session).
+INSERT INTO filings (accession_no, cik, form_type, is_amendment, accepted_at, report_date,
+                     items, is_earnings, title, url, session_date)
+SELECT format('0000021344-%s-%s', to_char(d, 'YY'), lpad((2 * n)::text, 6, '0')), 21344, '8-K',
+       false, d + time '10:58', d, '{2.02,9.01}', true, '8-K — Earnings release (Item 2.02)',
+       format('https://www.sec.gov/Archives/edgar/data/21344/example-%s-8k.htm', d), d
+FROM (SELECT n, r::date + CASE extract(isodow FROM r) WHEN 6 THEN 2 WHEN 7 THEN 1 ELSE 0 END AS d
+      FROM generate_series('2017-01-27'::date, '2026-10-27'::date, interval '3 months')
+           WITH ORDINALITY AS g(r, n)) q;
+
+INSERT INTO filings (accession_no, cik, form_type, is_amendment, accepted_at, report_date,
+                     items, is_earnings, title, url, session_date)
+SELECT format('0000021344-%s-%s', to_char(d, 'YY'), lpad((2 * n + 1)::text, 6, '0')), 21344,
+       CASE WHEN extract(month FROM d) <= 2 THEN '10-K' ELSE '10-Q' END, false,
+       (d + 1) + time '21:30', d - 30, NULL, false,
+       CASE WHEN extract(month FROM d) <= 2 THEN '10-K — Annual report' ELSE '10-Q — Quarterly report' END,
+       format('https://www.sec.gov/Archives/edgar/data/21344/example-%s-10q.htm', d),
+       (d + CASE extract(isodow FROM d) WHEN 4 THEN 4 WHEN 5 THEN 3 ELSE 2 END)::date
+FROM (SELECT n, r::date + CASE extract(isodow FROM r) WHEN 6 THEN 2 WHEN 7 THEN 1 ELSE 0 END AS d
+      FROM generate_series('2017-01-27'::date, '2026-10-27'::date, interval '3 months')
+           WITH ORDINALITY AS g(r, n)) q;
+
+INSERT INTO filings (accession_no, cik, form_type, is_amendment, accepted_at, report_date,
+                     items, is_earnings, title, url, session_date) VALUES
+  -- A second filing on the 27 Oct 2026 earnings day: one dot with a count of 2.
+  ('0000021344-26-900001', 21344, '8-K', false, '2026-10-27 14:00+00', '2026-10-27',
+   '{7.01,9.01}', false, '8-K — Regulation FD disclosure (Item 7.01)',
+   'https://www.sec.gov/Archives/edgar/data/21344/example-fd.htm', '2026-10-27'),
+  ('0000021344-26-900002', 21344, '8-K', false, '2026-11-23 21:35+00', '2026-11-17',
+   '{5.02,9.01}', false, '8-K — Directors or officers change (Item 5.02)',
+   'https://www.sec.gov/Archives/edgar/data/21344/example-502.htm', '2026-11-24'),
+  -- Amendments are stored but never shown.
+  ('0000021344-26-900003', 21344, '10-Q/A', true, '2026-11-02 15:00+00', '2026-09-30',
+   NULL, false, '10-Q/A — Amended quarterly report',
+   'https://www.sec.gov/Archives/edgar/data/21344/example-10qa.htm', '2026-11-02');
+
+-- XBRL facts for KO: 4.3B shares; four quarters of diluted EPS summing to 3.40.
+INSERT INTO fundamental_facts (cik, concept, period_start, period_end, value, unit, form,
+                               fiscal_period, filed, accession_no) VALUES
+  (21344, 'shares_outstanding', NULL, '2026-10-26', 4300000000, 'shares', '10-Q', 'Q3', '2026-10-28', 'f-q3'),
+  (21344, 'eps_diluted', '2025-01-01', '2025-03-31', 0.75, 'USD/shares', '10-Q', 'Q1', '2025-04-29', 'f-q1-25'),
+  (21344, 'eps_diluted', '2025-04-01', '2025-06-30', 0.85, 'USD/shares', '10-Q', 'Q2', '2025-07-29', 'f-q2-25'),
+  (21344, 'eps_diluted', '2025-07-01', '2025-09-30', 0.85, 'USD/shares', '10-Q', 'Q3', '2025-10-28', 'f-q3-25'),
+  (21344, 'eps_diluted', '2025-01-01', '2025-12-31', 3.00, 'USD/shares', '10-K', 'FY', '2026-01-28', 'f-fy-25'),
+  (21344, 'eps_diluted', '2026-01-01', '2026-03-31', 0.90, 'USD/shares', '10-Q', 'Q1', '2026-04-28', 'f-q1-26'),
+  (21344, 'eps_diluted', '2026-04-01', '2026-06-30', 1.00, 'USD/shares', '10-Q', 'Q2', '2026-07-28', 'f-q2-26'),
+  (21344, 'eps_diluted', '2026-07-01', '2026-09-30', 0.95, 'USD/shares', '10-Q', 'Q3', '2026-10-28', 'f-q3-26');

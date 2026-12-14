@@ -1,5 +1,7 @@
 import "server-only";
 import { sql } from "@/lib/db";
+import type { ChartEvent } from "@/lib/events";
+import type { Fundamentals, FundamentalsStatus } from "@/lib/fundamentals";
 import type { Point } from "@/lib/ranges";
 
 export interface Stock {
@@ -7,6 +9,7 @@ export interface Stock {
   ticker: string;
   securityName: string;
   sector: string | null;
+  cik: number | null;
   isActive: boolean;
   delistedOn: string | null;
 }
@@ -22,9 +25,9 @@ export async function findStock(raw: string): Promise<StockLookup> {
   if (!/^[A-Z0-9.^-]{1,12}$/.test(ticker)) return { kind: "missing" };
   const rows = await sql<{
     security_id: number; ticker: string; name: string; sector: string | null;
-    is_active: boolean; delisted_on: string | null;
+    cik: number | null; is_active: boolean; delisted_on: string | null;
   }[]>`
-    SELECT security_id, ticker, name, sector, is_active, delisted_on::text
+    SELECT security_id, ticker, name, sector, cik, is_active, delisted_on::text
     FROM securities WHERE ticker = ${ticker}
     ORDER BY is_active DESC, delisted_on DESC NULLS FIRST LIMIT 1`;
   if (rows.length) {
@@ -33,7 +36,7 @@ export async function findStock(raw: string): Promise<StockLookup> {
       kind: "found",
       stock: {
         id: r.security_id, ticker: r.ticker, securityName: r.name, sector: r.sector,
-        isActive: r.is_active, delistedOn: r.delisted_on,
+        cik: r.cik, isActive: r.is_active, delistedOn: r.delisted_on,
       },
     };
   }
@@ -77,7 +80,7 @@ export interface KeyStats {
   low52w: number | null;
 }
 
-/** SPEC §6.2. Market cap and P/E come from SEC data in milestone 4. */
+/** SPEC §6.2: the price-based figures, computed live (market cap and P/E: getFundamentals). */
 export async function getKeyStats(id: number): Promise<KeyStats> {
   const rows = await sql<{
     as_of: string | null; last_close: number | null; prev_close: number | null;
@@ -107,4 +110,43 @@ export async function getKeyStats(id: number): Promise<KeyStats> {
     high52w: r.high_52w,
     low52w: r.low_52w,
   };
+}
+
+/** Market cap, P/E and their status, as written nightly by jobs.stats. */
+export async function getFundamentals(id: number): Promise<Fundamentals | null> {
+  const rows = await sql<{
+    as_of: string | null; status: FundamentalsStatus; market_cap: number | null;
+    pe_ttm: number | null; eps_ttm: number | null; eps_basis: "diluted" | "basic" | null;
+    shares: string | null; shares_as_of: string | null; report_form: string | null;
+    report_filed: string | null;
+  }[]>`
+    SELECT as_of_session::text AS as_of, fundamentals_status AS status, market_cap, pe_ttm,
+           eps_ttm, eps_basis, shares_outstanding AS shares, shares_as_of::text,
+           latest_report_form AS report_form, latest_report_filed::text AS report_filed
+    FROM key_stats WHERE security_id = ${id}`;
+  if (!rows.length) return null;
+  const r = rows[0];
+  return {
+    asOf: r.as_of, status: r.status, marketCap: r.market_cap, peTtm: r.pe_ttm,
+    epsTtm: r.eps_ttm, epsBasis: r.eps_basis, shares: r.shares == null ? null : Number(r.shares),
+    sharesAsOf: r.shares_as_of, reportForm: r.report_form, reportFiled: r.report_filed,
+  };
+}
+
+/** Filings shown on the chart and in the list: every kept form except amendments (§2.2). */
+export async function getFilingEvents(cik: number | null): Promise<ChartEvent[]> {
+  if (cik == null) return [];
+  const rows = await sql<{
+    accession_no: string; form_type: string; accepted_at: Date; session: string;
+    title: string; url: string; is_earnings: boolean;
+  }[]>`
+    SELECT accession_no, form_type, accepted_at, session_date::text AS session, title, url,
+           is_earnings
+    FROM filings WHERE cik = ${cik} AND NOT is_amendment
+    ORDER BY accepted_at DESC`;
+  return rows.map((r) => ({
+    id: r.accession_no, kind: "filing", session: r.session, at: r.accepted_at.toISOString(),
+    label: r.form_type, title: r.title, source: "SEC EDGAR", url: r.url,
+    earnings: r.is_earnings,
+  }));
 }
