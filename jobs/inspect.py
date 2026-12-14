@@ -3,8 +3,14 @@
 from __future__ import annotations
 
 import sys
+from datetime import timedelta
+from typing import Any
+
+import psycopg
 
 from jobs import db
+
+AVG_VOLUME_SESSIONS = 63  # ~3 months; must match web/lib/stocks.ts
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -68,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
         ):
             print(f"  {d}  {o:8.2f}  {h:8.2f}  {lo:8.2f}  {c:8.2f}  {v:12,d}")
 
+        print_key_stats(conn, sid)
+
         print("\n  recent actions:")
         acts = conn.execute(
             "SELECT ex_date, action, value FROM corporate_actions WHERE security_id = %s"
@@ -79,6 +87,28 @@ def main(argv: list[str] | None = None) -> int:
         if not acts:
             print("  none")
     return 0
+
+
+def print_key_stats(conn: psycopg.Connection[Any], sid: int) -> None:
+    """The site's key stats, recomputed in Python from raw rows (M3 cross-check)."""
+    rows = conn.execute(
+        "SELECT session_date, high, low, close, volume FROM daily_prices"
+        " WHERE security_id = %s ORDER BY session_date DESC LIMIT 400",
+        (sid,),
+    ).fetchall()
+    print("\n  key stats (as the website shows them):")
+    if not rows:
+        print("  no daily prices")
+        return
+    last = rows[0]
+    year = [r for r in rows if r[0] > last[0] - timedelta(days=365)]
+    vols = [r[4] for r in rows[:AVG_VOLUME_SESSIONS]]
+    change = f"{(last[3] / rows[1][3] - 1) * 100:+.2f}%" if len(rows) > 1 else "-"
+    print(f"  close of {last[0]}: {last[3]:.2f} ({change})")
+    print(f"  latest volume:      {last[4]:,d}")
+    print(f"  avg volume ({len(vols)}d):  {round(sum(vols) / len(vols)):,d}")
+    print(f"  52-week high:       {max(r[1] for r in year):.2f}")
+    print(f"  52-week low:        {min(r[2] for r in year):.2f}")
 
 
 if __name__ == "__main__":

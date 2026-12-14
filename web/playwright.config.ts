@@ -1,0 +1,24 @@
+import { defineConfig, devices } from "@playwright/test";
+import { PORT, SESSION_SECRET, SITE_PASSWORD, readOnlyUrl } from "./e2e/env";
+
+// Runs a production build against a seeded throwaway database (see e2e/global-setup.ts).
+export default defineConfig({
+  testDir: "e2e",
+  globalSetup: "./e2e/global-setup.ts",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: "list",
+  use: { baseURL: `http://localhost:${PORT}`, trace: "off" },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 } },
+    { name: "phone", use: { ...devices["Pixel 7"] } },
+  ],
+  webServer: {
+    command: `npm run build && npx next start -p ${PORT}`,
+    url: `http://localhost:${PORT}/login`,
+    timeout: 240_000,
+    reuseExistingServer: false,
+    env: { WEB_DATABASE_URL: readOnlyUrl(), SITE_PASSWORD, SESSION_SECRET },
+  },
+});

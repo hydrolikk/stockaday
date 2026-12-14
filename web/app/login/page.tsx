@@ -1,0 +1,21 @@
+import type { Metadata } from "next";
+import { safeNextPath } from "@/lib/auth";
+import { LoginForm } from "./LoginForm";
+import styles from "./login.module.css";
+
+export const metadata: Metadata = { title: "Sign in" };
+
+export default async function LoginPage({ searchParams }: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const next = safeNextPath((await searchParams).next);
+  return (
+    <main className={styles.page}>
+      <div className={`card ${styles.box}`}>
+        <h1 className={styles.title}>Ticker of the Day</h1>
+        <p className="muted">This is a private preview. Enter the password to continue.</p>
+        <LoginForm next={next} />
+      </div>
+    </main>
+  );
+}

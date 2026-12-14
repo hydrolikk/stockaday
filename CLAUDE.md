@@ -19,10 +19,11 @@ uv run --project jobs ruff check jobs && uv run --project jobs mypy jobs
 uv run --project jobs pytest jobs            # unit + integration (needs docker db); no network
 uv run --project jobs pytest jobs -m live    # live smoke tests against Yahoo/SEC/Finnhub (manual only)
 npm test --prefix web                        # vitest
-npm run e2e --prefix web -- --trace off      # playwright, writes web/e2e/screenshots/
+npm run lint --prefix web && npm run typecheck --prefix web
+npm run e2e --prefix web -- --trace off      # playwright: builds the site, seeds a throwaway db, writes web/e2e/screenshots/
 ```
 
-Dev server: `npm run dev --prefix web` → http://localhost:3000
+Dev server: `npm run dev --prefix web` → http://localhost:3000 (reads the repo-root `.env`; needs `SITE_PASSWORD` and `SESSION_SECRET`). Stop it before `npm run e2e`.
 
 Jobs (each lands in the milestone that builds it; see SPEC §8):
 ```bash
@@ -51,5 +52,6 @@ uv run --project jobs python -m jobs.inspect KO         # debug view of one stoc
 - Never store article text or summaries. Store only headline, source, timestamp and URL.
 - Timestamps are `timestamptz` in UTC. Session dates are America/New_York trading days (SPEC §6.1). Pick dates are UTC dates.
 - The fallback-pick hash exists in Python and TypeScript. Change both together and keep `shared/fallback_vectors.json` passing in both test suites.
+- The repo is public: e2e tests and committed screenshots use fake seeded prices (`web/e2e/seed.sql`), never real market data.
 - Never commit `.env` or any secret. Add new variables to `.env.example`.
 - A milestone is done when all tests pass (show the output), UI work has desktop and phone screenshots, and the work is committed.
