@@ -1,0 +1,55 @@
+# CLAUDE.md
+
+Spec: `SPEC.md`. Monorepo: `web/` (Next.js + TypeScript), `jobs/` (Python, uv), `db/migrations/`, `shared/`.
+
+## Commands
+
+Setup:
+```bash
+cp .env.example .env
+docker compose up -d db
+uv sync --project jobs
+npm ci --prefix web
+uv run --project jobs python -m jobs.migrate
+```
+
+Test:
+```bash
+uv run --project jobs ruff check jobs && uv run --project jobs mypy jobs
+uv run --project jobs pytest jobs            # unit + integration (needs docker db); no network
+uv run --project jobs pytest jobs -m live    # live smoke tests against Yahoo/SEC/Finnhub (manual only)
+npm test --prefix web                        # vitest
+npm run e2e --prefix web -- --trace off      # playwright, writes web/e2e/screenshots/
+```
+
+Dev server: `npm run dev --prefix web` → http://localhost:3000
+
+Jobs (each lands in the milestone that builds it; see SPEC §8):
+```bash
+uv run --project jobs python -m jobs.universe
+uv run --project jobs python -m jobs.prices backfill     # resumable
+uv run --project jobs python -m jobs.prices nightly
+uv run --project jobs python -m jobs.sec
+uv run --project jobs python -m jobs.news
+uv run --project jobs python -m jobs.stats
+uv run --project jobs python -m jobs.analytics
+uv run --project jobs python -m jobs.pick
+uv run --project jobs python -m jobs.compact
+uv run --project jobs python -m jobs.nightly            # all nightly steps in order
+uv run --project jobs python -m jobs.inspect KO         # debug view of one stock
+```
+
+## Rules
+- Run every command from the repo root (`python -m jobs.x` imports `jobs` from there).
+- The website only reads from our database, via the read-only role. It never calls Yahoo, SEC, Finnhub or Nasdaq.
+- Only `jobs/providers/yahoo.py` imports `yfinance`; only `jobs/providers/finnhub.py` talks to Finnhub. Everything else uses the `PriceProvider` / `NewsProvider` interfaces.
+- `yfinance` is pinned to an exact version. Always pass `auto_adjust=False, actions=True`. Upgrade only after `pytest -m live` passes.
+- All SEC requests go through the shared client (≤ 5 req/s, `User-Agent` from `SEC_USER_AGENT`).
+- Tests never touch the network. Record fixtures instead.
+- Schema changes go in a new numbered file in `db/migrations/`. Never edit a migration that has already been applied.
+- Never delete rows from `securities`. Delisted stocks get `is_active = false` and keep their history.
+- Never store article text or summaries. Store only headline, source, timestamp and URL.
+- Timestamps are `timestamptz` in UTC. Session dates are America/New_York trading days (SPEC §6.1). Pick dates are UTC dates.
+- The fallback-pick hash exists in Python and TypeScript. Change both together and keep `shared/fallback_vectors.json` passing in both test suites.
+- Never commit `.env` or any secret. Add new variables to `.env.example`.
+- A milestone is done when all tests pass (show the output), UI work has desktop and phone screenshots, and the work is committed.

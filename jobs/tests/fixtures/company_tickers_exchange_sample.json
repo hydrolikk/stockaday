@@ -1,0 +1,11 @@
+{"fields": ["cik", "name", "ticker", "exchange"],
+ "data": [
+  [21344, "COCA COLA CO", "KO", "NYSE"],
+  [1067983, "BERKSHIRE HATHAWAY INC", "BRK-B", "NYSE"],
+  [1067983, "BERKSHIRE HATHAWAY INC", "BRK-A", "NYSE"],
+  [14693, "BROWN FORMAN CORP", "BF-B", "NYSE"],
+  [1090872, "AGILENT TECHNOLOGIES, INC.", "A", "NYSE"],
+  [1675149, "Alcoa Corp", "AA", "NYSE"],
+  [726728, "REALTY INCOME CORP", "O", "NYSE"],
+  [900001, "SAMPLE CO WITH NO TICKER", null, null]
+ ]}

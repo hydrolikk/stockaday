@@ -1,0 +1,737 @@
+# SPEC — "Ticker of the Day" (working title)
+
+A private, password-protected website that features one randomly chosen NYSE stock per day and tells its story through a price chart annotated with news and SEC filings, key stats and a set of analytics. Built as a data-analytics portfolio piece.
+
+Status: approved plan, no code yet. Decisions below come from the planning interview (all recommended defaults accepted).
+
+---
+
+## 1. Goals and non-goals
+
+### Goals
+1. **Stock of the day.** At 00:00 UTC each day the homepage features one stock, chosen at random from eligible NYSE common stocks, for 24 hours. No stock repeats within 365 days.
+2. **Storytelling chart.** A price chart with adjustable ranges, red dots for news and yellow dots for official filings, each opening a popover.
+3. **Key stats and analytics.** Market cap, P/E and the other key stats, plus an analytics section with documented formulas. This section is the portfolio showcase.
+4. **A page for every stock** (`/stock/KO`), with search and autocomplete.
+5. **Swappable data providers.** Prices and news sit behind interfaces, so moving from Yahoo to a licensed provider changes one module.
+6. **Near-zero cost.** Free tiers of Vercel, Neon, GitHub Actions and Finnhub.
+7. **Reliable unattended operation.** Nightly jobs, retries, health checks and email alerts.
+8. **Works on phones** as well as on desktop.
+
+### Non-goals (v1)
+- Real-time or intraday prices. Data is daily end-of-day only.
+- User accounts, watchlists or portfolios. There is one shared site password.
+- Exchanges other than NYSE. ETFs, funds, preferreds, warrants, units, rights and pre-merger SPACs are excluded.
+- Correct market cap and P/E for foreign issuers (ADRs) and multi-class companies. These show "n/a" with an explanation.
+- Storing article text. Only headline, source, timestamp and URL are stored.
+- Investment advice, signals or recommendations.
+- Public launch or monetization. Both require swapping the data providers first (see §2.7).
+
+---
+
+## 2. Data sources and licensing notes
+
+### 2.1 Nasdaq Trader symbol directory (stock universe)
+- **URL:** `https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt`. The file is pipe-delimited; its last line is `File Creation Time: …`.
+- **Columns:** `ACT Symbol | Security Name | Exchange | CQS Symbol | ETF | Round Lot Size | Test Issue | NASDAQ Symbol`.
+- **Rows kept:** `Exchange = N`, `ETF = N` and `Test Issue = N`.
+- **Further exclusions:** a rule-based classifier applied in order. The first rule that matches records the exclusion reason.
+  1. Symbol-format rules for preferreds, warrants, units and rights, using `$`, `.W`/`.WS`, `.U` and `.R`/`.RT` suffixes. The exact suffix list is confirmed against the real file in M1.
+  2. Security-name keywords: "Preferred", "Depositary Shares … Preferred", "Warrant", "Unit", "Right", "Notes due", "Debentures", "Fund" (closed-end funds) and "Acquisition Corp" (SPACs).
+  3. SEC industry code (SIC) 6770 ("blank checks", i.e. SPACs). Available from M4.
+  4. A manual override table (`universe_overrides`) that forces include or exclude, with a reason.
+- **Kept on purpose:** REITs, MLPs and limited partnerships, and each share class as its own stock (BRK.A and BRK.B are separate).
+- **Licensing:** a public file published for market participants. There is no licence restriction on reading it.
+
+### 2.2 SEC EDGAR (filings, CIK, SIC, shares outstanding, EPS)
+- **Ticker → CIK map:** `https://www.sec.gov/files/company_tickers_exchange.json`.
+- **Company submissions:** `https://data.sec.gov/submissions/CIK##########.json`. Gives the filing list (form, `acceptanceDateTime`, `items`, `primaryDocument`), SIC code, former names and the ticker list.
+- **Company facts:** `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json`. Gives `dei:EntityCommonStockSharesOutstanding`, `us-gaap:EarningsPerShareDiluted` (with `EarningsPerShareBasic` as fallback) and the related filing metadata.
+- **Rules:**
+  - At most **5 requests/second**, half of SEC's 10/s limit, using one shared rate-limited client.
+  - Every request sends a `User-Agent: <AppName> <contact email>` header. The email comes from the `SEC_USER_AGENT` environment variable and is never committed.
+  - Retry with backoff on 429/5xx responses.
+- **Forms stored:** 10-K, 10-Q, 8-K, 20-F, 6-K, **40-F** (Canadian issuers' annual report; added to your list), and their `/A` amendments.
+- **Dots:** amendments are stored but not shown as dots.
+- **Earnings releases:** an 8-K whose `items` contains `2.02` gets `is_earnings = true`. Foreign issuers announce earnings in 6-Ks, which have no item codes, so they have no earnings detection; earnings analytics show "n/a" for them.
+- **Foreign filer:** an issuer whose latest annual report is a 20-F or 40-F (rather than a 10-K). Gets `is_foreign_filer = true` and fundamentals `n/a`.
+- **Licensing:** US government data in the public domain, free to use with attribution as good practice.
+
+### 2.3 Prices: Yahoo Finance via `yfinance`
+- **Exact pinned version** of `yfinance`, recorded in `jobs/pyproject.toml` and the lockfile. Upgrades only after the live smoke tests (§7.4) pass.
+- **Request settings:** always `auto_adjust=False, actions=True`.
+- Yahoo returns OHLC **already adjusted for splits**, even with `auto_adjust=False`. We store that series plus the split and dividend events, and compute dividend-adjusted (total-return) series ourselves.
+- **When a new split appears:** the nightly job flags that stock for a full history re-download, because every previously stored price for it is now on the wrong scale.
+- **Benchmark:** the S&P 500 price index (`^GSPC`), stored in `benchmark_prices`.
+- **Yahoo symbol format:** `BRK.B` → `BRK-B`. All conversion lives in `providers/yahoo.py`.
+- **Licensing:** Yahoo's terms allow **personal use only**, which is why the site stays private. Yahoo also rate-limits cloud IP addresses, which is why the jobs treat partial updates as normal.
+
+### 2.4 News: Finnhub (red dots)
+- **Endpoint:** `GET /api/v1/company-news?symbol=KO&from=YYYY-MM-DD&to=YYYY-MM-DD`, with the key in `FINNHUB_API_KEY`.
+- **Free tier:** **1 year of history** and **60 calls/minute**, for personal use. We throttle to 50/min.
+- **Fields stored:** headline, source, published timestamp, URL and Finnhub's article id. **Never the summary or body.**
+- **Retention:** 3 years, at most **5 articles per stock per session day**, de-duplicated by URL and normalized headline.
+- **Alternatives considered:**
+
+| Source | History | Free limits | Verdict |
+|---|---|---|---|
+| yfinance `.news` | Latest ~10 items only | Yahoo limits | Possible fallback, no backfill |
+| Marketaux | Unclear on free tier | 100 requests/day, 3 articles each | Too small |
+| Alpha Vantage news | Some history | ~25 requests/day | Too small |
+| GDELT | 2015 onward | Free, no key | Keyword search, not ticker; noisy |
+
+### 2.5 Chart library: TradingView Lightweight Charts
+- **License:** Apache-2.0. Attribution to TradingView is required. We keep the library's default attribution logo and add a footer link.
+- **Clicks on dots:** markers are not natively clickable. We handle chart clicks with `subscribeClick`, find the nearest marker on the clicked date, and render our own popover in HTML.
+
+### 2.6 Attributions shown in the footer
+- "Price data: Yahoo Finance"
+- "Filings and fundamentals: SEC EDGAR"
+- "News: Finnhub"
+- "Charts by TradingView Lightweight Charts"
+- "Symbol directory: Nasdaq Trader"
+- Disclaimer: *"For informational and educational purposes only. Not investment advice. Data may be delayed, incomplete or inaccurate."*
+
+### 2.7 Before monetizing (checklist, not v1)
+1. Replace Yahoo with a licensed price provider: implement `PriceProvider` and re-backfill.
+2. Replace Finnhub free with a commercial plan or another news provider.
+3. Move Vercel from Hobby (non-commercial) to Pro, about $20/month.
+4. Remove the password gate and allow indexing.
+5. Have a lawyer review the disclaimer.
+
+---
+
+## 3. Database schema (Postgres on Neon)
+
+**Conventions:**
+- All timestamps are `timestamptz`, stored in UTC.
+- A **session date** (`date`) is a US trading day in America/New_York.
+- `security_id` is our own permanent ID. Tickers can change; IDs never do.
+- Migrations are numbered SQL files in `db/migrations/`, applied by `jobs.migrate` and tracked in `schema_migrations`.
+- **Roles:**
+  - The website connects with a **read-only role** (`web_ro`), which enforces "the website only reads".
+  - The jobs connect with the `jobs_rw` role.
+
+### 3.1 Universe
+
+```sql
+securities (
+  security_id      serial PRIMARY KEY,
+  ticker           text NOT NULL UNIQUE,      -- current ticker, our format: 'BRK.B'
+  name             text NOT NULL,
+  cik              integer,                   -- NULL if unmapped (logged)
+  sic_code         smallint,
+  sector           text,                      -- from sic_sectors mapping
+  is_foreign_filer boolean NOT NULL DEFAULT false,
+  is_multi_class   boolean NOT NULL DEFAULT false,  -- CIK shared by >1 of our tickers
+  is_active        boolean NOT NULL DEFAULT true,
+  first_listed_seen date NOT NULL,            -- first day seen in directory
+  delisted_on      date,                      -- set when it disappears; row never deleted
+  updated_at       timestamptz NOT NULL DEFAULT now()
+)
+
+ticker_history (security_id, ticker, valid_from date, valid_to date NULL,
+                PRIMARY KEY (security_id, valid_from))
+
+directory_current (act_symbol PK, security_name, cqs_symbol, etf, test_issue,
+                   classification text, exclusion_reason text NULL, seen_on date)
+
+directory_changes (change_id bigserial PK, change_date date, act_symbol text,
+                   change_type text CHECK (change_type IN ('added','removed','renamed','name_changed')),
+                   detail jsonb)
+
+universe_overrides (act_symbol PK, action text CHECK (action IN ('include','exclude')), reason text)
+
+sic_sectors (sic_from smallint, sic_to smallint, sector text, PRIMARY KEY (sic_from, sic_to))
+```
+
+**Renames:** when a ticker disappears and a new one appears on the same day with the same CIK, it is treated as a rename. `securities.ticker` is updated and a `ticker_history` row is added. Anything ambiguous is logged as a delisting plus a new listing, and a manual override can merge them later.
+
+### 3.2 Prices
+
+```sql
+daily_prices (
+  security_id integer REFERENCES securities,
+  session_date date,
+  open real, high real, low real, close real,   -- split-adjusted as delivered
+  volume bigint,
+  PRIMARY KEY (security_id, session_date)
+)  -- retained: last 5 years + 30 days
+
+weekly_prices (security_id, week_end date,          -- last session of the ISO week
+               open real, high real, low real, close real, volume bigint,
+               PRIMARY KEY (security_id, week_end))  -- only for dates older than the daily window
+
+corporate_actions (security_id, ex_date date, action text CHECK (action IN ('split','dividend')),
+                   value double precision,          -- split ratio (e.g. 2.0) or cash per share
+                   PRIMARY KEY (security_id, ex_date, action))
+
+benchmark_prices (symbol text, session_date date, close double precision,
+                  PRIMARY KEY (symbol, session_date))   -- '^GSPC'
+
+price_fetch_status (security_id PK, last_success_session date, last_attempt_at timestamptz,
+                    consecutive_failures smallint DEFAULT 0, last_error text,
+                    needs_full_refetch boolean DEFAULT true)
+```
+
+Prices use `real` (float4, about 7 significant digits). That is enough for display and analytics, and halves the storage. At BRK.A's price level the rounding is about $0.06, which is acceptable.
+
+### 3.3 SEC
+
+```sql
+filings (
+  accession_no   text PRIMARY KEY,              -- '0000021344-26-000012'
+  cik            integer NOT NULL,              -- joins to securities.cik (all share classes)
+  form_type      text NOT NULL,
+  is_amendment   boolean NOT NULL,
+  accepted_at    timestamptz NOT NULL,          -- acceptanceDateTime
+  report_date    date,
+  items          text[],                        -- 8-K item numbers
+  is_earnings    boolean NOT NULL DEFAULT false,
+  title          text NOT NULL,                 -- generated, e.g. '8-K — Results of Operations (Item 2.02)'
+  url            text NOT NULL,                 -- primary document on sec.gov
+  session_date   date NOT NULL                  -- trading session it is plotted on (§6.1)
+)  -- retained: last 10 years
+
+fundamental_facts (
+  cik integer, concept text,                    -- 'shares_outstanding' | 'eps_diluted' | 'eps_basic'
+  period_start date NULL, period_end date, value double precision, unit text,
+  form text, fiscal_period text, filed date, accession_no text,
+  PRIMARY KEY (cik, concept, period_start, period_end, accession_no)
+)
+```
+
+### 3.4 News
+
+```sql
+news_articles (
+  article_id   bigserial PRIMARY KEY,
+  security_id  integer REFERENCES securities,
+  provider     text NOT NULL,                   -- 'finnhub'
+  provider_id  text,
+  published_at timestamptz NOT NULL,
+  headline     text NOT NULL,
+  source       text NOT NULL,
+  url          text NOT NULL,
+  session_date date NOT NULL,
+  UNIQUE (security_id, url)
+)  -- no body/summary column, by design; retained 3 years
+
+news_fetch_status (security_id PK, backfilled_from date, fetched_through date, last_attempt_at timestamptz)
+```
+
+### 3.5 Derived data, picks and operations
+
+```sql
+key_stats (
+  security_id PK, as_of_session date,
+  last_close real, change_1d real,
+  market_cap double precision NULL, pe_ttm real NULL, eps_ttm real NULL,
+  shares_outstanding bigint NULL, shares_as_of date NULL,
+  latest_volume bigint, avg_volume_3m bigint,
+  high_52w real, low_52w real,
+  fundamentals_status text   -- 'ok'|'foreign_filer'|'multi_class'|'missing'|'stale'|'negative_eps'
+)
+
+analytics_latest (security_id PK, as_of_session date, metrics jsonb, series jsonb)
+sector_index (sector text, session_date date, level double precision, n_constituents smallint,
+              PRIMARY KEY (sector, session_date))
+
+stock_of_the_day (
+  pick_date   date PRIMARY KEY,                 -- UTC date
+  security_id integer NOT NULL REFERENCES securities,
+  method      text CHECK (method IN ('random','fallback_hash','manual')),
+  created_at  timestamptz DEFAULT now()
+)
+
+job_runs (run_id bigserial PK, job text, started_at timestamptz, finished_at timestamptz,
+          status text CHECK (status IN ('running','success','partial','failed')),
+          stats jsonb, error text)
+```
+
+### 3.6 Storage budget (Neon free plan: 1 GB per project)
+
+| Table | Estimate |
+|---|---|
+| `daily_prices` (about 2,300 stocks × 5 years, including index) | ~260 MB |
+| `weekly_prices` (older history) | ~100 MB |
+| `filings` (10 years) | ~100 MB |
+| `news_articles` (3 years, capped) | ~150 MB |
+| Everything else | <50 MB |
+| **Total** | **~650 MB** |
+
+The nightly health check warns at 800 MB.
+
+---
+
+## 4. Scheduled jobs and timing
+
+All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. Every run writes a `job_runs` row.
+
+**Scheduling:**
+- In production, jobs run on **GitHub Actions**. One `nightly` workflow runs the steps in sequence: a step starts only after the previous one finishes, rather than each waiting for its own clock time.
+- A separate `pick-guard` workflow runs just after midnight.
+- Both workflows share the concurrency group `data-jobs`, so two runs never overlap.
+
+| Time (UTC) | Workflow / step | What it does |
+|---|---|---|
+| 22:30 | `nightly` → `universe` | Downloads `otherlisted.txt`, classifies rows and diffs against `directory_current`. Logs changes, adds new securities and marks missing ones inactive (`delisted_on`). Refreshes CIKs from SEC. |
+| ~23:00 | `nightly` → `prices` | See §4.1. |
+| after prices | `nightly` → `sec` | Fetches submissions for every active CIK (~8 min at 5 requests/s) and upserts new filings. Fetches companyfacts only for CIKs with a new 10-K, 10-Q, 20-F or 40-F. Refreshes SIC and the foreign-filer flag. |
+| after sec | `nightly` → `news` | Fetches Finnhub news for every active stock from `fetched_through − 2 days` to today (~45 min at 50/min). Spends any remaining minutes on the 1-year backfill, about 300 stocks per night, prioritizing the next featured picks. |
+| after news | `nightly` → `stats` + `analytics` | Recomputes `key_stats`, `sector_index` and `analytics_latest` for all active stocks. |
+| after analytics | `nightly` → `pick` | Writes tomorrow's (UTC) `stock_of_the_day` row if it is missing. If **today's** row is missing (the run was late), it first writes today's row using the fallback hash, so the stored pick matches what the site displayed. |
+| after pick | `nightly` → `revalidate` + `health` | Asks Vercel to rebuild cached pages and runs the health checks (§4.3). |
+| 00:07 | `pick-guard` | Makes sure today's row exists, writing it with the fallback hash if not. This guards against the scheduler skipping or delaying the nightly run. |
+| Sunday 03:00 | `weekly` → `compact` | Rolls daily rows older than 5 years + 30 days into `weekly_prices`, then deletes them. Prunes news older than 3 years and filings older than 10 years. |
+| manual | `backfill` | One-time price backfill, resumable (§4.1). |
+
+### 4.1 Prices: backfill and nightly
+- **Interface:** `PriceProvider` with these methods:
+  - `fetch_history(symbols, start, end) -> DataFrame[symbol, date, open, high, low, close, volume]`
+  - `fetch_actions(symbols) -> DataFrame[symbol, ex_date, action, value]`
+
+  `YahooPriceProvider` is the only implementation that imports `yfinance`.
+- **Backfill:**
+  - Batches of 50 symbols per `yf.download` call, with a 5–10 second random pause between batches.
+  - Order: stocks with `needs_full_refetch = true` first.
+  - Resumable: progress lives in `price_fetch_status`, so it can stop at any point and continue.
+  - Recommendation: run it **from your own computer**, because home IP addresses are rarely blocked by Yahoo. Run it against the local database, then copy to Neon with `pg_dump`/`pg_restore` in M8.
+- **Nightly:**
+  1. Retry last night's failed stocks first.
+  2. Fetch every active stock from `last_success_session − 5 sessions` to today, upserting rows. Re-fetching a few days corrects late revisions.
+  3. Fetch actions. A split with an `ex_date` later than any split we already have sets `needs_full_refetch`, and that stock's full history is re-downloaded in the same run.
+  4. Fetch `^GSPC`.
+- **Retries:** 3 attempts per batch, waiting 2 s, 8 s, then 32 s, plus random jitter. A batch that still fails is split into single stocks. Each stock that still fails is recorded in `price_fetch_status.last_error`, with `consecutive_failures` increased by one.
+
+### 4.2 Stock of the day: algorithm
+- **Eligible on date D:**
+  - `is_active`
+  - The first stored price is on or before D − 365 days
+  - At least 252 sessions of price history
+  - A price within the last 5 sessions, so the stock isn't halted or stale
+  - Not featured on any date in [D − 365, D − 1]
+- **Random pick (job):**
+  - Seed = the first 8 bytes of `sha256("pick:" + D)`, read as an unsigned 64-bit integer.
+  - Run `numpy.random.default_rng(seed).choice(...)` over the eligible stocks, sorted by `security_id`.
+  - Same database + same date = same pick, so picks are reproducible and testable.
+- **Fallback hash (website and job, identical):**
+  - `h = first 8 bytes of sha256("fallback:" + D)`, read as an unsigned 64-bit integer.
+  - Index = `h mod N`, where N is the number of eligible stocks, sorted by `security_id`.
+  - Implemented in both Python and TypeScript. Both are tested against the same file of test vectors, `shared/fallback_vectors.json`.
+
+### 4.3 Health checks and alerts
+- **Price coverage:**
+  - The last market session is the latest `^GSPC` date, so holidays need no calendar.
+  - Fail if fewer than 95% of active stocks have a price for that session.
+  - Warn below 99%.
+- **Sanity:**
+  - No negative prices.
+  - `high ≥ max(open, close)` and `low ≤ min(open, close)`.
+  - No day-over-day move above 80% without a split.
+  - Violations are logged, and the job fails if more than 20 stocks are affected.
+- **Picks:** today's and tomorrow's `stock_of_the_day` rows exist.
+- **Storage:** database size below 800 MB.
+- **Alerts:**
+  - Any failed step fails the workflow.
+  - GitHub emails the account that last edited the workflow's schedule.
+  - `partial` runs (some stocks failed) succeed, but are listed in the workflow summary.
+- **Known risk:** GitHub disables scheduled workflows after 60 days without repository activity, and emails a warning first. Any commit resets the clock.
+
+---
+
+## 5. Pages and components
+
+**How it is built (Next.js App Router):**
+- Pages are rendered on the server. Vercel caches them, and the nightly job triggers a rebuild through a secret revalidation endpoint, so visitors get fast pages with data no older than the last job.
+- A fallback timer also refreshes cached pages every hour.
+- The website reaches the database only through `web/lib/db.ts`, using Neon's serverless driver and the read-only role.
+
+### 5.1 Access control
+- **Middleware** (code that runs before every request) redirects to `/login` unless a valid session cookie is present.
+- **Login:** `/login` checks `SITE_PASSWORD` and sets an HttpOnly cookie, signed with `SESSION_SECRET` and valid for 30 days.
+- **No indexing:** `robots.txt` disallows everything, and every page sends an `X-Robots-Tag: noindex` header.
+
+### 5.2 Routes
+
+| Route | Content |
+|---|---|
+| `/` | The stock of the day: the `StockPage` layout with a "Stock of the day — 14 Dec 2026" banner. Reads today's UTC row, or falls back to the hash. |
+| `/stock/[ticker]` | `StockPage` for any stock. Tickers are case-insensitive and redirect to the canonical uppercase form. Old tickers from `ticker_history` redirect to the current one. Unknown tickers show a 404 page with search. |
+| `/past-picks` | A list of past picks with date, ticker, name and the return since the pick date. |
+| `/about` | Methodology: data sources, how events are placed on the chart, and every analytics formula from §6. Doubles as portfolio documentation. |
+| `/login` | Password form. |
+| `/api/search?q=` | Returns the top 8 matches: tickers starting with `q` first, then company names containing words that start with `q`. Delisted stocks are included and flagged. Cached for 1 hour. |
+
+### 5.3 `StockPage` components, top to bottom
+1. **`SiteHeader`:** site name and `SearchBox`.
+   - The search box queries `/api/search` 200 ms after you stop typing.
+   - Results can be chosen with the keyboard (arrow keys and Enter) and show "Delisted" badges.
+2. **`StockHeader`:**
+   - Name, ticker, sector, last close and 1-day change.
+   - A "Delisted on …" banner when the stock is inactive.
+   - An "as of" session date.
+3. **`PriceChart`:**
+   - A line chart of split-adjusted close.
+   - Ranges: 1M, 3M, 6M, YTD, 1Y, 5Y (daily) and Max (weekly: `weekly_prices` plus daily data rolled up to weeks in SQL).
+   - Markers:
+     - **Yellow** for filings and **red** for news, grouped per session date and color. A count is shown when more than one event shares a dot.
+     - On the Max range, events are grouped per week.
+     - Red and yellow on the same day sit stacked, yellow above.
+   - **`EventPopover`:**
+     - Lists each event's title, date and time (in New York time, labelled "ET"), source and an external link that opens in a new tab.
+     - On screens narrower than 640 px it becomes a bottom sheet, a panel that slides up from the bottom.
+   - Red dots exist only within the news history window, about 1 year back plus forward accumulation. The chart notes "News available from <date>".
+4. **`KeyStats`:** a grid of market cap, P/E (TTM), latest volume, average volume (3 months), 52-week high and low, and sector.
+   - "n/a", "n/m" or "stale" values carry a tooltip explaining why.
+5. **`AnalyticsSection`:** cards for metrics 1–5 (§6.3), each with its number, a small chart where useful, and a "How is this calculated?" link to `/about#<metric>`.
+6. **`EventLinks`:** every event that can appear on the chart, newest first.
+   - The last 12 months are shown expanded; older events are collapsed by year.
+   - Each row shows date, type (News or the form name), title, source and link.
+   - This list is also the accessible alternative to the dots, for keyboard and screen-reader users.
+7. **`SiteFooter`:** the attributions and disclaimer from §2.6.
+
+### 5.4 Design
+- A clean, neutral layout with light/dark mode following the device setting.
+- Readable at a 360 px width.
+- Numbers use tabular figures (all digits equal width) and compact formatting ($312.4B, 12.3M).
+- Charts follow the `dataviz` skill conventions.
+
+---
+
+## 6. Analytics definitions (exact formulas)
+
+**Notation, for one stock on trading sessions t:**
+- `P_t`: split-adjusted close.
+- `D_t`: cash dividend with ex-date t, split-adjusted (0 if none).
+- Total-return index:
+  - `TR_0 = 1`
+  - `TR_t = TR_{t−1} · (P_t + D_t) / P_{t−1}`
+- Simple return: `r_t = TR_t / TR_{t−1} − 1`. Log return: `ℓ_t = ln(1 + r_t)`.
+- `M_t`: the S&P 500 close (`^GSPC`, a price index without dividends). Its returns are `r^M_t` and `ℓ^M_t`.
+- Standard deviations use sample statistics (ddof = 1).
+- "Last N sessions" means the N most recent sessions up to and including the latest one.
+
+### 6.1 Placing events on the chart (the session date)
+Given an event timestamp `τ`, converted to America/New_York time:
+- If `τ`'s date is a trading session and its time is before 16:00, the event goes on that session.
+- Otherwise (after the close, on a weekend or on a holiday), it goes on the next trading session.
+
+Trading sessions are the dates in `benchmark_prices`. For dates after the latest stored session, the next weekday is used provisionally and corrected the next night.
+
+### 6.2 Key stats
+- **Latest volume:** `V_latest`.
+- **Average volume (3 months):** the mean of `V_t` over the last 63 sessions.
+- **52-week high/low:** max of `high` and min of `low` over sessions with `t > latest − 365 days`.
+- **Shares outstanding `S`:**
+  1. Take the most recent `dei:EntityCommonStockSharesOutstanding` value (by as-of date) from a 10-K or 10-Q.
+  2. If several values share the latest as-of date, the company reports one count per share class: set `multi_class`.
+  3. Adjust for splits after that date: `S_adj = S · Π(split ratios with as-of date < ex_date ≤ latest)`.
+- **Market cap:** `P_latest · S_adj`.
+- **Diluted EPS, quarterly:**
+  - Use `EarningsPerShareDiluted` facts lasting 80–100 days (fallback: `EarningsPerShareBasic`, flagged in the tooltip).
+  - The fourth quarter is derived as `Q4 = FY − Q1 − Q2 − Q3`, where FY is the 350–380-day value. If only 9-month year-to-date figures exist: `Q4 = FY − YTD9M`.
+  - When a value was restated (several values for the same period), the most recently filed one wins.
+  - Each quarter's EPS is divided by the product of the split ratios with ex-date after its period end.
+- **TTM EPS:** the sum of the 4 most recent consecutive quarters, with each gap between period ends ≤ 100 days. Otherwise `missing`.
+  - Caveat: quarterly EPS doesn't add up exactly because the share count changes; this is the standard approximation.
+- **P/E (TTM):** `P_latest / EPS_TTM`.
+- **Status rules,** applied in order:
+  1. Foreign filer → market cap and P/E "n/a".
+  2. Multi-class → market cap and P/E "n/a".
+  3. Latest 10-K/10-Q filed more than 200 days ago → values shown with a "stale" badge.
+  4. `EPS_TTM ≤ 0` → P/E "n/m".
+
+### 6.3 Analytics section (v1: metrics 1–5)
+
+**1. Earnings reaction**
+- Events: 8-K filings (not amendments) with item 2.02, placed on session `s` as in §6.1.
+- Per event:
+  - Reaction `R = TR_s / TR_{s−1} − 1`
+  - Market move `R^M = M_s / M_{s−1} − 1`
+  - Market-adjusted abnormal return `AR = R − R^M`
+- Reported over the last 12 events (at least 4, otherwise "insufficient data"):
+  - Mean of R and mean of |R|
+  - Mean of AR and mean of |AR|
+  - Share of events with R > 0
+  - **Earnings-day multiple:** `mean|R| / mean|r_t|` on non-earnings sessions of the last 3 years. "Earnings days move this stock 2.4× more than a normal day."
+- Chart: a bar per event showing R, with the S&P move as a marker.
+- Foreign filers: "n/a" (no item codes on 6-K filings).
+
+**2. Volatility and beta**
+- Volatility: `σ_ann = stdev(ℓ_t over the last 252 sessions) · √252`, shown next to the S&P 500's own `σ_ann`. Requires at least 200 observations.
+- Beta, using the last 252 sessions where both the stock and the index have returns:
+  - `β = cov(r, r^M) / var(r^M)`
+  - Also show correlation `ρ` and `R² = ρ²`: the share of the stock's daily moves explained by the market.
+- Note on `/about`: daily-return beta, 1 year, against the price index. Published betas from other providers often use 5 years of monthly returns, so values differ.
+
+**3. Year-to-date return vs sector**
+- `Y0` = the last session of the previous calendar year.
+- Stock YTD: `TR_latest / TR_Y0 − 1`.
+- Shows "n/a" if the stock listed after `Y0`, or if there is no session in the new year yet.
+- **Sector index:** equal-weighted, rebalanced daily.
+  - `I_t = I_{t−1} · (1 + mean_i r_{i,t})`
+  - Constituents on session t are all stocks in the sector, **including ones delisted later**, with prices on t−1 and t. Including future delistings reduces survivorship bias, i.e. flattering the sector by only counting stocks that survived.
+  - A constituent's `r_{i,t}` is excluded when `|r| > 50%` with no split on that date (likely bad data). Exclusions are logged.
+- Sector YTD: `I_latest / I_Y0 − 1`.
+- Shown:
+  - Stock YTD and sector YTD
+  - Difference in percentage points
+  - The stock's percentile rank of YTD return within the sector
+  - A line chart of both, rebased to 100 at `Y0`
+
+**4. Drawdown**
+- Over the last 5 years of daily data (or since listing, if shorter): `DD_t = TR_t / max_{u≤t} TR_u − 1`.
+- Shown:
+  - Maximum drawdown `min_t DD_t` with its peak date and trough date
+  - Recovery date: the first t after the trough with `TR_t ≥` the peak, or "not recovered"
+  - Current drawdown `DD_latest`
+  - An "underwater" area chart of drawdown over time, sampled weekly
+
+**5. Volume spikes vs events**
+- For each session t in the last 252 sessions:
+  - `z_t = (ln V_t − mean(ln V_{t−60..t−1})) / stdev(ln V_{t−60..t−1})`
+  - Requires at least 40 prior sessions.
+  - Log volume is used because volume is heavily skewed.
+- A **spike** is a session with `z_t ≥ 3`.
+- A spike is **explained** if a news or filing event is placed on session t or t−1.
+- Shown:
+  - Number of spikes
+  - Share explained
+  - A list of spike days with their events
+
+  Spikes are also drawn as small grey ticks under the chart.
+
+### 6.4 Later (not v1)
+- **Event study:** cumulative abnormal return over [−5, +5] sessions around filings. The market model `r = α + β r^M` is fitted on the 250 sessions from t−260 to t−11.
+- **Return distribution:** a histogram against a normal curve, plus skew, excess kurtosis and the 95% historical VaR (the 5th percentile of daily returns).
+- **Monthly returns heatmap** (seasonality).
+- Rolling 60-day beta.
+- Post-earnings drift.
+
+---
+
+## 7. Testing strategy
+
+### 7.1 Python jobs (pytest)
+- **No network in tests.**
+  - Providers are injected.
+  - Tests use `FakePriceProvider`, `FakeNewsProvider` and a fake SEC client that serve recorded data from `jobs/tests/fixtures/`.
+- **Parsing:**
+  - `otherlisted.txt` fixtures with tricky rows: preferreds, warrants, units, rights, test issues, ETFs, closed-end funds, SPACs, REITs, share classes and the footer line.
+  - A golden classification file, i.e. a saved expected output that every run must match.
+- **Mapping:**
+  - Ticker conversion (BRK.B ↔ BRK-B).
+  - CIK mapping.
+  - Rename detection.
+  - Universe diffs: added, removed, renamed.
+- **SEC:**
+  - Fixtures for KO (normal), a 20-F filer, a 40-F filer and BRK (multi-class).
+  - Item-2.02 detection.
+  - TTM EPS, including deriving Q4 and restatements.
+  - Split adjustment of shares and EPS.
+- **Placement:** session-date assignment across daylight-saving changes, holidays, weekends and 15:59/16:00 ET boundaries.
+- **Analytics:** every formula in §6 is checked against small hand-computed datasets, plus one spreadsheet-verified KO case, with tolerance 1e-9 for exact formulas.
+- **Picks:**
+  - Simulating 400 days produces no repeat within 365 days and only eligible stocks.
+  - Picks are deterministic.
+  - The fallback matches `shared/fallback_vectors.json`.
+- **Retries:** a provider that fails twice then succeeds; a stock that always fails is recorded and retried the next night.
+
+### 7.2 Integration (pytest + Docker Postgres)
+- Each test runs against a fresh database with migrations applied.
+- Each job runs end to end with fake providers, including two consecutive "nights".
+- The schema test asserts that `news_articles` has no body or summary column.
+
+### 7.3 Website (Vitest + Playwright)
+- **Vitest:**
+  - Event grouping into dots (per day and per week)
+  - Number formatting
+  - Fallback hash (same vectors file as the Python tests)
+  - Search ranking
+- **Playwright,** against a seeded test database:
+  - The login gate blocks pages and the cookie grants access.
+  - `/stock/KO` renders the chart, stats, analytics, links and footer.
+  - Clicking a grouped dot opens a popover with N items.
+  - Range buttons change the visible range.
+  - Typing "coca" in search suggests KO.
+  - An old ticker redirects to the current one.
+  - Screenshots at 1280 px and 390 px (phone) widths, saved to `web/e2e/screenshots/`.
+
+### 7.4 Live smoke tests (`pytest -m live`, manual only)
+- Fetch KO from Yahoo, SEC and Finnhub, and check response shapes.
+- Run before upgrading `yfinance`, and occasionally to catch provider format changes.
+
+### 7.5 Continuous integration (CI)
+`.github/workflows/ci.yml` runs on every push, with Postgres as a service container:
+- Python: ruff (lint), mypy (type checks), pytest
+- Website: eslint, the TypeScript type check (`tsc`), vitest, playwright
+
+---
+
+## 8. Milestone plan
+
+**Every milestone is done only when:**
+- All tests pass, and the command output is shown.
+- UI milestones include screenshots, desktop and phone.
+- The work is committed to git.
+
+### M1 — Repo setup and ticker universe
+- **Build:**
+  - The monorepo (`web/`, `jobs/`, `db/`, `shared/`).
+  - `docker-compose.yml` with a Postgres service.
+  - The migrations runner and first migrations.
+  - `.env.example` and `.gitignore`.
+  - The CI workflow, with Python steps only for now.
+  - The `universe` job: download, classify, CIK map, diff and changes log.
+- **See:** `uv run python -m jobs.universe` prints counts: rows read, NYSE rows, kept, and excluded by reason. It also writes `reports/universe_classification.csv` for you to review.
+- **Acceptance:**
+  1. The kept count is plausible, roughly 1,500–2,500. Spot checks agree with you: KO, BRK.A and BRK.B, and a REIT are kept; a preferred, a unit, a warrant and a closed-end fund are excluded.
+  2. Re-running with a fixture that removes one row and adds another logs one `removed` and one `added`. The removed stock is `is_active = false`, still present, with `delisted_on` set.
+  3. More than 95% of kept stocks have a CIK, and unmapped ones are listed.
+  4. Tests pass in CI.
+
+### M2 — Price backfill and nightly updates
+- **Build:**
+  - `PriceProvider` and `YahooPriceProvider`.
+  - The `prices backfill` and `prices nightly` jobs.
+  - Actions and split refetch, `^GSPC`, the weekly compaction job, retries, `price_fetch_status` and price health checks.
+- **See:** `uv run python -m jobs.inspect KO` prints the last 10 sessions, recent dividends and splits, and history coverage.
+- **Acceptance:**
+  1. The backfill completes for the whole universe, run from your computer. Re-running it is a no-op.
+  2. KO's last 5 closes match Yahoo's website.
+  3. The nightly run fetches only recent days, finishing in well under 30 minutes for the universe.
+  4. A simulated failure is recorded and retried the next "night".
+  5. A simulated new split triggers a full refetch.
+  6. The database size report fits the §3.6 budget.
+  7. **Early warning on cloud blocking:** one manual GitHub Actions run of `prices nightly` for 50 tickers succeeds (or we learn now that Yahoo blocks it, not in M8).
+
+### M3 — One complete stock page (KO)
+- **Build:**
+  - The Next.js app, password gate and `/stock/KO`.
+  - Header, chart with ranges, key stats from price data (market cap and P/E show "coming in M4"), an empty links block and the footer.
+  - Responsive layout.
+- **See:** `npm run dev` → log in → `/stock/KO`.
+- **Acceptance:**
+  1. Without the cookie, every page redirects to `/login`.
+  2. All 7 ranges work, and Max shows weekly data.
+  3. The 52-week high/low and volumes match `jobs.inspect`.
+  4. Lighthouse (Google's page-quality audit tool) scores at least 90 for mobile accessibility.
+  5. Playwright tests pass, with desktop and phone screenshots.
+
+### M4 — SEC yellow dots and fundamentals
+- **Build:**
+  - The `sec` job (submissions and companyfacts), `filings` and `fundamental_facts`.
+  - SIC → sector mapping, foreign/multi-class detection and SPAC exclusion via SIC 6770.
+  - The `stats` job, yellow dots with grouping and popover, and the `EventLinks` list.
+- **Acceptance:**
+  1. KO shows its 10-K, 10-Q and 8-K dots. Item 2.02 8-Ks are labelled "Earnings release".
+  2. KO's market cap is within 2% of a public reference for the same date, and P/E within 5% (manual check, recorded in the commit message).
+  3. A 20-F filer and BRK.B show "n/a" with the right tooltip.
+  4. The rate limiter is verified at 5 requests/second or less, and every request carries the User-Agent header.
+  5. Screenshots show a grouped dot's popover open.
+
+### M5 — Stock of the day and search
+- **Build:**
+  - The `pick` job and `pick-guard`.
+  - The fallback in Python and TypeScript with the shared test vectors.
+  - The homepage, `/past-picks`, `/api/search` and `SearchBox`.
+  - Ticker redirects and delisted banners.
+- **Acceptance:**
+  1. A 400-day simulation has no repeats and only eligible picks.
+  2. Deleting today's row makes the homepage show the fallback pick, and the next `pick` run stores exactly that stock with `method = 'fallback_hash'`.
+  3. "coca", "KO" and "berk" each return the expected top result.
+  4. A delisted stock is reachable and bannered.
+  5. Screenshots of the homepage and the open autocomplete.
+
+### M6 — Analytics section
+- **Build:**
+  - The `analytics` job (metrics 1–5 and `sector_index`).
+  - `AnalyticsSection` cards and charts.
+  - The `/about` methodology page.
+- **Acceptance:**
+  1. Every formula has a passing hand-computed test.
+  2. The KO numbers are reviewed by you for plausibility. For example, KO's beta should be well below 1, since it's a defensive stock.
+  3. The analytics job runs for the whole universe in under 10 minutes.
+  4. Screenshots of the analytics section and `/about`.
+
+### M7 — News red dots
+- **Build:**
+  - `NewsProvider` and `FinnhubNewsProvider`.
+  - The `news` job, nightly plus rolling backfill.
+  - Red dots, combined grouping, and news in `EventLinks`.
+- **Acceptance:**
+  1. KO shows red dots across the last year, with "News available from …" shown.
+  2. The cap of 5 articles per day and the de-duplication work.
+  3. The schema test shows no article text is stored.
+  4. Throttling stays at 50 requests/minute or less, and a 429 response is retried.
+  5. Screenshot of a day with both red and yellow dots.
+
+### M8 — Deployment, scheduling and failure alerts
+- **Build:**
+  - The Neon project with `web_ro` and `jobs_rw` roles, and a restore of the local database to it.
+  - The Vercel project and its environment variables.
+  - The `nightly`, `pick-guard` and `weekly` workflows with GitHub Secrets.
+  - The revalidation endpoint, `job_runs` summaries and noindex.
+- **Acceptance:**
+  1. The live `*.vercel.app` URL works behind the password on desktop and phone.
+  2. One full scheduled nightly run succeeds end to end, and the next morning the homepage shows the new pick.
+  3. A deliberately broken secret makes the workflow fail, and you receive GitHub's failure email.
+  4. The website's database role cannot write; a test insert is rejected.
+  5. Monthly cost: $0.
+
+---
+
+## Appendix A — SIC → sector mapping (initial seed; overrides allowed)
+
+The sector names are our own, chosen to avoid implying GICS, which is S&P/MSCI's licensed sector classification.
+
+| SIC range | Sector |
+|---|---|
+| 0100–0999 | Consumer Staples |
+| 1000–1299, 1400–1499 | Materials |
+| 1300–1399 | Energy |
+| 1500–1799 | Industrials |
+| 2000–2199 | Consumer Staples |
+| 2200–2399 | Consumer Discretionary |
+| 2400–2699 | Materials |
+| 2700–2799 | Communication Services |
+| 2800–2829, 2850–2899 | Materials |
+| 2830–2836 | Health Care |
+| 2840–2844 | Consumer Staples |
+| 2900–2999 | Energy |
+| 3000–3399 | Materials |
+| 3400–3569, 3580–3599 | Industrials |
+| 3570–3579, 3600–3699 (except 3630–3639) | Technology |
+| 3630–3639 | Consumer Discretionary |
+| 3710–3716 | Consumer Discretionary |
+| 3717–3799 | Industrials |
+| 3800–3840, 3852–3899 | Technology |
+| 3841–3851 | Health Care |
+| 3900–3999 | Consumer Discretionary |
+| 4000–4799 | Industrials |
+| 4800–4899 | Communication Services |
+| 4900–4999 | Utilities |
+| 5000–5199 | Industrials |
+| 5200–5999 (except 5400–5499, 5912) | Consumer Discretionary |
+| 5400–5499, 5912 | Consumer Staples |
+| 6000–6499, 6700–6797, 6799 | Financials |
+| 6500–6553, 6798 | Real Estate |
+| 7000–7099 | Consumer Discretionary |
+| 7370–7379 | Technology |
+| 7800–7999 | Communication Services |
+| 8000–8099 | Health Care |
+| other 7000–8999 | Industrials |
+| 9100–9999 or missing | Unclassified (excluded from sector indices) |
+
+## Appendix B — Environment variables (`.env.example`)
+
+```
+DATABASE_URL=postgres://jobs_rw:...@localhost:5432/tickerday      # jobs
+WEB_DATABASE_URL=postgres://web_ro:...@localhost:5432/tickerday   # website (read-only)
+SITE_PASSWORD=
+SESSION_SECRET=            # random 32+ bytes
+REVALIDATE_SECRET=
+SEC_USER_AGENT="TickerOfTheDay your-email@example.com"
+FINNHUB_API_KEY=
+```

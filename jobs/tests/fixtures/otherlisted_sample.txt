@@ -1,0 +1,53 @@
+ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol
+A|Agilent Technologies, Inc. Common Stock|N|A|N|100|N|A
+AA|Alcoa Corporation Common Stock |N|AA|N|100|N|AA
+KO|Coca-Cola Company (The) Common Stock|N|KO|N|100|N|KO
+BRK.A|Berkshire Hathaway Inc. Common Stock|N|BRK.A|N|1|N|BRK.A
+BRK.B|Berkshire Hathaway Inc. New Common Stock|N|BRK.B|N|40|N|BRK.B
+BF.B|Brown Forman Inc Class B Common Stock|N|BF.B|N|100|N|BF.B
+PBR.A|Petroleo Brasileiro S.A. Petrobras American Depositary Shares representing Preferred Shares|N|PBR.A|N|100|N|PBR.A
+ITUB|Itau Unibanco Banco Holding SA American Depositary Shares (Each repstg 500 Preferred shares)|N|ITUB|N|100|N|ITUB
+AMX|America Movil, S.A.B. de C.V. American Depositary Shares (each representing the right to receive twenty (20) Series B Shares|N|AMX|N|100|N|AMX
+VLRS|Controladora Vuela Compania de Aviacion, S.A.B. de C.V. American Depositary Shares, each representing ten (10) Ordinary Participation Certificates|N|VLRS|N|100|N|VLRS
+O|Realty Income Corporation Common Stock|N|O|N|100|N|O
+CLDT|Chatham Lodging Trust (REIT) Common Shares of Beneficial Interest|N|CLDT|N|100|N|CLDT
+CRT|Cross Timbers Royalty Trust Common Stock|N|CRT|N|100|N|CRT
+EPD|Enterprise Products Partners L.P. Common Stock|N|EPD|N|100|N|EPD
+AB|AllianceBernstein Holding L.P.  Units|N|AB|N|100|N|AB
+OHI|Omega Healthcare Investors, Inc. Common Stock|N|OHI|N|100|N|OHI
+BLK|BlackRock, Inc. Common Stock|N|BLK|N|10|N|BLK
+IVZ|Invesco Ltd Common Stock|N|IVZ|N|100|N|IVZ
+VRTS|Virtus Investment Partners, Inc. Common Stock|N|VRTS|N|100|N|VRTS
+BAC$K|Bank of America Corporation Depositary Shares, each representing a 1/1,000th interest in a share of 5.875% Non- Cumulative Preferred Stock, Series HH|N|BACpK|N|100|N|BAC-K
+DCOM$|Dime Commercial Bancshares, Inc. Preferred Stock, Series A|N|DCOMp|N|100|N|DCOM-
+TFIN$|Triumph Financial, Inc. Depositary Shares, Each Representing a 1/40th Interest in a Share of 7.125% Series C Fixed-Rate Non-Cumulative Perpetual Preferred Stock|N|TFINp|N|100|N|TFIN-
+BMNP|BitMine Immersion Technologies, Inc. 9.5% Series A Perpetual Preferred Stock|N|BMNP|N|100|N|BMNP
+KTH|Structures Products Cp 8% CorTS Issued by Peco Energy Cap Tr II Preferred Stock|N|KTH|N|100|N|KTH
+AAC|Ares Acquisition Corporation III Class A Ordinary Shares|N|AAC|N|100|N|AAC
+AAC.W|Ares Acquisition Corporation III Redeemable warrants, each whole warrant exercisable for one Class A ordinary share at an exercise price of $11.50|N|AAC.WS|N|100|N|AAC+
+AIIA.U|AI Infrastructure Acquisition Corp. Units, each consisting of one Class A Ordinary Share and one Right|N|AIIA.U|N|100|N|AIIA=
+AIIA.R|AI Infrastructure Acquisition Corp. Rights, each entitling the holder to receive one-fifth (1/5) of one Class A Ordinary Share|N|AIIAr|N|100|N|AIIA^
+CELG.R|Bristol-Myers Squibb Company Celegne Contingent Value Rights|N|CELGr|N|100|N|CELG^
+DUKU|Duke Energy Corporation Corporate Units|N|DUKU|N|100|N|DUKU
+NE.A|Noble Corporation plc Tranche 2 Warrants|N|NE.WS.A|N|100|N|NE+A
+OXY.W|Occidental Petroleum Corporation Warrants |N|OXY.WS|N|100|N|OXY+
+ABXL|Abacus Global Management, Inc. 9.875% Fixed Rate Senior Notes due 2028|N|ABXL|N|100|N|ABXL
+EAI|Entergy Arkansas, LLC First Mortgage Bonds, 4.875% Series Due September 1, 2066|N|EAI|N|100|N|EAI
+GJO|Synthetic Fixed-Income Securities, Inc. on behalf of STRATS(SM) Trust for Wal-Mart Stores, Inc. Securities, Series 2004-5|N|GJO|N|100|N|GJO
+CCZ|Comcast Holdings ZONES|N|CCZ|N|100|N|CCZ
+ADX|Adams Diversified Equity Fund Inc.|N|ADX|N|100|N|ADX
+BHK|Blackrock Core Bond Trust|N|BHK|N|100|N|BHK
+GAB|Gabelli Equity Trust, Inc. (The) Common Stock|N|GAB|N|100|N|GAB
+RVT|Royce Small-Cap Trust, Inc. Common Stock|N|RVT|N|100|N|RVT
+FFC|Flaherty & Crumrine Preferred and Income Securities Fund Incorporated|N|FFC|N|100|N|FFC
+HQH|abrdn Healthcare Investors Shares of Beneficial Interest|N|HQH|N|100|N|HQH
+OIA|Invesco Municipal Income Opportunities Trust Common Stock|N|OIA|N|100|N|OIA
+DNP|DNP Select Income Fund, Inc. Common Stock|N|DNP|N|100|N|DNP
+ASA|ASA  Gold and Precious Metals Limited|N|ASA|N|100|N|ASA
+ZZZTX|TXSE Test Stk 5 Common Stock|F|ZZZTX|N|40|Y|ZZZTX
+MKC.V|McCormick & Company, Incorporated Common Stock|N|MKC.V|N|100|N|MKC.V
+UHAL.B|U-Haul Holding Company Series N Non-Voting Common Stock |N|UHAL.B|N|100|N|UHAL.B
+AAA|Alternative Access First Priority CLO Bond ETF|P|AAA|Y|100|N|AAA
+CBO|CBO (Listing Market - NYSE - Networks A/E) Common Stock|N|CBO|N|100|Y|CBO
+ACLO|TCW AAA CLO ETF|N|ACLO|Y|100|N|ACLO
+File Creation Time: 1214202612:11||||||

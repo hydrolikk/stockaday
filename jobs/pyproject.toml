@@ -1,0 +1,40 @@
+[project]
+name = "tickerday-jobs"
+version = "0.1.0"
+description = "Scheduled data jobs for Ticker of the Day"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "httpx==0.28.1",
+    "psycopg[binary]==3.2.10",
+    "python-dotenv==1.1.1",
+]
+
+[dependency-groups]
+dev = [
+    "mypy==1.18.2",
+    "pytest==8.4.2",
+    "ruff==0.13.3",
+]
+
+[tool.uv]
+package = false   # jobs/ is imported as the package `jobs` from the repo root
+
+[tool.pytest.ini_options]
+pythonpath = [".."]
+testpaths = ["tests"]
+addopts = "-m 'not live' --strict-markers"
+markers = [
+    "live: hits real external services; run manually with -m live",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+ignore_missing_imports = true

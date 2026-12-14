@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  jobs-python:
+    name: Python jobs (lint, types, tests)
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres_dev
+          POSTGRES_DB: tickerday
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s
+          --health-timeout 3s --health-retries 30
+    env:
+      TEST_DATABASE_ADMIN_URL: postgresql://postgres:postgres_dev@localhost:5432/postgres
+      PGPASSWORD: postgres_dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Create local roles (same as db/init for docker)
+        run: psql -h localhost -U postgres -d tickerday -f db/init/01_roles.sql
+      - run: uv sync --project jobs --locked
+      - run: uv run --project jobs ruff check jobs
+      - run: uv run --project jobs ruff format --check jobs
+      - run: uv run --project jobs mypy jobs
+      - run: uv run --project jobs pytest jobs
