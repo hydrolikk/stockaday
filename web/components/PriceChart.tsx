@@ -6,7 +6,9 @@ import {
   type IChartApi, type ISeriesApi, type MouseEventParams, type Time,
 } from "lightweight-charts";
 import { EventDots, type DotColors } from "@/components/chart/eventDots";
+import { SpikeTicks } from "@/components/chart/spikeTicks";
 import { EventPopover, type PopoverState } from "@/components/EventPopover";
+import { spikeTimes } from "@/lib/analytics";
 import { type ChartEvent, eventsAt, groupEvents, nearestDot } from "@/lib/events";
 import { formatDate, formatPercent, formatPrice } from "@/lib/format";
 import { DEFAULT_RANGE, RANGES, RANGE_LABELS, sliceRange, type Point, type Range } from "@/lib/ranges";
@@ -41,8 +43,9 @@ function themeOptions() {
   };
 }
 
-export function PriceChart({ ticker, daily, weekly, events }: {
+export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   ticker: string; daily: Point[]; weekly: Point[]; events: ChartEvent[];
+  spikes?: string[]; // volume-spike sessions (SPEC §6.3 metric 5)
 }) {
   const [range, setRange] = useState<Range>(DEFAULT_RANGE);
   const [hover, setHover] = useState<Point | null>(null);
@@ -51,10 +54,14 @@ export function PriceChart({ ticker, daily, weekly, events }: {
   const groups = useMemo(
     () => groupEvents(events, slice.points, slice.granularity), [events, slice],
   );
+  const ticks = useMemo(
+    () => spikeTimes(spikes, slice.points, slice.granularity), [spikes, slice],
+  );
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const series = useRef<ISeriesApi<"Line"> | null>(null);
   const dots = useRef<EventDots | null>(null);
+  const spikeLayer = useRef<SpikeTicks | null>(null);
   const groupsRef = useRef(groups);
   const weeklyRef = useRef(slice.granularity === "weekly");
   const closePopover = useCallback(() => {
@@ -70,6 +77,9 @@ export function PriceChart({ ticker, daily, weekly, events }: {
         dots.current.positions().map((p) => ({
           times: p.times, count: p.count, x: Math.round(p.x), y: Math.round(p.y), kind: p.kind,
         })),
+      );
+      container.current.dataset.spikes = JSON.stringify(
+        spikeLayer.current?.positions().map((p) => ({ time: p.time, x: Math.round(p.x) })) ?? [],
       );
     });
   }, []);
@@ -94,6 +104,8 @@ export function PriceChart({ ticker, daily, weekly, events }: {
     });
     const d = new EventDots(dotColors());
     s.attachPrimitive(d);
+    const k = new SpikeTicks(cssVar("--spike-tick"));
+    s.attachPrimitive(k);
     const onClick = (p: MouseEventParams<Time>) => {
       if (!p.point || !container.current) return;
       const positions = d.positions();
@@ -121,11 +133,13 @@ export function PriceChart({ ticker, daily, weekly, events }: {
       c.applyOptions(themeOptions());
       s.applyOptions({ color: cssVar("--series-1") });
       d.setColors(dotColors());
+      k.setColor(cssVar("--spike-tick"));
     };
     media.addEventListener("change", onTheme);
     chart.current = c;
     series.current = s;
     dots.current = d;
+    spikeLayer.current = k;
     return () => {
       media.removeEventListener("change", onTheme);
       c.unsubscribeCrosshairMove(onMove);
@@ -135,6 +149,7 @@ export function PriceChart({ ticker, daily, weekly, events }: {
       chart.current = null;
       series.current = null;
       dots.current = null;
+      spikeLayer.current = null;
     };
   }, [publishDots]);
 
@@ -147,12 +162,13 @@ export function PriceChart({ ticker, daily, weekly, events }: {
       scaleMargins: { top: groups.length ? 0.16 : 0.1, bottom: 0.1 },
     });
     dots.current?.setData(groups, slice.points);
+    spikeLayer.current?.setData(ticks);
     groupsRef.current = groups;
     weeklyRef.current = slice.granularity === "weekly";
     setPopover(null);
     chart.current.timeScale().fitContent();
     publishDots();
-  }, [slice, groups, publishDots]);
+  }, [slice, groups, ticks, publishDots]);
 
   const shown = hover ?? slice.points[slice.points.length - 1] ?? null;
   const tableRows = slice.points.slice(-TABLE_ROWS).reverse();
@@ -205,6 +221,7 @@ export function PriceChart({ ticker, daily, weekly, events }: {
           data-points={slice.points.length}
           data-granularity={slice.granularity}
           data-dot-count={groups.length}
+          data-spike-count={ticks.length}
           tabIndex={-1}
           role="img"
           aria-label={
@@ -214,16 +231,26 @@ export function PriceChart({ ticker, daily, weekly, events }: {
               : `${ticker}: no price data`) +
             (groups.length
               ? `. ${groups.length} dots mark SEC filings; they are listed under News and filings.`
-              : "")
+              : "") +
+            (ticks.length ? `. ${ticks.length} grey ticks mark volume spikes, listed under Analytics.` : "")
           }
         />
         {popover && <EventPopover state={popover} onClose={closePopover} />}
       </div>
-      {groups.length > 0 && (
+      {(groups.length > 0 || ticks.length > 0) && (
         <p className={styles.legend} data-testid="chart-legend">
-          <span className={styles.legendDot} aria-hidden="true" /> SEC filing
-          <span className="muted"> · a number counts filings on the same
-            {slice.granularity === "weekly" ? " week" : " day"}; click a dot for details</span>
+          {groups.length > 0 && (
+            <>
+              <span className={styles.legendDot} aria-hidden="true" /> SEC filing
+              <span className="muted"> · a number counts filings on the same
+                {slice.granularity === "weekly" ? " week" : " day"}; click a dot for details</span>
+            </>
+          )}
+          {ticks.length > 0 && (
+            <span className={styles.legendSpikeItem} data-testid="spike-legend">
+              <span className={styles.legendSpike} aria-hidden="true" /> Volume spike
+            </span>
+          )}
         </p>
       )}
       {slice.granularity === "weekly" && (

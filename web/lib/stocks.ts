@@ -1,5 +1,6 @@
 import "server-only";
 import { sql } from "@/lib/db";
+import type { Analytics, AnalyticsMetrics, AnalyticsSeries } from "@/lib/analytics";
 import type { ChartEvent } from "@/lib/events";
 import type { Fundamentals, FundamentalsStatus } from "@/lib/fundamentals";
 import type { Point } from "@/lib/ranges";
@@ -154,4 +155,13 @@ export async function getFilingEvents(cik: number | null): Promise<ChartEvent[]>
     label: r.form_type, title: r.title, source: "SEC EDGAR", url: r.url,
     earnings: r.is_earnings,
   }));
+}
+
+/** The stored analytics (SPEC §6.3), or null before the analytics job has run for the stock. */
+export async function getAnalytics(id: number): Promise<Analytics | null> {
+  const rows = await sql<{ as_of: string; metrics: AnalyticsMetrics; series: AnalyticsSeries }[]>`
+    SELECT as_of_session::text AS as_of, metrics, series
+    FROM analytics_latest WHERE security_id = ${id}`;
+  if (!rows.length) return null;
+  return { asOf: rows[0].as_of, metrics: rows[0].metrics, series: rows[0].series };
 }
