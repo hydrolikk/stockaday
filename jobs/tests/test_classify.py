@@ -1,6 +1,7 @@
 """Golden classification of real rows from otherlisted.txt (fixtures/otherlisted_sample.txt)."""
 
 import pytest
+
 from jobs.universe.classify import classify
 from jobs.universe.directory import DirectoryRow, parse
 

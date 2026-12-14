@@ -1,6 +1,7 @@
 from typing import Any
 
 import psycopg
+
 from jobs import migrate
 
 

@@ -6,6 +6,7 @@ from typing import Any
 
 import psycopg
 import pytest
+
 from jobs.universe.directory import DirectoryRow, parse
 from jobs.universe.sync import TooManyRemovals, sync
 

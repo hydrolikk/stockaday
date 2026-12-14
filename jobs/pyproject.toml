@@ -5,13 +5,16 @@ description = "Scheduled data jobs for Ticker of the Day"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "httpx==0.28.1",
+    "pandas==3.1.2",
     "psycopg[binary]==3.2.10",
     "python-dotenv==1.1.1",
+    "yfinance==1.8.0",
 ]
 
 [dependency-groups]
 dev = [
     "mypy==1.18.2",
+    "pandas-stubs==3.1.2.261202",
     "pytest==8.4.2",
     "ruff==0.13.3",
 ]

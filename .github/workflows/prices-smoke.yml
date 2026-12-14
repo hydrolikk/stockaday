@@ -1,0 +1,50 @@
+# Manual check that Yahoo serves GitHub's runners (SPEC §8, M2 acceptance 7).
+# Runs against a throwaway Postgres in the runner; nothing is kept.
+name: Prices smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: Number of stocks to fetch
+        default: "50"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres_dev
+          POSTGRES_DB: tickerday
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s
+          --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: postgresql://jobs_rw:jobs_rw_dev@localhost:5432/tickerday
+      PGPASSWORD: postgres_dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: psql -h localhost -U postgres -d tickerday -f db/init/01_roles.sql
+      - run: uv sync --project jobs --locked
+      - run: uv run --project jobs python -m jobs.migrate
+      - name: Universe (live symbol file, no SEC)
+        run: uv run --project jobs python -m jobs.universe --no-sec
+      - name: Backfill a sample
+        run: >-
+          uv run --project jobs python -m jobs.prices backfill
+          --limit ${{ inputs.limit }} --pause 2 4
+      - name: Nightly update of the same sample
+        run: >-
+          uv run --project jobs python -m jobs.prices nightly
+          --limit ${{ inputs.limit }} --pause 2 4
+      - name: Fail if any stock failed
+        run: >-
+          psql -h localhost -U postgres -d tickerday -v ON_ERROR_STOP=1 -c
+          "DO \$\$ BEGIN IF EXISTS (SELECT 1 FROM price_fetch_status WHERE consecutive_failures > 0)
+          THEN RAISE EXCEPTION 'some stocks failed'; END IF; END \$\$;"
+          -c "SELECT count(*) AS stocks, max(last_success_session) FROM price_fetch_status"

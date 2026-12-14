@@ -7,6 +7,7 @@ from typing import Any
 
 import psycopg
 import pytest
+
 from jobs.universe.__main__ import main
 
 FIXTURES = Path(__file__).parent / "fixtures"

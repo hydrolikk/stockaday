@@ -10,6 +10,7 @@ from typing import Any
 
 import psycopg
 import pytest
+
 from jobs import migrate
 
 FIXTURES = Path(__file__).parent / "fixtures"

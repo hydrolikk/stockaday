@@ -1,6 +1,7 @@
 from datetime import datetime
 
 import pytest
+
 from jobs.universe.directory import DirectoryFormatError, parse
 
 

@@ -1,5 +1,6 @@
 import httpx
 import pytest
+
 from jobs import config
 from jobs.net import RateLimiter, SecClient, get_with_retry
 
