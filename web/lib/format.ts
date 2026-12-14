@@ -34,3 +34,22 @@ export function formatDate(iso: string): string {
     "Dec"][m - 1];
   return `${d} ${month} ${y}`;
 }
+
+const etParts = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", year: "numeric", month: "short", day: "numeric",
+  hour: "numeric", minute: "2-digit", hour12: true,
+});
+
+/** "2026-10-27T10:58:13Z" -> "27 Oct 2026, 6:58 AM ET" (New York time, DST-aware). */
+export function formatEventTime(iso: string): string {
+  const p = Object.fromEntries(etParts.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute} ${p.dayPeriod} ET`;
+}
+
+/** 4301902335 -> "4.30B" (share counts: two decimals). */
+export function formatShares(v: number | null | undefined): string {
+  if (v == null || !Number.isFinite(v)) return "—";
+  if (Math.abs(v) >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
+  if (Math.abs(v) >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
+  return Math.round(v).toLocaleString("en-US");
+}

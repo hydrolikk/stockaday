@@ -75,6 +75,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {d}  {o:8.2f}  {h:8.2f}  {lo:8.2f}  {c:8.2f}  {v:12,d}")
 
         print_key_stats(conn, sid)
+        print_sec(conn, sid, cik)
 
         print("\n  recent actions:")
         acts = conn.execute(
@@ -109,6 +110,75 @@ def print_key_stats(conn: psycopg.Connection[Any], sid: int) -> None:
     print(f"  avg volume ({len(vols)}d):  {round(sum(vols) / len(vols)):,d}")
     print(f"  52-week high:       {max(r[1] for r in year):.2f}")
     print(f"  52-week low:        {min(r[2] for r in year):.2f}")
+
+
+def print_sec(conn: psycopg.Connection[Any], sid: int, cik: int | None) -> None:
+    """SEC side (M4): classification, fundamentals as stored by jobs.stats, recent filings."""
+    print("\n  SEC:")
+    co = (
+        conn.execute(
+            "SELECT name, sic_code, sic_description, latest_annual_form, submissions_at,"
+            " facts_at, consecutive_failures, last_error FROM sec_companies WHERE cik = %s",
+            (cik,),
+        ).fetchone()
+        if cik is not None
+        else None
+    )
+    sec = conn.execute(
+        "SELECT sector, is_foreign_filer, is_multi_class FROM securities WHERE security_id = %s",
+        (sid,),
+    ).fetchone()
+    assert sec is not None
+    if co is None:
+        print("  not fetched yet (run jobs.sec)" if cik else "  no CIK: no SEC data")
+    else:
+        name, sic, sic_desc, annual, sub_at, facts_at, fails, err = co
+        print(f"  {name}; SIC {sic or '-'} {sic_desc or ''} -> sector {sec[0] or '-'}")
+        print(
+            f"  latest annual report {annual or '-'};"
+            f" foreign filer {'yes' if sec[1] else 'no'}; multi-class {'yes' if sec[2] else 'no'}"
+        )
+        print(f"  submissions fetched {sub_at:%Y-%m-%d %H:%M} UTC" if sub_at else "  never fetched")
+        if facts_at:
+            print(f"  companyfacts fetched {facts_at:%Y-%m-%d %H:%M} UTC")
+        if fails:
+            print(f"  failing {fails} night(s): {err}")
+
+    ks = conn.execute(
+        "SELECT as_of_session, fundamentals_status, market_cap, pe_ttm, eps_ttm, eps_basis,"
+        " shares_outstanding, shares_as_of, latest_report_form, latest_report_filed"
+        " FROM key_stats WHERE security_id = %s",
+        (sid,),
+    ).fetchone()
+    if ks is None:
+        print("  key_stats: none (run jobs.stats)")
+    else:
+        asof, status, mcap, pe, eps, basis, sh, sh_asof, rform, rfiled = ks
+        print(f"  key_stats as of {asof}: status {status}")
+        if sh is not None:
+            print(f"  shares outstanding {sh:,d} (reported as of {sh_asof}, split-adjusted)")
+        if mcap is not None:
+            print(f"  market cap {mcap:,.0f}")
+        if eps is not None:
+            print(f"  EPS (TTM, {basis}) {eps:.4f}" + (f"   P/E {pe:.2f}" if pe else "   P/E n/m"))
+        if rform:
+            print(f"  latest {rform} filed {rfiled}")
+
+    if cik is None:
+        return
+    rows = conn.execute(
+        "SELECT session_date, accepted_at, title FROM filings"
+        " WHERE cik = %s AND NOT is_amendment ORDER BY accepted_at DESC LIMIT 8",
+        (cik,),
+    ).fetchall()
+    total = conn.execute(
+        "SELECT count(*), count(*) FILTER (WHERE is_earnings) FROM filings WHERE cik = %s",
+        (cik,),
+    ).fetchone()
+    assert total is not None
+    print(f"\n  filings: {total[0]} stored, {total[1]} earnings releases; latest:")
+    for d, ts, title in rows:
+        print(f"  {d}  (accepted {ts:%Y-%m-%d %H:%M} UTC)  {title}")
 
 
 if __name__ == "__main__":

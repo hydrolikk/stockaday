@@ -1,4 +1,5 @@
-"""Weekly maintenance: roll daily bars older than 5 years + 30 days into weekly bars.
+"""Weekly maintenance: roll daily bars older than 5 years + 30 days into weekly bars, and
+drop filings older than 10 years (SPEC §4).
 
 Usage: python -m jobs.compact
 """
@@ -11,6 +12,7 @@ from datetime import UTC, datetime
 from jobs import db
 from jobs.prices import store
 from jobs.prices.service import latest_session
+from jobs.sec.service import FILINGS_YEARS, years_before
 
 
 def main() -> int:
@@ -19,8 +21,13 @@ def main() -> int:
         cutoff = store.daily_cutoff(latest)
         with conn.transaction():
             moved = store.compact(conn, cutoff)
-        job.stats = {"cutoff": str(cutoff), "daily_rows_moved": moved}
+            filings_cutoff = years_before(datetime.now(UTC).date(), FILINGS_YEARS)
+            pruned = conn.execute(
+                "DELETE FROM filings WHERE accepted_at < %s", (filings_cutoff,)
+            ).rowcount
+        job.stats = {"cutoff": str(cutoff), "daily_rows_moved": moved, "filings_pruned": pruned}
     print(f"Compacted daily bars before the week of {cutoff}: {moved} rows moved to weekly.")
+    print(f"Pruned {pruned} filings accepted before {filings_cutoff}.")
     return 0
 
 

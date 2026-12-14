@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ColorType, CrosshairMode, LineSeries, createChart,
   type IChartApi, type ISeriesApi, type MouseEventParams, type Time,
 } from "lightweight-charts";
+import { EventDots, type DotColors } from "@/components/chart/eventDots";
+import { EventPopover, type PopoverState } from "@/components/EventPopover";
+import { type ChartEvent, eventsAt, groupEvents, nearestDot } from "@/lib/events";
 import { formatDate, formatPercent, formatPrice } from "@/lib/format";
 import { DEFAULT_RANGE, RANGES, RANGE_LABELS, sliceRange, type Point, type Range } from "@/lib/ranges";
 import styles from "./PriceChart.module.css";
@@ -14,6 +17,15 @@ const TABLE_ROWS = 60;
 function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
+
+function dotColors(): DotColors {
+  return {
+    filing: cssVar("--event-filing"), news: cssVar("--event-news"), ring: cssVar("--surface-1"),
+    inkOnFiling: "#0b0b0b", inkOnNews: "#ffffff", // dataviz palette: labels inside fills
+  };
+}
+
+const POPOVER_WIDTH = 320;
 
 function themeOptions() {
   return {
@@ -29,15 +41,38 @@ function themeOptions() {
   };
 }
 
-export function PriceChart({ ticker, daily, weekly }: {
-  ticker: string; daily: Point[]; weekly: Point[];
+export function PriceChart({ ticker, daily, weekly, events }: {
+  ticker: string; daily: Point[]; weekly: Point[]; events: ChartEvent[];
 }) {
   const [range, setRange] = useState<Range>(DEFAULT_RANGE);
   const [hover, setHover] = useState<Point | null>(null);
+  const [popover, setPopover] = useState<PopoverState | null>(null);
   const slice = useMemo(() => sliceRange(daily, weekly, range), [daily, weekly, range]);
+  const groups = useMemo(
+    () => groupEvents(events, slice.points, slice.granularity), [events, slice],
+  );
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const series = useRef<ISeriesApi<"Line"> | null>(null);
+  const dots = useRef<EventDots | null>(null);
+  const groupsRef = useRef(groups);
+  const weeklyRef = useRef(slice.granularity === "weekly");
+  const closePopover = useCallback(() => {
+    setPopover(null);
+    container.current?.focus();
+  }, []);
+
+  // Test hook and debugging aid: where each dot is drawn (pixels within the chart).
+  const publishDots = useCallback(() => {
+    requestAnimationFrame(() => {
+      if (!container.current || !dots.current) return;
+      container.current.dataset.dots = JSON.stringify(
+        dots.current.positions().map((p) => ({
+          times: p.times, count: p.count, x: Math.round(p.x), y: Math.round(p.y), kind: p.kind,
+        })),
+      );
+    });
+  }, []);
 
   // Create the chart once; follow the light/dark setting.
   useEffect(() => {
@@ -57,6 +92,25 @@ export function PriceChart({ ticker, daily, weekly }: {
       lastValueVisible: true, crosshairMarkerRadius: 4,
       priceFormat: { type: "price", precision: 2, minMove: 0.01 },
     });
+    const d = new EventDots(dotColors());
+    s.attachPrimitive(d);
+    const onClick = (p: MouseEventParams<Time>) => {
+      if (!p.point || !container.current) return;
+      const positions = d.positions();
+      const hit = typeof p.hoveredObjectId === "string" ? p.hoveredObjectId : null;
+      const dot = (hit && positions.find((q) => q.id === hit)) || nearestDot(positions, p.point.x, 14);
+      if (!dot) return;
+      // Both colors on the dot's points (news and filings on the same day belong together).
+      const width = container.current.clientWidth;
+      setPopover({
+        times: dot.times, weekly: weeklyRef.current, events: eventsAt(groupsRef.current, dot.times),
+        left: Math.max(8, Math.min(p.point.x - POPOVER_WIDTH / 2, width - POPOVER_WIDTH - 8)),
+        top: p.point.y + 16,
+      });
+    };
+    c.subscribeClick(onClick);
+    const onRangeChange = () => publishDots();
+    c.timeScale().subscribeVisibleLogicalRangeChange(onRangeChange);
     const onMove = (p: MouseEventParams<Time>) => {
       const d = p.time ? p.seriesData.get(s) : undefined;
       setHover(d && "value" in d ? [String(p.time), d.value as number] : null);
@@ -66,25 +120,39 @@ export function PriceChart({ ticker, daily, weekly }: {
     const onTheme = () => {
       c.applyOptions(themeOptions());
       s.applyOptions({ color: cssVar("--series-1") });
+      d.setColors(dotColors());
     };
     media.addEventListener("change", onTheme);
     chart.current = c;
     series.current = s;
+    dots.current = d;
     return () => {
       media.removeEventListener("change", onTheme);
       c.unsubscribeCrosshairMove(onMove);
+      c.unsubscribeClick(onClick);
+      c.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);
       c.remove();
       chart.current = null;
       series.current = null;
+      dots.current = null;
     };
-  }, []);
+  }, [publishDots]);
 
   // Show the selected range.
   useEffect(() => {
     if (!series.current || !chart.current) return;
     series.current.setData(slice.points.map(([time, value]) => ({ time, value })));
+    // Headroom above the line for the dots.
+    series.current.priceScale().applyOptions({
+      scaleMargins: { top: groups.length ? 0.16 : 0.1, bottom: 0.1 },
+    });
+    dots.current?.setData(groups, slice.points);
+    groupsRef.current = groups;
+    weeklyRef.current = slice.granularity === "weekly";
+    setPopover(null);
     chart.current.timeScale().fitContent();
-  }, [slice]);
+    publishDots();
+  }, [slice, groups, publishDots]);
 
   const shown = hover ?? slice.points[slice.points.length - 1] ?? null;
   const tableRows = slice.points.slice(-TABLE_ROWS).reverse();
@@ -128,21 +196,36 @@ export function PriceChart({ ticker, daily, weekly }: {
         )}
       </div>
 
-      <div
-        ref={container}
-        className={styles.chart}
-        data-testid="price-chart"
-        data-range={range}
-        data-points={slice.points.length}
-        data-granularity={slice.granularity}
-        role="img"
-        aria-label={
-          slice.from && slice.to
-            ? `${ticker} closing price from ${formatDate(slice.from)} to ${formatDate(slice.to)}, ` +
-              `${formatPercent(slice.change)} over the period`
-            : `${ticker}: no price data`
-        }
-      />
+      <div className={styles.chartWrap}>
+        <div
+          ref={container}
+          className={styles.chart}
+          data-testid="price-chart"
+          data-range={range}
+          data-points={slice.points.length}
+          data-granularity={slice.granularity}
+          data-dot-count={groups.length}
+          tabIndex={-1}
+          role="img"
+          aria-label={
+            (slice.from && slice.to
+              ? `${ticker} closing price from ${formatDate(slice.from)} to ${formatDate(slice.to)}, ` +
+                `${formatPercent(slice.change)} over the period`
+              : `${ticker}: no price data`) +
+            (groups.length
+              ? `. ${groups.length} dots mark SEC filings; they are listed under News and filings.`
+              : "")
+          }
+        />
+        {popover && <EventPopover state={popover} onClose={closePopover} />}
+      </div>
+      {groups.length > 0 && (
+        <p className={styles.legend} data-testid="chart-legend">
+          <span className={styles.legendDot} aria-hidden="true" /> SEC filing
+          <span className="muted"> · a number counts filings on the same
+            {slice.granularity === "weekly" ? " week" : " day"}; click a dot for details</span>
+        </p>
+      )}
       {slice.granularity === "weekly" && (
         <p className={styles.note}>Weekly closes. Prices are adjusted for splits, not dividends.</p>
       )}

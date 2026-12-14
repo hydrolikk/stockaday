@@ -7,7 +7,9 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StockHeader } from "@/components/StockHeader";
 import { companyName } from "@/lib/names";
-import { findStock, getKeyStats, getPriceHistory } from "@/lib/stocks";
+import {
+  findStock, getFilingEvents, getFundamentals, getKeyStats, getPriceHistory,
+} from "@/lib/stocks";
 
 // Data changes once a night; cache each page for an hour (the nightly job will also
 // trigger a refresh from milestone 8).
@@ -29,14 +31,19 @@ export default async function StockPage({ params }: Props) {
   const { stock } = found;
   if (decodeURIComponent(raw) !== stock.ticker) redirect(`/stock/${encodeURIComponent(stock.ticker)}`);
 
-  const [stats, history] = await Promise.all([getKeyStats(stock.id), getPriceHistory(stock.id)]);
+  const [stats, history, fundamentals, events] = await Promise.all([
+    getKeyStats(stock.id), getPriceHistory(stock.id), getFundamentals(stock.id),
+    getFilingEvents(stock.cik),
+  ]);
   return (
     <>
       <SiteHeader />
       <main className="container">
         <StockHeader stock={stock} stats={stats} />
-        <PriceChart ticker={stock.ticker} daily={history.daily} weekly={history.weekly} />
-        <KeyStats stats={stats} sector={stock.sector} />
+        <PriceChart
+          ticker={stock.ticker} daily={history.daily} weekly={history.weekly} events={events}
+        />
+        <KeyStats stats={stats} fundamentals={fundamentals} sector={stock.sector} />
         <section className="card section" aria-labelledby="analytics-title">
           <h2 id="analytics-title" className="section-title">Analytics</h2>
           <p className="muted" style={{ margin: 0 }}>
@@ -44,7 +51,7 @@ export default async function StockPage({ params }: Props) {
             and volume spikes arrive in milestone 6.
           </p>
         </section>
-        <EventLinks />
+        <EventLinks events={events} asOf={stats.asOf} />
       </main>
       <SiteFooter />
     </>

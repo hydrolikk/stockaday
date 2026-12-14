@@ -91,7 +91,7 @@ test.describe("KO page", () => {
   test("screenshot", async ({ page }, info) => {
     await page.getByTestId("price-chart").locator("canvas").first().waitFor();
     await page.mouse.move(0, 0); // no crosshair in the picture
-    await page.screenshot({ path: `e2e/screenshots/m3-ko-${info.project.name}.png`, fullPage: true });
+    await page.screenshot({ path: `e2e/screenshots/m4-ko-${info.project.name}.png`, fullPage: true });
   });
 });
 
@@ -124,5 +124,152 @@ test.describe("routing", () => {
   test("home goes to KO until milestone 5", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/stock\/KO$/);
+  });
+});
+
+interface Dot { times: string[]; count: number; x: number; y: number; kind: string }
+
+async function dots(page: Page): Promise<Dot[]> {
+  const chart = page.getByTestId("price-chart");
+  await expect(chart).toHaveAttribute("data-dots", /times/);
+  return JSON.parse((await chart.getAttribute("data-dots"))!) as Dot[];
+}
+
+async function openDot(page: Page, time: string): Promise<Dot> {
+  const dot = (await dots(page)).find((d) => d.times.includes(time));
+  expect(dot, `a dot on ${time}`).toBeTruthy();
+  await page.getByTestId("price-chart").click({ position: { x: dot!.x, y: dot!.y } });
+  await expect(page.getByTestId("event-popover")).toBeVisible();
+  return dot!;
+}
+
+async function selectRange(page: Page, label: string) {
+  await page.getByRole("button", { name: label, exact: true }).click();
+  await expect(page.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
+}
+
+test.describe("M4: filings and fundamentals", () => {
+  test.beforeEach(async ({ page }) => login(page));
+
+  test("market cap and P/E from SEC data", async ({ page }) => {
+    // 94.18 × 4.3B shares; EPS TTM = (3.00 − 0.75 − 0.85 − 0.85) + 0.90 + 1.00 + 0.95 = 3.40
+    await expect(page.getByTestId("stat-market-cap")).toHaveText("$405.0B");
+    await expect(page.getByTestId("stat-pe")).toHaveText("27.7");
+    await expect(page.getByTestId("stat-pe").locator("xpath=..")).toHaveAttribute(
+      "title", /\$3\.40, diluted/,
+    );
+  });
+
+  test("yellow dots for the filings in range", async ({ page }) => {
+    const all = await dots(page);
+    // 1Y range (11 Dec 2025 – 11 Dec 2026): 4 earnings days, 4 report days, 1 extra 8-K.
+    expect(all.flatMap((d) => d.times).sort()).toEqual([
+      "2026-01-27", "2026-01-29", "2026-04-27", "2026-04-29", "2026-07-27", "2026-07-29",
+      "2026-10-27", "2026-10-29", "2026-11-24",
+    ]);
+    expect(all.every((d) => d.kind === "filing")).toBe(true);
+    // At this zoom, 27 Oct (2 filings) and 29 Oct (the 10-Q) would overlap: one dot of 3.
+    const oct = all.find((d) => d.times.includes("2026-10-27"))!;
+    expect(oct.times).toEqual(["2026-10-27", "2026-10-29"]);
+    expect(oct.count).toBe(3);
+    await expect(page.getByTestId("chart-legend")).toContainText("SEC filing");
+  });
+
+  test("a grouped dot opens a popover with its filings", async ({ page }, info) => {
+    await selectRange(page, "3M");
+    const dot = await openDot(page, "2026-10-27");
+    // Desktop is wide enough at 3M for 27 Oct to be a dot of its own; a phone still merges it with 29 Oct.
+    const merged = info.project.name === "phone";
+    expect(dot.times).toEqual(merged ? ["2026-10-27", "2026-10-29"] : ["2026-10-27"]);
+    expect(dot.count).toBe(merged ? 3 : 2);
+    const pop = page.getByTestId("event-popover");
+    await expect(pop.getByRole("heading")).toContainText(
+      merged ? "27 Oct 2026 – 29 Oct 2026 · 3 events" : "27 Oct 2026 · 2 events",
+    );
+    const items = pop.getByTestId("popover-item");
+    await expect(items).toHaveCount(dot.count);
+    await expect(items.nth(0)).toContainText("Earnings release");
+    await expect(items.nth(0)).toContainText("27 Oct 2026, 6:58 AM ET");
+    await expect(items.nth(1)).toContainText("8-K — Regulation FD disclosure (Item 7.01)");
+    await expect(items.nth(1)).toContainText("10:00 AM ET");
+    const link = items.nth(0).getByRole("link");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    await page.keyboard.press("Escape");
+    await expect(pop).toBeHidden();
+  });
+
+  test("a merged dot lists every filing behind it", async ({ page }) => {
+    await openDot(page, "2026-10-27"); // 1Y: merged with 29 Oct
+    const pop = page.getByTestId("event-popover");
+    await expect(pop.getByRole("heading")).toContainText("27 Oct 2026 – 29 Oct 2026 · 3 events");
+    await expect(pop.getByTestId("popover-item")).toHaveCount(3);
+    await expect(pop.getByTestId("popover-item").nth(2)).toContainText("10-Q");
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(pop).toBeHidden();
+  });
+
+  test("the Max range groups dots by week", async ({ page }) => {
+    await selectRange(page, "Max");
+    await expect(page.getByTestId("price-chart")).toHaveAttribute("data-granularity", "weekly");
+    const weekly = await dots(page);
+    const filings = weekly.reduce((n, d) => n + d.count, 0);
+    expect(filings).toBe(40 * 2 + 2); // every visible filing, none lost to grouping
+    expect(weekly.some((d) => d.count >= 2)).toBe(true);
+  });
+
+  test("the list of filings: newest first, amendments hidden, older years folded", async ({ page }) => {
+    const list = page.getByTestId("event-links");
+    const rows = list.getByTestId("event-row");
+    await expect(rows.first()).toContainText("Directors or officers change");
+    await expect(list.getByText("Earnings release").first()).toBeVisible();
+    await expect(list).not.toContainText("10-Q/A");
+    await expect(list.getByText("10-K", { exact: true }).first()).toBeAttached();
+    const y2019 = list.locator("details", { has: page.locator("summary", { hasText: "2019" }) });
+    await expect(y2019.getByTestId("event-row").first()).toBeHidden();
+    await y2019.locator("summary").click();
+    await expect(y2019.getByTestId("event-row")).toHaveCount(8);
+  });
+
+  test("screenshot with a grouped dot's popover open", async ({ page }, info) => {
+    await selectRange(page, "3M");
+    await page.mouse.move(0, 0);
+    await openDot(page, "2026-10-27");
+    const path = `e2e/screenshots/m4-ko-popover-${info.project.name}.png`;
+    if (info.project.name === "phone") {
+      await page.screenshot({ path, animations: "disabled" }); // the bottom sheet
+    } else {
+      await page.getByTestId("price-chart").locator("xpath=../..").screenshot({ path, animations: "disabled" });
+    }
+  });
+});
+
+test.describe("M4: n/a fundamentals", () => {
+  test.beforeEach(async ({ page }) => login(page, "/stock/KO"));
+
+  test("a 20-F filer shows n/a with the foreign-issuer tooltip", async ({ page }) => {
+    await page.goto("/stock/FRGN");
+    for (const id of ["stat-market-cap", "stat-pe"]) {
+      await expect(page.getByTestId(id)).toHaveText("n/a");
+      await expect(page.getByTestId(`${id}-reason`)).toHaveText("Foreign issuer");
+      await expect(page.getByTestId(id).locator("xpath=..")).toHaveAttribute(
+        "title", /foreign issuers\. They file 20-F or 40-F/,
+      );
+    }
+  });
+
+  test("BRK.B shows n/a with the share-class tooltip", async ({ page }, info) => {
+    await page.goto("/stock/BRK.B");
+    await expect(page).toHaveURL(/\/stock\/BRK\.B$/);
+    for (const id of ["stat-market-cap", "stat-pe"]) {
+      await expect(page.getByTestId(id)).toHaveText("n/a");
+      await expect(page.getByTestId(`${id}-reason`)).toHaveText("Several share classes");
+      await expect(page.getByTestId(id).locator("xpath=..")).toHaveAttribute(
+        "title", /one share count per class/,
+      );
+    }
+    await page.getByRole("region", { name: "Key stats" }).screenshot({
+      path: `e2e/screenshots/m4-brk-b-stats-${info.project.name}.png`,
+    });
   });
 });

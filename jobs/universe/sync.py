@@ -12,7 +12,7 @@ from typing import Any
 
 import psycopg
 
-from jobs.universe.classify import Classification, classify
+from jobs.universe.classify import Classification, SecFacts, classify
 from jobs.universe.directory import DirectoryRow
 from jobs.universe.sec_tickers import lookup_cik
 
@@ -62,6 +62,33 @@ def load_overrides(conn: psycopg.Connection[Any]) -> dict[str, tuple[str, str]]:
     return {r[0]: (r[1], r[2]) for r in rows}
 
 
+def load_sec_facts(
+    conn: psycopg.Connection[Any], symbols: list[str], cik_map: dict[str, int] | None
+) -> dict[str, SecFacts]:
+    """act_symbol -> what the sec job learned about its company, for symbols whose CIK it has
+    fetched. The CIK comes from today's SEC ticker map, or from `securities` if it was skipped."""
+    by_cik = {
+        cik: SecFacts(sic, ncsr)
+        for cik, sic, ncsr in conn.execute(
+            "SELECT cik, sic_code, files_ncsr FROM sec_companies WHERE submissions_at IS NOT NULL"
+        )
+    }
+    if not by_cik:
+        return {}
+    if cik_map is not None:
+        ciks = {sym: lookup_cik(sym, cik_map) for sym in symbols}
+    else:
+        # Inactive rows too: a stock excluded by these rules must stay excluded.
+        ciks = {
+            t: c
+            for t, c in conn.execute(
+                "SELECT DISTINCT ON (ticker) ticker, cik FROM securities WHERE cik IS NOT NULL"
+                " ORDER BY ticker, is_active DESC, delisted_on DESC"
+            )
+        }
+    return {sym: by_cik[c] for sym in symbols if (c := ciks.get(sym)) is not None and c in by_cik}
+
+
 def _log(
     conn: psycopg.Connection[Any], day: date, symbol: str, kind: str, detail: dict[str, Any]
 ) -> None:
@@ -83,7 +110,8 @@ def sync(
     """Runs in one transaction: either the whole day applies, or nothing does."""
     with conn.transaction():
         overrides = load_overrides(conn)
-        classes = {r.act_symbol: classify(r, overrides) for r in nyse_rows}
+        sec = load_sec_facts(conn, [r.act_symbol for r in nyse_rows], cik_map)
+        classes = {r.act_symbol: classify(r, overrides, sec.get(r.act_symbol)) for r in nyse_rows}
         rows = {r.act_symbol: r for r in nyse_rows}
 
         prev = {
