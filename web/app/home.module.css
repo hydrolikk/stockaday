@@ -1,0 +1,9 @@
+.banner {
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
+  gap: 4px 16px; margin: 24px 0 -8px;
+}
+.title {
+  margin: 0; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text-secondary);
+}
+.links { margin: 0; display: flex; gap: 16px; font-size: 0.9rem; }

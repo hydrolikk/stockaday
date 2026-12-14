@@ -9,11 +9,12 @@ INSERT INTO securities (security_id, ticker, name, cik, sector, first_listed_see
   (3, 'OLDCO', 'Old Company Inc. Common Stock', NULL, 'Industrials', '2025-01-02'),
   (4, 'BRK.A', 'Berkshire Hathaway Inc. Common Stock', 1067983, 'Financials', '2026-12-01'),
   (5, 'BRK.B', 'Berkshire Hathaway Inc. New Common Stock', 1067983, 'Financials', '2026-12-01'),
-  (6, 'FRGN', 'Foreign Example Ltd. American Depositary Shares', 9000003, 'Technology', '2026-12-01');
+  (6, 'FRGN', 'Foreign Example Ltd. American Depositary Shares', 9000003, 'Technology', '2026-12-01'),
+  (7, 'KOF', 'Coca-Cola Femsa S.A.B. de C.V. American Depositary Shares', NULL, 'Consumer Staples', '2026-12-01');
 UPDATE securities SET is_active = false, delisted_on = '2025-06-30' WHERE security_id = 3;
 UPDATE securities SET is_multi_class = true WHERE security_id IN (4, 5);
 UPDATE securities SET is_foreign_filer = true WHERE security_id = 6;
-SELECT setval('securities_security_id_seq', 6);
+SELECT setval('securities_security_id_seq', 7);
 
 INSERT INTO ticker_history (security_id, ticker, valid_from, valid_to) VALUES
   (2, 'FB', '2012-05-18', '2022-06-08'),
@@ -29,11 +30,22 @@ FROM (VALUES (1, '2021-11-08'::date, '2026-12-11'::date),
              (3, '2024-01-02'::date, '2025-06-27'::date),
              (4, '2025-11-03'::date, '2026-12-11'::date),
              (5, '2025-11-03'::date, '2026-12-11'::date),
-             (6, '2025-11-03'::date, '2026-12-11'::date)) AS s(id, first, last)
+             (6, '2025-11-03'::date, '2026-12-11'::date),
+             (7, '2021-11-08'::date, '2026-12-11'::date)) AS s(id, first, last)
 CROSS JOIN LATERAL generate_series(s.first, s.last, interval '1 day') AS d
 CROSS JOIN LATERAL (SELECT round((60 + 10 * sin((d::date - '2021-11-08')::float / 40)
                                  + (d::date - '2021-11-08')::float / 100)::numeric, 2)::real AS c) AS p
 WHERE extract(isodow FROM d) < 6;
+
+-- The S&P 500 index defines the sessions (the pick's "price in the last 5 sessions" rule).
+INSERT INTO benchmark_prices (symbol, session_date, close)
+SELECT '^GSPC', d::date, 4000 FROM generate_series('2021-11-08'::date, '2026-12-11'::date, interval '1 day') AS d
+WHERE extract(isodow FROM d) < 6;
+
+-- Search ranks ties by dollar volume: like the real ones, BRK.A and KOF trade far less than
+-- BRK.B and KO.
+UPDATE daily_prices SET volume = 300 WHERE security_id = 4;
+UPDATE daily_prices SET volume = volume / 20 WHERE security_id = 7;
 
 -- Fixed points the tests assert on: the last two sessions and the 52-week extremes.
 UPDATE daily_prices SET close = 94.18, open = 94.93, high = 95.65, low = 94.13, volume = 15074500
@@ -98,3 +110,12 @@ INSERT INTO fundamental_facts (cik, concept, period_start, period_end, value, un
   (21344, 'eps_diluted', '2026-01-01', '2026-03-31', 0.90, 'USD/shares', '10-Q', 'Q1', '2026-04-28', 'f-q1-26'),
   (21344, 'eps_diluted', '2026-04-01', '2026-06-30', 1.00, 'USD/shares', '10-Q', 'Q2', '2026-07-28', 'f-q2-26'),
   (21344, 'eps_diluted', '2026-07-01', '2026-09-30', 0.95, 'USD/shares', '10-Q', 'Q3', '2026-10-28', 'f-q3-26');
+
+-- Past picks (SPEC §4.2). No row for today: the homepage shows the fallback-hash pick until
+-- the e2e test runs jobs.pick. OLDCO was featured before it was delisted.
+INSERT INTO stock_of_the_day (pick_date, security_id, method) VALUES
+  ('2026-12-10', 1, 'random'),
+  ('2026-12-09', 5, 'random'),
+  ('2026-12-08', 2, 'manual'),
+  ('2025-06-02', 3, 'random');
+

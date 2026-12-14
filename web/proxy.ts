@@ -7,6 +7,9 @@ export async function proxy(request: NextRequest) {
     request.cookies.get(SESSION_COOKIE)?.value, process.env.SESSION_SECRET ?? "",
   );
   if (ok) return NextResponse.next();
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  }
   const login = new URL("/login", request.url);
   const { pathname, search } = request.nextUrl;
   if (pathname !== "/") login.searchParams.set("next", pathname + search);

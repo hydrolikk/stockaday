@@ -1,13 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 import { SITE_PASSWORD } from "./env";
-
-async function login(page: Page, next = "/stock/KO") {
-  await page.goto(next);
-  await expect(page).toHaveURL(/\/login\?next=/);
-  await page.getByLabel("Password").fill(SITE_PASSWORD);
-  await page.getByRole("button", { name: "Enter" }).click();
-  await page.waitForURL(`**${next}`);
-}
+import { login } from "./helpers";
 
 test.describe("password gate", () => {
   for (const p of ["/", "/stock/KO", "/stock/NOPE", "/anything"]) {
@@ -119,11 +112,6 @@ test.describe("routing", () => {
     const res = await page.goto("/stock/ZZZZQ");
     expect(res?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: "Stock not found" })).toBeVisible();
-  });
-
-  test("home goes to KO until milestone 5", async ({ page }) => {
-    await page.goto("/");
-    await expect(page).toHaveURL(/\/stock\/KO$/);
   });
 });
 

@@ -19,32 +19,37 @@ export type StockLookup =
   | { kind: "redirect"; ticker: string }
   | { kind: "missing" };
 
+interface StockRow {
+  security_id: number; ticker: string; name: string; sector: string | null;
+  cik: number | null; is_active: boolean; delisted_on: string | null;
+}
+
+const toStock = (r: StockRow): Stock => ({
+  id: r.security_id, ticker: r.ticker, securityName: r.name, sector: r.sector,
+  cik: r.cik, isActive: r.is_active, delistedOn: r.delisted_on,
+});
+
 /** Active ticker first; then a delisted one; then a former ticker of a renamed stock. */
 export async function findStock(raw: string): Promise<StockLookup> {
   const ticker = decodeURIComponent(raw).trim().toUpperCase();
   if (!/^[A-Z0-9.^-]{1,12}$/.test(ticker)) return { kind: "missing" };
-  const rows = await sql<{
-    security_id: number; ticker: string; name: string; sector: string | null;
-    cik: number | null; is_active: boolean; delisted_on: string | null;
-  }[]>`
+  const rows = await sql<StockRow[]>`
     SELECT security_id, ticker, name, sector, cik, is_active, delisted_on::text
     FROM securities WHERE ticker = ${ticker}
     ORDER BY is_active DESC, delisted_on DESC NULLS FIRST LIMIT 1`;
-  if (rows.length) {
-    const r = rows[0];
-    return {
-      kind: "found",
-      stock: {
-        id: r.security_id, ticker: r.ticker, securityName: r.name, sector: r.sector,
-        cik: r.cik, isActive: r.is_active, delistedOn: r.delisted_on,
-      },
-    };
-  }
+  if (rows.length) return { kind: "found", stock: toStock(rows[0]) };
   const renamed = await sql<{ ticker: string }[]>`
     SELECT s.ticker FROM ticker_history h JOIN securities s USING (security_id)
     WHERE h.ticker = ${ticker} AND s.ticker <> ${ticker}
     ORDER BY h.valid_from DESC LIMIT 1`;
   return renamed.length ? { kind: "redirect", ticker: renamed[0].ticker } : { kind: "missing" };
+}
+
+export async function getStockById(id: number): Promise<Stock | null> {
+  const rows = await sql<StockRow[]>`
+    SELECT security_id, ticker, name, sector, cik, is_active, delisted_on::text
+    FROM securities WHERE security_id = ${id}`;
+  return rows.length ? toStock(rows[0]) : null;
 }
 
 export interface PriceHistory {
