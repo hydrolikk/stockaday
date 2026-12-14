@@ -313,6 +313,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   - At least 252 sessions of price history
   - A price within the last 5 sessions, so the stock isn't halted or stale
   - Not featured on any date in [D − 365, D − 1]
+  - Only sessions before D count (D's own session has not closed when D starts in UTC).
+  - The rules live in one SQL function, `pick_eligible(d)`, called by both the job and the website, so their fallback picks can't disagree.
 - **Random pick (job):**
   - Seed = the first 8 bytes of `sha256("pick:" + D)`, read as an unsigned 64-bit integer.
   - Run `numpy.random.default_rng(seed).choice(...)` over the eligible stocks, sorted by `security_id`.
@@ -321,6 +323,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   - `h = first 8 bytes of sha256("fallback:" + D)`, read as an unsigned 64-bit integer.
   - Index = `h mod N`, where N is the number of eligible stocks, sorted by `security_id`.
   - Implemented in both Python and TypeScript. Both are tested against the same file of test vectors, `shared/fallback_vectors.json`.
+- **Commands:** `python -m jobs.pick` (the nightly step) and `python -m jobs.pick --guard` (`pick-guard`: today's row only). Existing rows, including manual ones, are never changed.
+- **Known gap:** if a nightly run is so late that the prices of the previous session arrive after midnight, one stock can cross an eligibility threshold between what the website showed and what the guard stores. The stored row then wins from that moment on.
 
 ### 4.3 Health checks and alerts
 - **Price coverage:**
@@ -358,12 +362,12 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 
 | Route | Content |
 |---|---|
-| `/` | The stock of the day: the `StockPage` layout with a "Stock of the day — 14 Dec 2026" banner. Reads today's UTC row, or falls back to the hash. |
+| `/` | The stock of the day: the `StockPage` layout with a "Stock of the day — 14 Dec 2026" banner. Reads today's UTC row, or falls back to the hash. Rendered per request (with `/past-picks`), since the pick changes at midnight UTC. |
 | `/stock/[ticker]` | `StockPage` for any stock. Tickers are case-insensitive and redirect to the canonical uppercase form. Old tickers from `ticker_history` redirect to the current one. Unknown tickers show a 404 page with search. |
 | `/past-picks` | A list of past picks with date, ticker, name and the return since the pick date. |
 | `/about` | Methodology: data sources, how events are placed on the chart, and every analytics formula from §6. Doubles as portfolio documentation. |
 | `/login` | Password form. |
-| `/api/search?q=` | Returns the top 8 matches: tickers starting with `q` first, then company names containing words that start with `q`. Delisted stocks are included and flagged. Cached for 1 hour. |
+| `/api/search?q=` | Returns the top 8 matches: the exact ticker, then tickers starting with `q`, then company names containing words that start with `q`. Within each group, active stocks come first, then by average dollar volume. Delisted stocks are included and flagged. Cached for 1 hour. Requires the session cookie (401 otherwise). |
 
 ### 5.3 `StockPage` components, top to bottom
 1. **`SiteHeader`:** site name and `SearchBox`.

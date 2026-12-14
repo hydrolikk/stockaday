@@ -1,0 +1,71 @@
+{
+  "description": "Fallback pick (SPEC 4.2): hash = first 8 bytes of sha256('fallback:' + date) as an unsigned big-endian 64-bit integer, written in hex; index = hash mod n. Checked by jobs/tests/test_pick.py and web/tests/fallback.test.ts. Never edit an existing vector.",
+  "vectors": [
+    {
+      "date": "2026-12-14",
+      "hash": "721e2ffebacfac76",
+      "n": 1863,
+      "index": 1122
+    },
+    {
+      "date": "2026-12-15",
+      "hash": "ae34eb6189061951",
+      "n": 1863,
+      "index": 729
+    },
+    {
+      "date": "2026-12-31",
+      "hash": "f6dc0e14521d3abc",
+      "n": 2300,
+      "index": 1452
+    },
+    {
+      "date": "2027-01-01",
+      "hash": "e009beb56ac0a100",
+      "n": 2300,
+      "index": 808
+    },
+    {
+      "date": "2028-02-29",
+      "hash": "980d9c9e967e3568",
+      "n": 1,
+      "index": 0
+    },
+    {
+      "date": "2028-03-01",
+      "hash": "017f067572a30aa2",
+      "n": 2,
+      "index": 0
+    },
+    {
+      "date": "2026-03-08",
+      "hash": "a1e34f43a8ffc0ae",
+      "n": 7,
+      "index": 5
+    },
+    {
+      "date": "2026-11-01",
+      "hash": "591d1704b82e136a",
+      "n": 365,
+      "index": 285
+    },
+    {
+      "date": "2030-06-15",
+      "hash": "44cff7a8bbfad8e3",
+      "n": 2048,
+      "index": 227
+    },
+    {
+      "date": "2099-12-31",
+      "hash": "5e79361f6a154a9c",
+      "n": 4294967311,
+      "index": 3774553893
+    },
+    {
+      "date": "2026-01-01",
+      "hash": "7e6ee7170cc733a6",
+      "n": 9007199254740993,
+      "index": 4194735858593715
+    }
+  ]
+}

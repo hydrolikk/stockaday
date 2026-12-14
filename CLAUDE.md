@@ -34,7 +34,8 @@ uv run --project jobs python -m jobs.sec
 uv run --project jobs python -m jobs.news
 uv run --project jobs python -m jobs.stats
 uv run --project jobs python -m jobs.analytics
-uv run --project jobs python -m jobs.pick
+uv run --project jobs python -m jobs.pick              # today's row if missing, then tomorrow's
+uv run --project jobs python -m jobs.pick --guard      # pick-guard: today's row only
 uv run --project jobs python -m jobs.compact
 uv run --project jobs python -m jobs.nightly            # all nightly steps in order
 uv run --project jobs python -m jobs.inspect KO         # debug view of one stock
