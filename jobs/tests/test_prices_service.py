@@ -282,3 +282,35 @@ def test_full_history_leaves_no_dead_rows(conn: psycopg.Connection[Any]) -> None
     assert deleted in (0, None)
     weeks = count(conn, "SELECT count(*) FROM weekly_prices")
     assert 600 < weeks < 620  # 2010-01 .. 2021-11, one row per week
+
+
+class RunnerKilled(BaseException):
+    """Stands in for the job being stopped mid-run (timeout, cancelled workflow)."""
+
+
+def test_backfill_keeps_finished_batches_when_killed(
+    conn: psycopg.Connection[Any], database_url: str
+) -> None:
+    ids = add_securities(conn, "KO", "AA")
+    p = provider("KO", "AA")
+    fetch = p.fetch
+    stock_batches = 0
+
+    def dies_on_second_stock_batch(symbols: Any, start: Any, end: Any) -> Any:
+        nonlocal stock_batches
+        if BENCHMARK not in symbols:
+            stock_batches += 1
+            if stock_batches == 2:
+                raise RunnerKilled
+        return fetch(symbols, start, end)
+
+    p.fetch = dies_on_second_stock_batch  # type: ignore[method-assign]
+    with pytest.raises(RunnerKilled):
+        run(conn, p, cfg("backfill", batch_size=1), TODAY)
+
+    # Another session sees the first batch even though the run never finished.
+    sql = "SELECT count(*) FROM daily_prices WHERE security_id = %s"
+    with psycopg.connect(database_url) as other:
+        saved = sorted(count(other, sql, sid) > 0 for sid in ids.values())
+        assert saved == [False, True]
+        assert count(other, "SELECT count(*) FROM benchmark_prices") > 0
