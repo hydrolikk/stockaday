@@ -1,10 +1,13 @@
 # One-off: fill an empty production database (SPEC M8) from GitHub's runners, for when there is
 # no local database to copy. Remove this file when done.
-# The push trigger is added once the repository secrets are saved (a run without them fails).
+# Starts on a push to this branch (the repository secrets are saved).
 # Resumable: running it again continues the price backfill where it stopped.
 name: Initial load
 
 on:
+  push:
+    branches: [claude/keen-edison-4tuo7z]
+    paths: [.github/workflows/initial-load.yml]
   workflow_dispatch:
 
 concurrency:
