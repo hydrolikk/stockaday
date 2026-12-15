@@ -1,7 +1,8 @@
 # One-off: fill an empty production database (SPEC M8) from GitHub's runners, for when there is
 # no local database to copy. Remove this file when done.
 # Starts on a push to this branch (the repository secrets are saved).
-# Resumable: running it again continues the price backfill where it stopped.
+# Resumable: running it again continues the price backfill where it stopped (each batch of 50
+# stocks is saved as it finishes).
 name: Initial load
 
 on:
