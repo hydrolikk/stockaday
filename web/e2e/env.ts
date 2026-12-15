@@ -3,6 +3,7 @@ export const E2E_DB = "tickerday_e2e";
 export const PORT = 3100;
 export const SITE_PASSWORD = "e2e-password";
 export const SESSION_SECRET = "e2e-session-secret-not-used-anywhere-else-0123456789";
+export const REVALIDATE_SECRET = "e2e-revalidate-secret-not-used-anywhere-else-42";
 
 function withDb(url: string, db: string): string {
   const u = new URL(url);

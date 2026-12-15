@@ -6,9 +6,15 @@ import { StockView } from "@/components/StockView";
 import { companyName } from "@/lib/names";
 import { findStock } from "@/lib/stocks";
 
-// Data changes once a night; cache each page for an hour (the nightly job will also
-// trigger a refresh from milestone 8).
+// Data changes once a night: each page is cached on its first visit and refreshed hourly, and
+// the nightly job rebuilds them all through /api/revalidate (SPEC §5).
 export const revalidate = 3600;
+
+// No page is built in advance (the build never needs the database), but declaring the params
+// is what lets Next.js cache this dynamic route at all; without it every visit renders anew.
+export async function generateStaticParams(): Promise<{ ticker: string }[]> {
+  return [];
+}
 
 type Props = { params: Promise<{ ticker: string }> };
 

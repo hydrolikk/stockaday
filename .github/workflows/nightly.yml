@@ -1,0 +1,35 @@
+# The nightly data update (SPEC §4): universe, prices, pick, SEC, news, stats, analytics,
+# revalidate, health. Runs against Neon with the read/write role. A failed step fails the run,
+# and GitHub emails whoever last edited this schedule.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "30 22 * * *" # 22:30 UTC; GitHub may start scheduled runs late
+  workflow_dispatch:
+
+concurrency:
+  group: data-jobs # never overlaps pick-guard or weekly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330 # news alone may use 120 minutes
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+      REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --project jobs --locked
+      - name: Apply new migrations
+        run: uv run --project jobs python -m jobs.migrate
+      - name: All nightly steps (summary on the run page)
+        run: uv run --project jobs python -m jobs.nightly

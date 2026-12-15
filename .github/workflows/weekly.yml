@@ -1,0 +1,27 @@
+# Sunday maintenance (SPEC §4): roll old daily bars into weekly bars, prune news older than
+# 3 years and filings older than 10 years.
+name: Weekly
+
+on:
+  schedule:
+    - cron: "0 3 * * 0" # Sunday 03:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: data-jobs
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --project jobs --locked
+      - run: uv run --project jobs python -m jobs.compact

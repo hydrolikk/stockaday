@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifyToken } from "@/lib/auth";
 
-// Every page needs the shared password, except the login page itself (SPEC §5.1).
+// Every page needs the shared password, except the login page itself (SPEC §5.1), and the
+// revalidation endpoint, which checks its own secret instead (app/api/revalidate/route.ts).
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname === "/api/revalidate") return NextResponse.next();
   const ok = await verifyToken(
     request.cookies.get(SESSION_COOKIE)?.value, process.env.SESSION_SECRET ?? "",
   );

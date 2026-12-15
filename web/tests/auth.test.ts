@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { SESSION_DAYS, createToken, safeEqual, safeNextPath, verifyToken } from "@/lib/auth";
+import {
+  SESSION_DAYS, bearerMatches, createToken, safeEqual, safeNextPath, verifyToken,
+} from "@/lib/auth";
 
 const SECRET = "test-secret-0123456789";
 
@@ -42,5 +44,21 @@ describe("helpers", () => {
     for (const bad of [null, undefined, "", "https://evil.example", "//evil.example", "/\\evil.example", "stock/KO"]) {
       expect(safeNextPath(bad)).toBe("/");
     }
+  });
+});
+
+describe("revalidation secret", () => {
+  const secret = "x".repeat(32);
+  it("accepts only the exact bearer token", () => {
+    expect(bearerMatches(`Bearer ${secret}`, secret)).toBe(true);
+    expect(bearerMatches(`Bearer ${secret}y`, secret)).toBe(false);
+    expect(bearerMatches(`bearer ${secret}`, secret)).toBe(false);
+    expect(bearerMatches(secret, secret)).toBe(false);
+    expect(bearerMatches(null, secret)).toBe(false);
+  });
+  it("never opens with a missing or short secret", () => {
+    expect(bearerMatches("Bearer ", "")).toBe(false);
+    expect(bearerMatches("Bearer undefined", undefined)).toBe(false);
+    expect(bearerMatches("Bearer short", "short")).toBe(false);
   });
 });

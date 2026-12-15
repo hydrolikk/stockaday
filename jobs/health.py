@@ -1,0 +1,121 @@
+"""Health checks after the nightly run (SPEC §4.3). Usage: python -m jobs.health [--date D]
+
+- Prices: coverage of the last session, OHLC sanity and database size (jobs.prices.health).
+- Picks: today's and tomorrow's (UTC) stock_of_the_day rows exist.
+- Website role: `web_ro` can read every table and write none (M8 acceptance 4). On Neon, a
+  role made in the console joins `neon_superuser`, which can write; this catches that.
+
+A failure exits 1, which fails the workflow step and makes GitHub send its email.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+import psycopg
+
+from jobs import db
+from jobs.prices import health as price_health
+
+WEB_ROLE = "web_ro"
+WRITE_PRIVILEGES = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
+
+
+@dataclass
+class Report:
+    failures: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    stats: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def ok(self) -> bool:
+        return not self.failures
+
+
+def check_picks(conn: psycopg.Connection[Any], today: date, report: Report) -> None:
+    days = [today, today + timedelta(days=1)]
+    stored = {
+        r[0]
+        for r in conn.execute(
+            "SELECT pick_date FROM stock_of_the_day WHERE pick_date = ANY(%s)", (days,)
+        )
+    }
+    missing = [str(d) for d in days if d not in stored]
+    report.stats["picks_missing"] = missing
+    if missing:
+        report.failures.append(f"no stock_of_the_day row for {', '.join(missing)}")
+
+
+def check_web_role(conn: psycopg.Connection[Any], report: Report, role: str = WEB_ROLE) -> None:
+    exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone()
+    if not exists:
+        report.warnings.append(f"role {role} does not exist: website access not checked")
+        return
+    rows = conn.execute(
+        "SELECT c.relname, has_table_privilege(%(r)s, c.oid, 'SELECT'),"
+        " array_remove(ARRAY["
+        + ", ".join(
+            f"CASE WHEN has_table_privilege(%(r)s, c.oid, '{p}') THEN '{p}' END"
+            for p in WRITE_PRIVILEGES
+        )
+        + "], NULL)"
+        " FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') ORDER BY 1",
+        {"r": role},
+    ).fetchall()
+    writable = {name: list(privs) for name, _, privs in rows if privs}
+    unreadable = [name for name, can_read, _ in rows if not can_read]
+    report.stats["web_role"] = {"tables": len(rows), "writable": writable, "unreadable": unreadable}
+    if writable:
+        report.failures.append(
+            f"{role} can write to {len(writable)} tables (e.g. {next(iter(writable))}):"
+            " the website role must be read-only"
+        )
+    if unreadable:
+        report.failures.append(f"{role} cannot read {', '.join(unreadable[:5])}")
+
+
+def run(conn: psycopg.Connection[Any], today: date) -> Report:
+    report = Report()
+    h = price_health.check(conn)
+    report.stats["prices"] = h.stats()
+    report.failures += h.failures
+    report.warnings += h.warnings
+    check_picks(conn, today, report)
+    check_web_role(conn, report)
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="python -m jobs.health")
+    p.add_argument("--date", type=date.fromisoformat, help="today's UTC date (default: now)")
+    args = p.parse_args(argv)
+    today = args.date or datetime.now(UTC).date()
+    with db.connect() as conn, db.job_run(conn, "health") as job:
+        report = run(conn, today)
+        job.stats = report.stats | {"failures": report.failures, "warnings": report.warnings}
+        if not report.ok:
+            job.status = "failed"
+    prices = report.stats["prices"]
+    print(f"Health for {today}")
+    print(
+        f"  price coverage   {prices['coverage']:.1%} of {prices['expected']} stocks"
+        f" on {prices['latest_session']}; database {prices['db_mb']} MB"
+    )
+    print(f"  picks            {'ok' if not report.stats['picks_missing'] else 'MISSING'}")
+    web = report.stats.get("web_role")
+    if web:
+        print(f"  {WEB_ROLE} role      reads {web['tables']} tables, writes {len(web['writable'])}")
+    for w in report.warnings:
+        print(f"  warning: {w}")
+    for f in report.failures:
+        print(f"  FAILED: {f}")
+    return 0 if report.ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
