@@ -182,9 +182,17 @@ export async function getNewsEvents(id: number): Promise<ChartEvent[]> {
   }));
 }
 
-/** The first date news has been fetched from for this stock (the red dots' window), or null. */
+/**
+ * Where the red dots start: the session of the stock's earliest stored headline. Finnhub's free
+ * history is about 360 days and moves forward daily, so the date the job asked from
+ * (`backfilled_from`) can be earlier than any news that exists; it is used only for a stock
+ * fetched but with no headline yet. Null if news was never fetched.
+ */
 export async function getNewsFrom(id: number): Promise<string | null> {
   const rows = await sql<{ from: string | null }[]>`
-    SELECT backfilled_from::text AS from FROM news_fetch_status WHERE security_id = ${id}`;
+    SELECT coalesce(
+      (SELECT min(session_date) FROM news_articles WHERE security_id = ${id}),
+      (SELECT backfilled_from FROM news_fetch_status WHERE security_id = ${id})
+    )::text AS from`;
   return rows[0]?.from ?? null;
 }

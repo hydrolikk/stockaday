@@ -46,7 +46,7 @@ function themeOptions() {
 export function PriceChart({ ticker, daily, weekly, events, spikes = [], newsFrom = null }: {
   ticker: string; daily: Point[]; weekly: Point[]; events: ChartEvent[];
   spikes?: string[]; // volume-spike sessions (SPEC §6.3 metric 5)
-  newsFrom?: string | null; // news is fetched from this date on (SPEC §5.3)
+  newsFrom?: string | null; // the earliest headline's session (SPEC §5.3)
 }) {
   const [range, setRange] = useState<Range>(DEFAULT_RANGE);
   const [hover, setHover] = useState<Point | null>(null);

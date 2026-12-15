@@ -394,12 +394,12 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
    - Markers:
      - **Yellow** for filings and **red** for news, grouped per session date and color. A count is shown when more than one event shares a dot.
      - On the Max range, events are grouped per week.
-     - Same-color dots that would overlap on screen at the current zoom merge into one dot; its count and popover cover every event behind it, and the popover heading shows the date range.
+     - Same-color dots that would overlap on screen at the current zoom merge into one dot; its count and popover cover every event behind it, and the popover heading shows the date range. A dot joins a group only if it is close to the group's center, not merely to its last dot. Otherwise a stock with news every day would chain a whole year into one dot. A merged dot covers a few sessions at most, and merged dots never overlap.
      - Red and yellow on the same day sit stacked, yellow above.
    - **`EventPopover`:**
      - Lists each event's title, date and time (in New York time, labelled "ET"), source and an external link that opens in a new tab.
      - On screens narrower than 640 px it becomes a bottom sheet, a panel that slides up from the bottom.
-   - Red dots exist only within the news history window, about 1 year back plus forward accumulation. The chart notes "News available from <date>".
+   - Red dots exist only within the news history window, about 1 year back plus forward accumulation. The chart notes "News available from <date>": the session of the stock's earliest stored headline. This is not the date the job asked from, since Finnhub's free history (about 360 days, moving forward daily) can start later. If the stock has no headline yet, the date the job asked from is shown.
 4. **`KeyStats`:** a grid of market cap, P/E (TTM), latest volume, average volume (3 months), 52-week high and low, and sector.
    - "n/a", "n/m" or "stale" values carry a tooltip explaining why.
 5. **`AnalyticsSection`:** cards for metrics 1–5 (§6.3), each with its number, a small chart where useful, and a "How is this calculated?" link to `/about#<metric>`.

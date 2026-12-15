@@ -13,7 +13,8 @@ test.describe("M7: news", () => {
     ]);
     const sep = news.find((d) => d.times.includes("2026-09-16"))!;
     expect(sep.count).toBe(5); // the daily cap
-    await expect(page.getByTestId("news-from")).toHaveText("News available from 12 Dec 2025.");
+    // The earliest headline's session, not the date the job asked from (12 Dec in the seed).
+    await expect(page.getByTestId("news-from")).toHaveText("News available from 15 Dec 2025.");
     await expect(page.getByTestId("news-legend")).toBeVisible();
     await expect(page.getByTestId("chart-legend")).toContainText("SEC filing");
   });
