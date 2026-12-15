@@ -11,7 +11,7 @@ from typing import Any
 import psycopg
 import pytest
 
-from jobs import migrate
+from jobs import db, migrate
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -45,8 +45,8 @@ def database_url() -> Iterator[str]:
 
 @pytest.fixture
 def conn(database_url: str) -> Iterator[psycopg.Connection[Any]]:
-    """A connection to a database whose tables are emptied before each test."""
-    with psycopg.connect(database_url) as c:
+    """A connection like the jobs' (autocommit) to a database emptied before each test."""
+    with db.connect(database_url) as c:
         tables = [
             r[0]
             for r in c.execute(
@@ -56,7 +56,6 @@ def conn(database_url: str) -> Iterator[psycopg.Connection[Any]]:
         ]
         if tables:
             c.execute("TRUNCATE " + ", ".join(tables) + " RESTART IDENTITY CASCADE")
-        c.commit()
         yield c
 
 

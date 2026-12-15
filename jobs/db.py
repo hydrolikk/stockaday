@@ -14,7 +14,13 @@ from jobs import config
 
 
 def connect(url: str | None = None) -> psycopg.Connection[Any]:
-    return psycopg.connect(url or config.database_url())
+    """Autocommit: each `with conn.transaction()` block commits when it ends.
+
+    Without it, the first query opens a transaction that lasts until the connection
+    closes, every `transaction()` block becomes a savepoint inside it, and a job that
+    dies after hours of work saves nothing.
+    """
+    return psycopg.connect(url or config.database_url(), autocommit=True)
 
 
 class JobRun:
