@@ -37,7 +37,9 @@ uv run --project jobs python -m jobs.analytics
 uv run --project jobs python -m jobs.pick              # today's row if missing, then tomorrow's
 uv run --project jobs python -m jobs.pick --guard      # pick-guard: today's row only
 uv run --project jobs python -m jobs.compact
-uv run --project jobs python -m jobs.nightly            # all nightly steps in order
+uv run --project jobs python -m jobs.revalidate         # asks SITE_URL to rebuild pages; no-op if unset
+uv run --project jobs python -m jobs.health             # coverage, sanity, picks, web_ro is read-only
+uv run --project jobs python -m jobs.nightly            # all nightly steps in order; --skip STEP ...
 uv run --project jobs python -m jobs.inspect KO         # debug view of one stock
 ```
 

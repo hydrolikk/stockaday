@@ -1,0 +1,28 @@
+# Makes sure today's stock_of_the_day row exists just after midnight UTC, in case the nightly
+# run was skipped or late (SPEC §4, §4.2). Writes it with the fallback hash, which is what the
+# website has been showing meanwhile.
+name: Pick guard
+
+on:
+  schedule:
+    - cron: "7 0 * * *" # 00:07 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: data-jobs
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pick-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --project jobs --locked
+      - run: uv run --project jobs python -m jobs.pick --guard

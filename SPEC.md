@@ -283,16 +283,18 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - In production, jobs run on **GitHub Actions**. One `nightly` workflow runs the steps in sequence: a step starts only after the previous one finishes, rather than each waiting for its own clock time.
 - A separate `pick-guard` workflow runs just after midnight.
 - Both workflows share the concurrency group `data-jobs`, so two runs never overlap.
+- `python -m jobs.nightly` runs the steps below in order, each as its own process with its own `job_runs` row. A failed step does not stop the rest, since the pick and the revalidation must happen whatever else broke. The run fails at the end if any step failed. It writes a table of the steps and their `job_runs` rows to the workflow summary, with partial runs listed above it.
+- The workflows are `nightly.yml`, `pick-guard.yml` and `weekly.yml`. Setup and secrets are in `docs/DEPLOY.md`.
 
 | Time (UTC) | Workflow / step | What it does |
 |---|---|---|
 | 22:30 | `nightly` → `universe` | Downloads `otherlisted.txt`, classifies rows and diffs against `directory_current`. Logs changes, adds new securities and marks missing ones inactive (`delisted_on`). Refreshes CIKs from SEC. |
 | ~23:00 | `nightly` → `prices` | See §4.1. |
-| after prices | `nightly` → `sec` | Fetches submissions for every active CIK (~8 min at 5 requests/s) and upserts new filings. Fetches companyfacts only for CIKs with a new 10-K, 10-Q, 20-F or 40-F. Refreshes SIC and the foreign-filer flag. |
+| after prices | `nightly` → `pick` | Writes tomorrow's (UTC) `stock_of_the_day` row if it is missing. If **today's** row is missing (the run was late), it first writes today's row using the fallback hash, so the stored pick matches what the site displayed. It runs before the slow news step, so the row is stored well before midnight, and the news backfill (featured stocks first) fetches the new pick's headlines the same night. Eligibility depends only on prices. |
+| after pick | `nightly` → `sec` | Fetches submissions for every active CIK (~8 min at 5 requests/s) and upserts new filings. Fetches companyfacts only for CIKs with a new 10-K, 10-Q, 20-F or 40-F. Refreshes SIC and the foreign-filer flag. |
 | after sec | `nightly` → `news` | Fetches Finnhub news for every active stock from `fetched_through − 2 days` to today (~45 min at 50/min). Spends any remaining minutes on the 1-year backfill, about 300 stocks per night, prioritizing the next featured picks. |
 | after news | `nightly` → `stats` + `analytics` | Recomputes `key_stats`, `sector_index` and `analytics_latest` for all active stocks. |
-| after analytics | `nightly` → `pick` | Writes tomorrow's (UTC) `stock_of_the_day` row if it is missing. If **today's** row is missing (the run was late), it first writes today's row using the fallback hash, so the stored pick matches what the site displayed. |
-| after pick | `nightly` → `revalidate` + `health` | Asks Vercel to rebuild cached pages and runs the health checks (§4.3). |
+| after analytics | `nightly` → `revalidate` + `health` | Asks Vercel to rebuild cached pages and runs the health checks (§4.3). |
 | 00:07 | `pick-guard` | Makes sure today's row exists, writing it with the fallback hash if not. This guards against the scheduler skipping or delaying the nightly run. |
 | Sunday 03:00 | `weekly` → `compact` | Rolls daily rows older than 5 years + 30 days into `weekly_prices`, then deletes them. Prunes news older than 3 years and filings older than 10 years. |
 | manual | `backfill` | One-time price backfill, resumable (§4.1). |
@@ -348,6 +350,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   - No day-over-day move above 80% without a split.
   - Violations are logged, and the job fails if more than 20 stocks are affected.
 - **Picks:** today's and tomorrow's `stock_of_the_day` rows exist.
+- **Website role:** `web_ro` can read every table and write none, checked with `has_table_privilege`.
+- These run in `python -m jobs.health`, the last nightly step. The price checks there replace the ones in `prices nightly`, which the runner starts with `--no-health`.
 - **Storage:** database size below 800 MB.
 - **Alerts:**
   - Any failed step fails the workflow.
@@ -362,6 +366,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 **How it is built (Next.js App Router):**
 - Pages are rendered on the server. Vercel caches them, and the nightly job triggers a rebuild through a secret revalidation endpoint, so visitors get fast pages with data no older than the last job.
 - A fallback timer also refreshes cached pages every hour.
+- `/stock/[ticker]` declares an empty `generateStaticParams`. Nothing is built ahead, but without it Next.js renders the dynamic route on every request and ignores `revalidate`.
+- **Revalidation endpoint:** `POST /api/revalidate` with `Authorization: Bearer <REVALIDATE_SECRET>`. It is not behind the password, since it has its own secret, and it refuses any secret shorter than 16 characters. It calls `revalidatePath("/", "layout")`. `python -m jobs.revalidate` calls it, using `SITE_URL`.
 - The website reaches the database only through `web/lib/db.ts`, using Neon's serverless driver and the read-only role.
 
 ### 5.1 Access control

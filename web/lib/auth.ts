@@ -47,3 +47,16 @@ export function safeNextPath(next: string | null | undefined): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
   return next;
 }
+
+/** Minimum REVALIDATE_SECRET length: a short or empty secret must never open the endpoint. */
+export const MIN_REVALIDATE_SECRET = 16;
+
+/**
+ * True if an `Authorization: Bearer <secret>` header carries `secret` (the nightly job's call
+ * to /api/revalidate). False whenever the secret is unset or shorter than 16 characters.
+ */
+export function bearerMatches(header: string | null | undefined, secret: string | undefined): boolean {
+  if (!secret || secret.length < MIN_REVALIDATE_SECRET || !header) return false;
+  const m = /^Bearer (.+)$/.exec(header);
+  return !!m && safeEqual(m[1], secret);
+}
