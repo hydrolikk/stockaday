@@ -65,6 +65,10 @@ class ProviderAuthError(RuntimeError):
 
 class NewsProvider(Protocol):
     name: str
+    # A response with this many articles or more may have been cut short: the provider keeps
+    # the newest and drops the oldest. The news job then asks again for the older part.
+    # None: the provider never cuts a response.
+    max_items: int | None
 
     def fetch(self, symbol: str, start: date, end: date) -> list[NewsArticle]:
         """Headlines about `symbol` (our ticker, e.g. 'BRK.B') published start..end inclusive

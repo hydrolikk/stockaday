@@ -64,6 +64,15 @@ def main(argv: list[str] | None = None) -> int:
         f"  articles             {result.articles_received:>6} received, {result.articles_new} new,"
         f" {result.duplicates} duplicates, {result.over_cap} over the 5-a-day cap"
     )
+    print(
+        f"  full responses       {result.cut_short:>6}  (older part fetched again)"
+        + (
+            f"; {len(result.days_cut)} days too busy to reach their oldest, e.g."
+            f" {', '.join(result.days_cut[:3])}"
+            if result.days_cut
+            else ""
+        )
+    )
     print(f"  re-placed            {result.replaced:>6}")
     print(
         f"  requests {len(provider.request_times)} in {result.seconds:.1f} s;"

@@ -1,7 +1,8 @@
 """Finnhub company news. The ONLY module that talks to Finnhub (see CLAUDE.md).
 
 Free tier: 1 year of history, 60 calls/minute, personal use (SPEC §2.4, §2.7). We stay at 50
-calls/minute and retry 429 and 5xx responses with increasing waits.
+calls/minute and retry 429 and 5xx responses with increasing waits. A response holds at most
+about 250 articles, the newest; the news job asks again for the rest (`max_items`).
 
 The API key goes in the X-Finnhub-Token header, never in the URL (URLs end up in logs). If
 FINNHUB_API_KEY is not set, requests go without it: a proxy that adds the header (a "network
@@ -24,6 +25,10 @@ log = logging.getLogger(__name__)
 
 BASE_URL = "https://finnhub.io/api/v1"
 MAX_PER_MINUTE = 50  # Finnhub's free limit is 60
+# /company-news returns at most about 250 articles, newest first, and silently drops the rest
+# (seen live on 2026-12-14: KO's 31-day windows came back with 244-249 articles that covered
+# only their last two weeks). The limit is not exact, so anything from 200 on counts as full.
+FULL_RESPONSE = 200
 
 
 class FinnhubAuthError(ProviderAuthError):
@@ -59,6 +64,7 @@ def parse_company_news(payload: Any) -> list[NewsArticle]:
 
 class FinnhubNewsProvider:
     name = "finnhub"
+    max_items: int | None = FULL_RESPONSE
 
     def __init__(
         self,

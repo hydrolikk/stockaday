@@ -5,6 +5,10 @@
 2. **Backfill:** with the time left, walk each stock back one month at a time towards one
    year before today (Finnhub's free history), stocks featured today or later first.
 
+A provider may return only the newest articles of a busy window (Finnhub stops at about 250).
+A response that full is followed by a request for the older part, down to and including the
+oldest day it reached, since that day's earliest articles (the ones the cap keeps) are missing.
+
 Each article is placed on its trading session (§6.1). Per stock and session day, the same URL
 or the same normalized headline is stored once, and at most 5 articles are kept: the earliest
 published. Only headline, source, time and URL are stored, never text. A stock that fails is
@@ -17,7 +21,7 @@ import logging
 import re
 import time
 import unicodedata
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -69,6 +73,8 @@ class NewsResult:
     articles_new: int = 0
     duplicates: int = 0
     over_cap: int = 0
+    cut_short: int = 0  # full responses, followed by a request for the older part
+    days_cut: list[str] = field(default_factory=list)  # 'KO 2026-06-16': one day was too busy
     replaced: int = 0
     seconds: float = 0.0
 
@@ -87,6 +93,8 @@ class NewsResult:
             "articles_new": self.articles_new,
             "duplicates": self.duplicates,
             "over_cap": self.over_cap,
+            "cut_short": self.cut_short,
+            "days_cut": self.days_cut[:50],
             "re_placed": self.replaced,
             "seconds": round(self.seconds, 1),
         }
@@ -231,6 +239,40 @@ def _windows(start: date, end: date, chunk: int) -> list[tuple[date, date]]:
     return out
 
 
+def fetch_window(
+    provider: NewsProvider, ticker: str, lo: date, hi: date, result: NewsResult
+) -> Iterator[tuple[list[NewsArticle], date]]:
+    """Fetch lo..hi, asking again for the older part while responses come back full. Yields
+    each response with the day from which lo..hi is now complete (lo once it is done).
+
+    Each request ends on the oldest day the previous one reached, so the next `hi` is always
+    earlier and the loop ends. If one day alone fills a response, its oldest articles cannot be
+    reached (the provider's dates are whole days): that day is logged and the walk goes on.
+    """
+    limit = provider.max_items
+    while True:
+        articles = provider.fetch(ticker, lo, hi)
+        if limit is None or len(articles) < limit:
+            yield articles, lo
+            return
+        oldest = min(a.published_at for a in articles).astimezone(UTC).date()
+        if hi <= lo or oldest >= hi:
+            # One day filled the whole response: its oldest articles are out of reach.
+            log.warning(
+                "%s: %d+ articles on %s; the oldest of that day are missing", ticker, limit, hi
+            )
+            result.days_cut.append(f"{ticker} {hi}")
+            yield articles, hi
+            if hi <= lo:
+                return
+            hi -= timedelta(days=1)
+            continue
+        result.cut_short += 1
+        # Ask again down to the oldest day reached (it may be cut short too); lo at the least.
+        hi = max(lo, oldest)
+        yield articles, hi + timedelta(days=1)
+
+
 def _set_status(
     conn: psycopg.Connection[Any],
     sid: int,
@@ -289,9 +331,8 @@ def run(
         try:
             with conn.transaction():
                 for lo, hi in _windows(start, today, cfg.chunk_days):
-                    store(
-                        conn, st.id, provider.name, provider.fetch(st.ticker, lo, hi), cal, result
-                    )
+                    for articles, _ in fetch_window(provider, st.ticker, lo, hi, result):
+                        store(conn, st.id, provider.name, articles, cal, result)
                 bf = start if st.backfilled_from is None else min(st.backfilled_from, start)
                 _set_status(conn, st.id, backfilled_from=bf, fetched_through=today, error=None)
             st.backfilled_from, st.fetched_through = bf, today
@@ -329,19 +370,28 @@ def run(
             assert st.backfilled_from is not None
             result.backfill_stocks += 1
             try:
-                for lo, hi in _windows(
-                    target, st.backfilled_from - timedelta(days=1), cfg.chunk_days
-                ):
+                # Progress is saved after every response, so a stock stopped by the time
+                # budget, even in the middle of a window, resumes where it stopped.
+                windows = _windows(target, st.backfilled_from - timedelta(days=1), cfg.chunk_days)
+                for lo, hi in windows:
                     if clock() >= deadline:
                         break
-                    with conn.transaction():
-                        articles = provider.fetch(st.ticker, lo, hi)
+                    for articles, complete_from in fetch_window(
+                        provider, st.ticker, lo, hi, result
+                    ):
                         result.backfill_requests += 1
-                        store(conn, st.id, provider.name, articles, cal, result)
-                        _set_status(
-                            conn, st.id, backfilled_from=lo, fetched_through=None, error=None
-                        )
-                    st.backfilled_from = lo
+                        with conn.transaction():
+                            store(conn, st.id, provider.name, articles, cal, result)
+                            _set_status(
+                                conn,
+                                st.id,
+                                backfilled_from=complete_from,
+                                fetched_through=None,
+                                error=None,
+                            )
+                        st.backfilled_from = complete_from
+                        if complete_from > lo and clock() >= deadline:
+                            break
             except Exception as exc:  # noqa: BLE001
                 log.warning("news backfill for %s failed: %s", st.ticker, exc)
                 result.failed[st.ticker] = f"{type(exc).__name__}: {exc}"[:300]

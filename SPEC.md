@@ -73,7 +73,9 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 - **Retention:** 3 years, at most **5 articles per stock per session day**, de-duplicated by URL and normalized headline.
 - **Implementation (M7):**
   - The key goes in the `X-Finnhub-Token` header, never in the URL. Requests are spaced 1.2 s apart (50/min); 429 and 5xx responses are retried after 2, 8 and 32 s. A 401/403 stops the run, since every stock would fail the same way.
-  - Requests cover at most 31 days, newest first, so a busy stock's month is not cut short by one large response.
+  - Requests cover at most 31 days, newest first.
+  - **Full responses.** `/company-news` returns at most about 250 articles, the newest, and drops the rest without saying so. (Seen live: KO's 31-day windows came back with 244–249 articles covering only their last two weeks.) A response with 200 or more articles counts as full. The job then requests again from the window's start down to the oldest day that response reached, including that day, since its earliest articles (the ones the cap keeps) are missing. It repeats until a response is not full. If one day alone fills a response, that day's oldest articles cannot be reached: the day is logged and the job moves on. A busy stock costs about 2 requests per month instead of 1.
+  - Backfill progress is saved after every response, so a run that stops inside a window resumes there.
   - Nightly: from `fetched_through − 2 days` to today; a stock seen for the first time gets the last month. Stocks that failed last night go first.
   - Backfill: within the run's time budget (`--max-minutes`, default 120, nightly part included), walk back one 31-day window at a time towards one year before today. Featured stocks (today's or a later pick) first, then the least backfilled.
   - De-duplication is per stock and session day: the same URL, or the same normalized headline (case, accents, punctuation and spacing ignored), is stored once. The cap keeps the 5 **earliest-published** articles of each session day.

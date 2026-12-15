@@ -27,6 +27,8 @@ class FakeNewsProvider:
     auth_error: bool = False
     calls: list[tuple[str, date, date]] = field(default_factory=list)
     name: str = "fake"
+    cap: int | None = None  # like Finnhub: return only the newest `cap` articles
+    max_items: int | None = None  # what the job treats as a possibly cut-short response
 
     def fetch(self, symbol: str, start: date, end: date) -> list[NewsArticle]:
         self.calls.append((symbol, start, end))
@@ -36,8 +38,13 @@ class FakeNewsProvider:
         if left:
             self.fail[symbol] = left - 1 if left > 0 else left
             raise RuntimeError(f"boom {symbol}")
-        return [
-            a
-            for a in self.articles.get(symbol, [])
-            if start <= a.published_at.date() <= end  # provider dates (UTC here)
-        ]
+        found = sorted(
+            (
+                a
+                for a in self.articles.get(symbol, [])
+                if start <= a.published_at.date() <= end  # provider dates (UTC here)
+            ),
+            key=lambda a: a.published_at,
+            reverse=True,  # newest first, as Finnhub
+        )
+        return found if self.cap is None else found[: self.cap]

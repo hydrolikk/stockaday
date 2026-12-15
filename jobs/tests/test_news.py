@@ -320,3 +320,93 @@ def test_prune_keeps_three_years(conn: psycopg.Connection[Any]) -> None:
     assert len(stored(conn)) == 2
     assert prune(conn, TODAY) == 1
     assert [h for _, h in stored(conn)] == ["Kept"]
+
+
+# --- responses cut short (Finnhub keeps only the newest ~250) --------------------------------
+
+
+def busy(first: date, last: date, per_day: int = 3) -> list[Any]:
+    """`per_day` articles on every weekday from first to last, in the morning (New York)."""
+    out = []
+    d = first
+    while d <= last:
+        if d.weekday() < 5:
+            out += [article(f"{d}T{9 + i:02d}:00:00-04:00", f"{d} #{i}") for i in range(per_day)]
+        d += timedelta(days=1)
+    return out
+
+
+def test_a_full_response_is_followed_by_its_older_part(conn: psycopg.Connection[Any]) -> None:
+    seed(conn)
+    news = busy(TODAY - timedelta(days=30), TODAY)  # 69 articles; a response holds 10
+    fake = FakeNewsProvider({"KO": news}, cap=10, max_items=8)
+    result = run(conn, fake, NewsConfig(tickers=["KO"], backfill=False), TODAY)
+    # Every article of the month is stored, not only the newest 10.
+    assert sorted(h for _, h in stored(conn)) == sorted(a.headline for a in news)
+    # Each request ends on the oldest day the previous one reached (asked again, since that
+    # day's earliest articles were missing), until a response is no longer full.
+    calls = list(fake.calls)
+    assert calls[0] == ("KO", TODAY - timedelta(days=30), TODAY)
+    for (_, lo, hi), (_, lo2, hi2) in zip(calls, calls[1:], strict=False):
+        got = fake.fetch("KO", lo, hi)
+        assert lo2 == lo and hi2 == min(a.published_at.date() for a in got) < hi
+    assert result.cut_short == len(calls) - 1 >= 6
+    assert result.days_cut == []
+    assert status(conn)[:2] == (TODAY - timedelta(days=30), TODAY)
+
+
+def test_a_day_busier_than_a_response_is_logged_and_passed(conn: psycopg.Connection[Any]) -> None:
+    seed(conn)
+    news = busy(date(2026, 6, 16), date(2026, 6, 16), per_day=12) + [
+        article("2026-06-15T10:00:00-04:00", "Monday")
+    ]
+    fake = FakeNewsProvider({"KO": news}, cap=10, max_items=10)
+    result = run(conn, fake, NewsConfig(tickers=["KO"], backfill=False), TODAY)
+    start = TODAY - timedelta(days=30)
+    assert fake.calls == [
+        ("KO", start, TODAY),  # newest 10, all on the 16th
+        ("KO", start, date(2026, 6, 16)),  # the 16th alone fills a response: give up on it
+        ("KO", start, date(2026, 6, 15)),
+    ]
+    assert result.days_cut == ["KO 2026-06-16"] and result.cut_short == 1
+    rows = stored(conn)
+    assert ("2026-06-15", "Monday") in rows
+    assert len([d for d, _ in rows if d == "2026-06-16"]) == 5
+
+
+def test_backfill_saves_progress_inside_a_window_and_resumes(
+    conn: psycopg.Connection[Any],
+) -> None:
+    seed(conn, ("KO",))
+    news = busy(TODAY - timedelta(days=100), TODAY)
+    fake = FakeNewsProvider({"KO": news}, cap=10, max_items=8)
+    calls = fake.calls
+    run(conn, fake, NewsConfig(backfill=False), TODAY)  # the last month
+    month_start = status(conn)[0]
+
+    # Each backfill request takes a minute and the budget is two: it runs out after the second
+    # response, inside the first backfill window.
+    calls.clear()
+    run(
+        conn,
+        fake,
+        NewsConfig(max_minutes=2),
+        TODAY,
+        clock=lambda: 60.0 * sum(1 for c in calls if c[2] < month_start),
+    )
+    assert sum(1 for c in calls if c[2] < month_start) == 2
+    window_lo = month_start - timedelta(days=31)
+    stopped = status(conn)[0]
+    assert window_lo < stopped < month_start  # progress inside the window is kept
+    # Everything from `stopped` on is stored.
+    want = {a.headline for a in news if a.published_at.date() >= stopped}
+    assert want <= {h for _, h in stored(conn)}
+
+    # The next run picks up at `stopped` and finishes the year.
+    calls.clear()
+    result = run(conn, fake, NewsConfig(), TODAY)
+    backfill_calls = [c for c in calls if c[2] < TODAY - timedelta(days=2)]
+    assert backfill_calls[0][2] == stopped - timedelta(days=1)
+    assert sorted(h for _, h in stored(conn)) == sorted(a.headline for a in news)
+    assert result.backfill_completed == 1
+    assert status(conn)[0] == TODAY - timedelta(days=365)
