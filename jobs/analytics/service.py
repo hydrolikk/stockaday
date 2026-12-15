@@ -72,6 +72,7 @@ class Inputs:
     prices: pd.DataFrame
     actions: pd.DataFrame
     filings: pd.DataFrame
+    news: pd.DataFrame  # (id, d): sessions with at least one headline
 
 
 def load(conn: psycopg.Connection[Any]) -> Inputs:
@@ -111,6 +112,12 @@ def load(conn: psycopg.Connection[Any]) -> Inputs:
         ["d"],
     )
     filings["earnings"] = filings["earnings"].astype(str).eq("t")
+    news = _frame(
+        conn,
+        "SELECT DISTINCT security_id, session_date FROM news_articles",
+        ["id", "d"],
+        ["d"],
+    )
     calendar = pd.DatetimeIndex(bench["d"])
     return Inputs(
         calendar,
@@ -119,6 +126,7 @@ def load(conn: psycopg.Connection[Any]) -> Inputs:
         prices,
         actions,
         filings,
+        news,
     )
 
 
@@ -164,6 +172,7 @@ def _per_stock(
     y0: pd.Timestamp | None,
     today: date,
     sigma_market: float,
+    news_days: set[pd.Timestamp],
 ) -> tuple[pd.Series, StockWork | None]:
     close = pd.Series(g["close"].to_numpy(float), index=pd.DatetimeIndex(g["d"]))
     volume = pd.Series(g["volume"].to_numpy(float), index=close.index)
@@ -239,7 +248,8 @@ def _per_stock(
         metrics["drawdown"] = {"status": "no_data"}
 
     # 5. Volume spikes
-    event_days = set(events["d"]) if not events.empty else set()
+    # A spike is explained by a filing or a headline on t or t-1 (§6.3).
+    event_days = (set(events["d"]) if not events.empty else set()) | news_days
     vs = m.volume_spikes(m.on_calendar(volume, inp.calendar), event_days)
     metrics["volume"] = {
         "status": vs["status"],
@@ -285,6 +295,9 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
         for sid, d in zip(split_rows["id"], split_rows["d"], strict=True)
     }
     by_cik = {int(float(str(c))): g for c, g in inp.filings.groupby("cik")}
+    news_by_id: dict[int, set[pd.Timestamp]] = {
+        int(str(k)): {pd.Timestamp(d) for d in g["d"]} for k, g in inp.news.groupby("id")
+    }
     no_events = inp.filings.iloc[:0]
     empty_divs = pd.Series(dtype=float, index=pd.DatetimeIndex([]))
     securities = inp.securities.set_index("id", drop=False)
@@ -302,7 +315,16 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
         cik = sec["cik"]
         events = by_cik.get(int(float(str(cik))), no_events) if not pd.isna(cik) else no_events
         r, w = _per_stock(
-            inp, sec, g, divs.get(sid, empty_divs), events, rm, y0, today, sigma_market
+            inp,
+            sec,
+            g,
+            divs.get(sid, empty_divs),
+            events,
+            rm,
+            y0,
+            today,
+            sigma_market,
+            news_by_id.get(sid, set()),
         )
         if not (pd.isna(sec.sector) or sec.sector in NO_SECTOR):
             returns_by_sector[str(sec.sector)][sid] = r

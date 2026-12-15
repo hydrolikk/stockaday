@@ -43,9 +43,10 @@ function themeOptions() {
   };
 }
 
-export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
+export function PriceChart({ ticker, daily, weekly, events, spikes = [], newsFrom = null }: {
   ticker: string; daily: Point[]; weekly: Point[]; events: ChartEvent[];
   spikes?: string[]; // volume-spike sessions (SPEC §6.3 metric 5)
+  newsFrom?: string | null; // the earliest headline's session (SPEC §5.3)
 }) {
   const [range, setRange] = useState<Range>(DEFAULT_RANGE);
   const [hover, setHover] = useState<Point | null>(null);
@@ -54,6 +55,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   const groups = useMemo(
     () => groupEvents(events, slice.points, slice.granularity), [events, slice],
   );
+  const newsDots = groups.filter((g) => g.kind === "news").length;
   const ticks = useMemo(
     () => spikeTimes(spikes, slice.points, slice.granularity), [spikes, slice],
   );
@@ -221,6 +223,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
           data-points={slice.points.length}
           data-granularity={slice.granularity}
           data-dot-count={groups.length}
+          data-news-dot-count={newsDots}
           data-spike-count={ticks.length}
           tabIndex={-1}
           role="img"
@@ -230,7 +233,8 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
                 `${formatPercent(slice.change)} over the period`
               : `${ticker}: no price data`) +
             (groups.length
-              ? `. ${groups.length} dots mark SEC filings; they are listed under News and filings.`
+              ? `. ${groups.length - newsDots} yellow dots mark SEC filings and ${newsDots} red dots` +
+                " mark news; they are listed under News and filings."
               : "") +
             (ticks.length ? `. ${ticks.length} grey ticks mark volume spikes, listed under Analytics.` : "")
           }
@@ -239,18 +243,30 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
       </div>
       {(groups.length > 0 || ticks.length > 0) && (
         <p className={styles.legend} data-testid="chart-legend">
-          {groups.length > 0 && (
-            <>
+          {groups.length > newsDots && (
+            <span className={styles.legendItem}>
               <span className={styles.legendDot} aria-hidden="true" /> SEC filing
-              <span className="muted"> · a number counts filings on the same
-                {slice.granularity === "weekly" ? " week" : " day"}; click a dot for details</span>
-            </>
+            </span>
+          )}
+          {newsDots > 0 && (
+            <span className={styles.legendItem} data-testid="news-legend">
+              <span className={styles.legendNews} aria-hidden="true" /> News
+            </span>
+          )}
+          {groups.length > 0 && (
+            <span className="muted"> · a number counts events on the same
+              {slice.granularity === "weekly" ? " week" : " day"}; click a dot for details</span>
           )}
           {ticks.length > 0 && (
             <span className={styles.legendSpikeItem} data-testid="spike-legend">
               <span className={styles.legendSpike} aria-hidden="true" /> Volume spike
             </span>
           )}
+        </p>
+      )}
+      {newsFrom && (
+        <p className={styles.note} data-testid="news-from">
+          News available from {formatDate(newsFrom)}.
         </p>
       )}
       {slice.granularity === "weekly" && (

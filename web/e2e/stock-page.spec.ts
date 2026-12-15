@@ -1,6 +1,6 @@
-import { type Page, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { SITE_PASSWORD } from "./env";
-import { login } from "./helpers";
+import { dots, login, openDot, selectRange } from "./helpers";
 
 test.describe("password gate", () => {
   for (const p of ["/", "/stock/KO", "/stock/NOPE", "/anything"]) {
@@ -115,27 +115,6 @@ test.describe("routing", () => {
   });
 });
 
-interface Dot { times: string[]; count: number; x: number; y: number; kind: string }
-
-async function dots(page: Page): Promise<Dot[]> {
-  const chart = page.getByTestId("price-chart");
-  await expect(chart).toHaveAttribute("data-dots", /times/);
-  return JSON.parse((await chart.getAttribute("data-dots"))!) as Dot[];
-}
-
-async function openDot(page: Page, time: string): Promise<Dot> {
-  const dot = (await dots(page)).find((d) => d.times.includes(time));
-  expect(dot, `a dot on ${time}`).toBeTruthy();
-  await page.getByTestId("price-chart").click({ position: { x: dot!.x, y: dot!.y } });
-  await expect(page.getByTestId("event-popover")).toBeVisible();
-  return dot!;
-}
-
-async function selectRange(page: Page, label: string) {
-  await page.getByRole("button", { name: label, exact: true }).click();
-  await expect(page.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
-}
-
 test.describe("M4: filings and fundamentals", () => {
   test.beforeEach(async ({ page }) => login(page));
 
@@ -149,13 +128,12 @@ test.describe("M4: filings and fundamentals", () => {
   });
 
   test("yellow dots for the filings in range", async ({ page }) => {
-    const all = await dots(page);
+    const all = (await dots(page)).filter((d) => d.kind === "filing"); // red dots: M7 spec
     // 1Y range (11 Dec 2025 – 11 Dec 2026): 4 earnings days, 4 report days, 1 extra 8-K.
     expect(all.flatMap((d) => d.times).sort()).toEqual([
       "2026-01-27", "2026-01-29", "2026-04-27", "2026-04-29", "2026-07-27", "2026-07-29",
       "2026-10-27", "2026-10-29", "2026-11-24",
     ]);
-    expect(all.every((d) => d.kind === "filing")).toBe(true);
     // At this zoom, 27 Oct (2 filings) and 29 Oct (the 10-Q) would overlap: one dot of 3.
     const oct = all.find((d) => d.times.includes("2026-10-27"))!;
     expect(oct.times).toEqual(["2026-10-27", "2026-10-29"]);
@@ -200,7 +178,7 @@ test.describe("M4: filings and fundamentals", () => {
   test("the Max range groups dots by week", async ({ page }) => {
     await selectRange(page, "Max");
     await expect(page.getByTestId("price-chart")).toHaveAttribute("data-granularity", "weekly");
-    const weekly = await dots(page);
+    const weekly = (await dots(page)).filter((d) => d.kind === "filing");
     const filings = weekly.reduce((n, d) => n + d.count, 0);
     expect(filings).toBe(40 * 2 + 2); // every visible filing, none lost to grouping
     expect(weekly.some((d) => d.count >= 2)).toBe(true);

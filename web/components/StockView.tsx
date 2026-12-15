@@ -4,22 +4,25 @@ import { KeyStats } from "@/components/KeyStats";
 import { PriceChart } from "@/components/PriceChart";
 import { StockHeader } from "@/components/StockHeader";
 import {
-  type Stock, getAnalytics, getFilingEvents, getFundamentals, getKeyStats, getPriceHistory,
+  type Stock, getAnalytics, getFilingEvents, getFundamentals, getKeyStats, getNewsEvents,
+  getNewsFrom, getPriceHistory,
 } from "@/lib/stocks";
 
 /** The StockPage layout (SPEC §5.3), shared by /stock/[ticker] and the homepage. */
 export async function StockView({ stock }: { stock: Stock }) {
-  const [stats, history, fundamentals, events, analytics] = await Promise.all([
+  const [stats, history, fundamentals, filings, news, newsFrom, analytics] = await Promise.all([
     getKeyStats(stock.id), getPriceHistory(stock.id), getFundamentals(stock.id),
-    getFilingEvents(stock.cik), getAnalytics(stock.id),
+    getFilingEvents(stock.cik), getNewsEvents(stock.id), getNewsFrom(stock.id),
+    getAnalytics(stock.id),
   ]);
+  const events = [...filings, ...news];
   const spikes = (analytics?.series.spikes ?? []).map(([d]) => d);
   return (
     <>
       <StockHeader stock={stock} stats={stats} />
       <PriceChart
         ticker={stock.ticker} daily={history.daily} weekly={history.weekly} events={events}
-        spikes={spikes}
+        spikes={spikes} newsFrom={newsFrom}
       />
       <KeyStats stats={stats} fundamentals={fundamentals} sector={stock.sector} />
       <AnalyticsSection

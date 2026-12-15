@@ -3,9 +3,12 @@ import { formatDate, formatEventTime } from "@/lib/format";
 import styles from "./EventLinks.module.css";
 
 // Every event that can appear on the chart, newest first (SPEC §5.3). Also the accessible
-// alternative to the dots, for keyboard and screen-reader users. News joins in milestone 7.
+// alternative to the dots, for keyboard and screen-reader users.
 export function EventLinks({ events, asOf }: { events: ChartEvent[]; asOf: string | null }) {
   const list = splitForList(events, asOf ?? new Date().toISOString().slice(0, 10));
+  const filings = events.filter((e) => e.kind === "filing").length;
+  const news = events.length - filings;
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   return (
     <section className="card section" aria-labelledby="events-title" data-testid="event-links">
       <h2 id="events-title" className="section-title">News and filings</h2>
@@ -16,8 +19,9 @@ export function EventLinks({ events, asOf }: { events: ChartEvent[]; asOf: strin
       ) : (
         <>
           <p className={styles.intro}>
-            {events.length} SEC filing{events.length === 1 ? "" : "s"} over the last 10 years
-            (yellow dots on the chart). News headlines arrive in a later milestone.
+            {plural(filings, "SEC filing")} over the last 10 years (yellow dots on the chart)
+            {news > 0 ? ` and ${plural(news, "news headline")} (red dots)` : ""}.
+            Headlines link to the publisher; only the headline is shown here.
           </p>
           {list.recent.length > 0 ? (
             <EventList events={list.recent} label="Last 12 months" />

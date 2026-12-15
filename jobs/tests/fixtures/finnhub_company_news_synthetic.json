@@ -1,0 +1,8 @@
+[
+  {"category": "company", "datetime": 1765473300, "headline": "Example Beverage Co. raises its dividend", "id": 9001, "image": "https://img.example.com/1.jpg", "related": "KO", "source": "Example Wire", "summary": "A long summary paragraph that must never be stored.", "url": "https://news.example.com/a/9001"},
+  {"category": "company", "datetime": 1765465200, "headline": "  Example Beverage Co. Raises Its Dividend! ", "id": 9002, "image": "", "related": "KO", "source": "Other Outlet", "summary": "Syndicated copy of the same story.", "url": "https://other.example.com/9002"},
+  {"category": "company", "datetime": 1765386000, "headline": "Shares of Example Beverage slip after analyst note", "id": 9003, "image": "", "related": "KO", "source": "", "summary": "Text.", "url": "https://news.example.com/a/9003"},
+  {"category": "company", "datetime": 1765386000, "headline": "", "id": 9004, "image": "", "related": "KO", "source": "Example Wire", "summary": "No headline: skipped.", "url": "https://news.example.com/a/9004"},
+  {"category": "company", "datetime": 1765386000, "headline": "No link: skipped", "id": 9005, "image": "", "related": "KO", "source": "Example Wire", "summary": "", "url": ""},
+  {"category": "company", "datetime": 0, "headline": "No time: skipped", "id": 9006, "image": "", "related": "KO", "source": "Example Wire", "summary": "", "url": "https://news.example.com/a/9006"}
+]

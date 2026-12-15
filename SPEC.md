@@ -71,6 +71,16 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 - **Free tier:** **1 year of history** and **60 calls/minute**, for personal use. We throttle to 50/min.
 - **Fields stored:** headline, source, published timestamp, URL and Finnhub's article id. **Never the summary or body.**
 - **Retention:** 3 years, at most **5 articles per stock per session day**, de-duplicated by URL and normalized headline.
+- **Implementation (M7):**
+  - The key goes in the `X-Finnhub-Token` header, never in the URL. Requests are spaced 1.2 s apart (50/min); 429 and 5xx responses are retried after 2, 8 and 32 s. A 401/403 stops the run, since every stock would fail the same way.
+  - Requests cover at most 31 days, newest first.
+  - **Full responses.** `/company-news` returns at most about 250 articles, the newest, and drops the rest without saying so. (Seen live: KO's 31-day windows came back with 244–249 articles covering only their last two weeks.) A response with 200 or more articles counts as full. The job then requests again from the window's start down to the oldest day that response reached, including that day, since its earliest articles (the ones the cap keeps) are missing. It repeats until a response is not full. If one day alone fills a response, that day's oldest articles cannot be reached: the day is logged and the job moves on. A busy stock costs about 2 requests per month instead of 1.
+  - Backfill progress is saved after every response, so a run that stops inside a window resumes there.
+  - Nightly: from `fetched_through − 2 days` to today; a stock seen for the first time gets the last month. Stocks that failed last night go first.
+  - Backfill: within the run's time budget (`--max-minutes`, default 120, nightly part included), walk back one 31-day window at a time towards one year before today. Featured stocks (today's or a later pick) first, then the least backfilled.
+  - De-duplication is per stock and session day: the same URL, or the same normalized headline (case, accents, punctuation and spacing ignored), is stored once. The cap keeps the 5 **earliest-published** articles of each session day.
+  - Articles placed provisionally after the latest stored session are placed again once that session's prices arrive (as for filings).
+  - A volume spike (§6.3 metric 5) is explained by a filing or a headline on t or t−1.
 - **Alternatives considered:**
 
 | Source | History | Free limits | Verdict |
@@ -384,12 +394,12 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
    - Markers:
      - **Yellow** for filings and **red** for news, grouped per session date and color. A count is shown when more than one event shares a dot.
      - On the Max range, events are grouped per week.
-     - Same-color dots that would overlap on screen at the current zoom merge into one dot; its count and popover cover every event behind it, and the popover heading shows the date range.
+     - Same-color dots that would overlap on screen at the current zoom merge into one dot; its count and popover cover every event behind it, and the popover heading shows the date range. A dot joins a group only if it is close to the group's center, not merely to its last dot. Otherwise a stock with news every day would chain a whole year into one dot. A merged dot covers a few sessions at most, and merged dots never overlap.
      - Red and yellow on the same day sit stacked, yellow above.
    - **`EventPopover`:**
      - Lists each event's title, date and time (in New York time, labelled "ET"), source and an external link that opens in a new tab.
      - On screens narrower than 640 px it becomes a bottom sheet, a panel that slides up from the bottom.
-   - Red dots exist only within the news history window, about 1 year back plus forward accumulation. The chart notes "News available from <date>".
+   - Red dots exist only within the news history window, about 1 year back plus forward accumulation. The chart notes "News available from <date>": the session of the stock's earliest stored headline. This is not the date the job asked from, since Finnhub's free history (about 360 days, moving forward daily) can start later. If the stock has no headline yet, the date the job asked from is shown.
 4. **`KeyStats`:** a grid of market cap, P/E (TTM), latest volume, average volume (3 months), 52-week high and low, and sector.
    - "n/a", "n/m" or "stale" values carry a tooltip explaining why.
 5. **`AnalyticsSection`:** cards for metrics 1–5 (§6.3), each with its number, a small chart where useful, and a "How is this calculated?" link to `/about#<metric>`.

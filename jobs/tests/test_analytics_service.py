@@ -176,3 +176,26 @@ def test_no_session_yet_in_the_new_year(conn: psycopg.Connection[Any]) -> None:
 def test_needs_the_benchmark(conn: psycopg.Connection[Any]) -> None:
     with pytest.raises(RuntimeError, match="S&P 500"):
         run(conn, TODAY)
+
+
+def test_a_headline_explains_a_volume_spike(conn: psycopg.Connection[Any]) -> None:
+    seed(conn)
+    # Without the 8-K on the spike day, the spike is unexplained...
+    conn.execute("DELETE FROM filings WHERE accession_no = 's-1'")
+    conn.commit()
+    run(conn, TODAY)
+    a, sa = analytics(conn, "AAA")
+    spike = [s for s in sa["spikes"] if s[0] == str(SESSIONS[-20])]
+    assert spike and spike[0][3] == 0
+    # ...and a headline the session before explains it (t or t-1, §6.3).
+    conn.execute(
+        "INSERT INTO news_articles (security_id, provider, published_at, headline, headline_key,"
+        " source, url, session_date) VALUES (1, 'fake', %s, 'h', 'h', 's', 'u', %s)",
+        (SESSIONS[-21], SESSIONS[-21]),
+    )
+    conn.commit()
+    run(conn, TODAY)
+    a2, sa2 = analytics(conn, "AAA")
+    spike = [s for s in sa2["spikes"] if s[0] == str(SESSIONS[-20])]
+    assert spike and spike[0][3] == 1
+    assert a2["volume"]["explained"] == a["volume"]["explained"] + 1

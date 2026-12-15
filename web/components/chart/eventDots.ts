@@ -6,13 +6,14 @@
 // inside the dot; and a hit test, so the cursor shows a pointer and clicks know the dot.
 // Dots of one color that would overlap at the current zoom merge into one dot with the summed
 // count (e.g. an earnings 8-K and the 10-Q two sessions later, on the 1Y range); zooming in
-// separates them again.
+// separates them again. A merged dot covers a few sessions at most (see mergeDots.ts).
 import type {
   IChartApi, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive,
   PrimitiveHoveredItem, SeriesAttachedParameter, Time,
 } from "lightweight-charts";
 import type { CanvasRenderingTarget2D } from "fancy-canvas";
 import type { MarkerGroup } from "@/lib/events";
+import { R_COUNT, R_SINGLE, mergeDots } from "./mergeDots";
 
 export interface DotColors {
   filing: string;
@@ -34,8 +35,6 @@ export interface DotPosition {
 
 const GAP_ABOVE_LINE = 14; // px between the price line and the lowest dot's center
 const STACK_STEP = 18;     // px between stacked dots (news below, filing above)
-const R_SINGLE = 5;
-const R_COUNT = 8;
 
 export class EventDots implements ISeriesPrimitive<Time> {
   private chart: IChartApi | null = null;
@@ -98,27 +97,7 @@ export class EventDots implements ISeriesPrimitive<Time> {
         r: count > 1 ? R_COUNT : R_SINGLE, count,
       });
     }
-    const out: DotPosition[] = [];
-    for (const kind of ["news", "filing"] as const) {
-      let cur: (DotPosition & { xs: number[] }) | null = null;
-      for (const d of raw.filter((p) => p.kind === kind).sort((a, b) => a.x - b.x)) {
-        if (cur && d.x - cur.xs[cur.xs.length - 1] < cur.r + d.r + 2) {
-          cur.times.push(...d.times);
-          cur.xs.push(d.x);
-          cur.count += d.count;
-          cur.r = R_COUNT;
-          cur.y = Math.min(cur.y, d.y);
-          cur.x = (cur.xs[0] + cur.xs[cur.xs.length - 1]) / 2;
-        } else {
-          if (cur) out.push(cur);
-          cur = { ...d, times: [...d.times], xs: [d.x] };
-        }
-      }
-      if (cur) out.push(cur);
-    }
-    return out.map(({ id, kind, times, x, y, r, count }) => ({
-      id, kind, times, x, y: Math.max(r + 2, y), r, count,
-    }));
+    return mergeDots(raw);
   }
 
   hitTest(x: number, y: number): PrimitiveHoveredItem | null {

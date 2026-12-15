@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from typing import Protocol
 
 import pandas as pd
@@ -45,4 +45,32 @@ class PriceProvider(Protocol):
 
     def fetch(self, symbols: Sequence[str], start: date | None, end: date | None) -> PriceBatch:
         """Daily bars and actions for start..end inclusive; start=None means full history."""
+        ...
+
+
+@dataclass(frozen=True)
+class NewsArticle:
+    """One headline. Never the article's text or summary (CLAUDE.md, SPEC §2.4)."""
+
+    provider_id: str | None
+    published_at: datetime  # time-zone aware, UTC
+    headline: str
+    source: str
+    url: str
+
+
+class ProviderAuthError(RuntimeError):
+    """The provider refused our credentials: every further request would fail the same way."""
+
+
+class NewsProvider(Protocol):
+    name: str
+    # A response with this many articles or more may have been cut short: the provider keeps
+    # the newest and drops the oldest. The news job then asks again for the older part.
+    # None: the provider never cuts a response.
+    max_items: int | None
+
+    def fetch(self, symbol: str, start: date, end: date) -> list[NewsArticle]:
+        """Headlines about `symbol` (our ticker, e.g. 'BRK.B') published start..end inclusive
+        (provider's dates). Raises on failure after the provider's own retries."""
         ...

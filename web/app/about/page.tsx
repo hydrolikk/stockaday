@@ -149,10 +149,10 @@ export default function About() {
           <ul>
             <li>At least 40 earlier sessions with volume are needed.</li>
             <li>A <b>spike</b> is a session with zₜ ≥ 3.</li>
-            <li>A spike is <b>explained</b> when an SEC filing (news, once available) is placed on
+            <li>A spike is <b>explained</b> when an SEC filing or a news headline is placed on
               session t or t − 1.</li>
           </ul>
-          <p>Spikes are listed with their filings on the stock page and drawn as grey ticks along
+          <p>Spikes are listed with their filings and headlines on the stock page and drawn as grey ticks along
             the bottom of the price chart.</p>
         </Section>
       </main>

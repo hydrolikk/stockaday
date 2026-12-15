@@ -144,6 +144,32 @@ INSERT INTO fundamental_facts (cik, concept, period_start, period_end, value, un
 
 -- Past picks (SPEC §4.2). No row for today: the homepage shows the fallback-hash pick until
 -- the e2e test runs jobs.pick. OLDCO was featured before it was delisted.
+-- M7: fake KO headlines (red dots), one a month over the last year, published 14:00 UTC
+-- (before the close: plotted that day). 16 Sep 2026 has 5 (the daily cap). The 24 Nov one was
+-- published at 4:00 PM ET on 23 Nov (at the close: plotted the next session), just before the
+-- 8-K 5.02 filed at 4:35 PM: red and yellow on one day. None on 27/29 Oct (the M4 popover tests) or
+-- around 15 Jun (the unexplained volume spike).
+INSERT INTO news_articles (security_id, provider, provider_id, published_at, headline,
+                           headline_key, source, url, session_date)
+SELECT 1, 'finnhub', 'e2e-' || n,
+       CASE WHEN n = 11 THEN timestamptz '2026-11-23 21:00+00' ELSE d + time '14:00' AT TIME ZONE 'UTC' END,
+       format('Example headline %s about the beverage maker', n),
+       format('example headline %s about the beverage maker', n),
+       (ARRAY['Example Wire', 'Daily Ledger', 'Market Notes'])[1 + n % 3],
+       format('https://news.example.com/ko/%s', n), d
+FROM unnest(ARRAY['2025-12-15', '2026-01-20', '2026-02-18', '2026-03-18', '2026-04-20',
+                  '2026-05-19', '2026-07-15', '2026-08-18', '2026-09-16', '2026-10-20',
+                  '2026-11-24']::date[]) WITH ORDINALITY AS t(d, n);
+INSERT INTO news_articles (security_id, provider, provider_id, published_at, headline,
+                           headline_key, source, url, session_date)
+SELECT 1, 'finnhub', 'e2e-sep-' || k, timestamptz '2026-09-16 14:00+00' + k * interval '10 minutes',
+       format('Analysts weigh in on the bottler, part %s', k),
+       format('analysts weigh in on the bottler part %s', k), 'Daily Ledger',
+       format('https://news.example.com/ko/sep-%s', k), '2026-09-16'
+FROM generate_series(1, 4) AS k;
+INSERT INTO news_fetch_status (security_id, backfilled_from, fetched_through) VALUES
+  (1, '2025-12-12', '2026-12-11');
+
 INSERT INTO stock_of_the_day (pick_date, security_id, method) VALUES
   ('2026-12-10', 1, 'random'),
   ('2026-12-09', 5, 'random'),
