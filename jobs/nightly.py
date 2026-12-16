@@ -39,6 +39,7 @@ STEPS: list[tuple[str, list[str]]] = [
     ("stats", []),
     ("financials", []),
     ("analytics", []),
+    ("summary", []),  # the AI company summary for tomorrow's pick (SPEC §6.5)
     ("revalidate", []),
     ("health", []),
 ]

@@ -13,9 +13,9 @@ from jobs.prices.service import BENCHMARK
 COVERAGE_FAIL = 0.95
 COVERAGE_WARN = 0.99
 SANITY_FAIL_STOCKS = 20
-# Neon's storage limit for the plan in use (free: 1 GB per project; SPEC §3.6). Update it when
-# the plan changes: on a paid plan storage is billed, not capped, so set the budget you want.
-DB_STORAGE_LIMIT_MB = 1000
+# The storage budget (SPEC §3.6). Neon's Launch plan bills storage instead of capping it, so
+# this is the size we choose to stay under, not a hard limit: the warning fires at 80%.
+DB_STORAGE_LIMIT_MB = 3000
 DB_SIZE_WARN_BYTES = int(DB_STORAGE_LIMIT_MB * 0.8) * 1024 * 1024
 NEW_LISTING_GRACE_DAYS = 3
 
@@ -120,6 +120,6 @@ def check(conn: psycopg.Connection[Any]) -> Health:
     if h.db_bytes > DB_SIZE_WARN_BYTES:
         h.warnings.append(
             f"database is {h.db_bytes / 2**20:.0f} MB"
-            f" (warn at 80% of the plan's {DB_STORAGE_LIMIT_MB} MB)"
+            f" (warn at 80% of the {DB_STORAGE_LIMIT_MB} MB budget)"
         )
     return h

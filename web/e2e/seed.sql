@@ -239,3 +239,14 @@ INSERT INTO stock_of_the_day (pick_date, security_id, method) VALUES
   ('2026-12-08', 2, 'manual'),
   ('2025-06-02', 3, 'random');
 
+-- A fake AI summary for KO (SPEC §6.5): made-up text, like the prices.
+INSERT INTO stock_summaries (security_id, written_on, as_of_session, business, recent, model,
+                             inputs, input_tokens, output_tokens) VALUES
+  (1, '2026-12-11', '2026-12-10',
+   'Example text for the test site. The company makes and sells drinks concentrates to bottlers'
+   || ' around the world, who package the finished drinks and sell them to shops and restaurants.',
+   'Example text for the test site. The stock rose more than its sector over the past month,'
+   || ' after an earnings release in late October and a management change in November;'
+   || ' headlines point to steady demand.',
+   'claude-opus-5-5', '{}', 3000, 300);
+

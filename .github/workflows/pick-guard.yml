@@ -21,8 +21,12 @@ jobs:
     timeout-minutes: 15
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --project jobs --locked
       - run: uv run --project jobs python -m jobs.pick --guard
+      # If the guard had to write today's pick, it has no summary yet (SPEC §6.5).
+      - run: uv run --project jobs python -m jobs.summary
