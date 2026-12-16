@@ -102,6 +102,11 @@ class SecClient:
         self.request_times.append(self.limiter.wait())
         return get_with_retry(self.client, url, waits=self.waits, sleep=self.limiter.sleep).json()
 
+    def get_text(self, url: str) -> str:
+        """A document from www.sec.gov, such as a 10-K's primary HTML file."""
+        self.request_times.append(self.limiter.wait())
+        return get_with_retry(self.client, url, waits=self.waits, sleep=self.limiter.sleep).text
+
 
 def peak_rate(times: list[float], window: float = 1.0) -> int:
     """The most requests that started within any `window` seconds (half-open)."""

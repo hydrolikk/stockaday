@@ -17,6 +17,7 @@ You will create these values. Keep them in a password manager; none of them goes
 | `SESSION_SECRET`: `openssl rand -hex 32` | Vercel |
 | `REVALIDATE_SECRET`: `openssl rand -hex 32`, the **same** value in both places | Vercel and GitHub Actions |
 | `SEC_USER_AGENT`, `FINNHUB_API_KEY`: as in your `.env` | GitHub Actions secrets |
+| `ANTHROPIC_API_KEY`: a Claude API key (M10, see below) | GitHub Actions secret |
 | `SITE_URL`: e.g. `https://your-project.vercel.app` | GitHub Actions **variable** |
 
 ## 1. Neon: database and roles
@@ -83,6 +84,7 @@ gh secret set DATABASE_URL          # paste the direct jobs-role URL
 gh secret set SEC_USER_AGENT
 gh secret set FINNHUB_API_KEY
 gh secret set REVALIDATE_SECRET     # the same value as on Vercel
+gh secret set ANTHROPIC_API_KEY     # M10; optional: without it there is no company summary
 gh variable set SITE_URL --body "https://<project>.vercel.app"
 ```
 
@@ -151,6 +153,22 @@ once), `financials` builds the statements and `analytics` the ratio cards. After
   `jobs/prices/health.py` is a 3 GB budget (SPEC §3.6).
 - If the `sec` step stopped part-way, the next night continues: the flag is cleared company by
   company.
+
+## Company summary (M10) in production
+
+1. Create an API key at console.anthropic.com (Settings, API keys). That Console account is
+   billed separately from claude.ai: add credit, and set a monthly spend limit (a few dollars
+   is plenty: one request a night costs about $0.06).
+2. Save it as the GitHub Actions secret `ANTHROPIC_API_KEY` (repository Settings, Secrets and
+   variables, Actions; or `gh secret set ANTHROPIC_API_KEY`). Vercel does not need it: the
+   website only reads the stored text.
+3. Nothing else to run. The next nightly run applies migration 0008, and its `summary` step
+   writes tomorrow's pick's summary; the pick guard after midnight writes today's if missing.
+   Until the migration has run, the page simply has no summary section.
+
+To write one at once for any stock, run the nightly workflow by hand, or locally against Neon:
+`ANTHROPIC_API_KEY=... DATABASE_URL=... uv run --project jobs python -m jobs.summary --tickers KO`.
+Without the key, the step prints that it skipped and succeeds.
 
 ## Day to day
 

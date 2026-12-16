@@ -14,7 +14,7 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 3. **Key stats and analytics.** Market cap, P/E and the other key stats, plus an analytics section with documented formulas, including financial ratios from the annual reports (M9). This section is the portfolio showcase.
 4. **A page for every stock** (`/stock/KO`), with search and autocomplete.
 5. **Swappable data providers.** Prices and news sit behind interfaces, so moving from Yahoo to a licensed provider changes one module.
-6. **Near-zero cost.** Free tiers of Vercel, Neon, GitHub Actions and Finnhub. Exception, decided for M9: if storage outgrows Neon's free 1 GB (§3.6), a paid Neon plan is accepted.
+6. **Near-zero cost.** Free tiers of Vercel, GitHub Actions and Finnhub. Exceptions: Neon's paid Launch plan, since storage outgrew the free 1 GB in M9 (§3.6); and the Claude API for the daily company summary, about $2 a month (M10, §6.5).
 7. **Reliable unattended operation.** Nightly jobs, retries, health checks and email alerts.
 8. **Works on phones** as well as on desktop.
 
@@ -23,7 +23,7 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 - User accounts, watchlists or portfolios. There is one shared site password.
 - Exchanges other than NYSE. ETFs, funds, preferreds, warrants, units, rights and pre-merger SPACs are excluded.
 - Correct market cap and P/E for foreign issuers (ADRs) and multi-class companies. These show "n/a" with an explanation.
-- Storing article text. Only headline, source, timestamp and URL are stored.
+- Storing article text or article summaries. Only headline, source, timestamp and URL are stored. The company summary (§6.5) is our own text, written from headlines, filings and prices, never from articles.
 - Investment advice, signals or recommendations.
 - Public launch or monetization. Both require swapping the data providers first (see §2.7).
 
@@ -269,6 +269,14 @@ stock_of_the_day (
   created_at  timestamptz DEFAULT now()
 )
 
+stock_summaries (                              -- M10, §6.5
+  security_id integer REFERENCES securities, written_on date,   -- UTC date; PK (both)
+  as_of_session date,                           -- the last price session it knew
+  business text, recent text,                   -- the two paragraphs
+  model text, inputs jsonb,                     -- what it was written from (headline ids, 10-K)
+  input_tokens integer, output_tokens integer, created_at timestamptz
+)
+
 job_runs (run_id bigserial PK, job text, started_at timestamptz, finished_at timestamptz,
           status text CHECK (status IN ('running','success','partial','failed')),
           stats jsonb, error text)
@@ -311,8 +319,9 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | after pick | `nightly` → `sec` | Fetches submissions for every active CIK (~8 min at 5 requests/s) and upserts new filings. Fetches companyfacts only for CIKs with a new 10-K, 10-Q, 20-F or 40-F. Refreshes SIC and the foreign-filer flag. |
 | after sec | `nightly` → `news` | Fetches Finnhub news for every active stock from `fetched_through − 2 days` to today (~45 min at 50/min). Spends any remaining minutes on the 1-year backfill, about 300 stocks per night, prioritizing the next featured picks. |
 | after news | `nightly` → `stats` + `financials` + `analytics` | Recomputes `key_stats`, `financial_statements` (M9), `sector_index` and `analytics_latest` for all active stocks. |
-| after analytics | `nightly` → `revalidate` + `health` | Asks Vercel to rebuild cached pages and runs the health checks (§4.3). |
-| 00:07 | `pick-guard` | Makes sure today's row exists, writing it with the fallback hash if not. This guards against the scheduler skipping or delaying the nightly run. |
+| after analytics | `nightly` → `summary` | Writes the company summary (§6.5) for tomorrow's pick, and today's if it has none: one Claude request each. Does nothing without `ANTHROPIC_API_KEY`. |
+| after summary | `nightly` → `revalidate` + `health` | Asks Vercel to rebuild cached pages and runs the health checks (§4.3). |
+| 00:07 | `pick-guard` | Makes sure today's row exists, writing it with the fallback hash if not. This guards against the scheduler skipping or delaying the nightly run. Then runs `summary`, which writes a summary only if today's pick has none. |
 | Sunday 03:00 | `weekly` → `compact` | Rolls daily rows older than 5 years + 30 days into `weekly_prices`, then deletes them. Prunes news older than 3 years and filings older than 10 years. |
 | manual | `backfill` | One-time price backfill, resumable (§4.1). |
 
@@ -423,16 +432,19 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
      - Lists each event's title, date and time (in New York time, labelled "ET"), source and an external link that opens in a new tab.
      - On screens narrower than 640 px it becomes a bottom sheet, a panel that slides up from the bottom.
    - Red dots exist only within the news history window, about 1 year back plus forward accumulation. The chart notes "News available from <date>": the session of the stock's earliest stored headline. This is not the date the job asked from, since Finnhub's free history (about 360 days, moving forward daily) can start later. If the stock has no headline yet, the date the job asked from is shown.
-4. **`KeyStats`:** a grid of market cap, P/E (TTM), latest volume, average volume (3 months), 52-week high and low, and sector.
+4. **`StockSummary`** (M10, §6.5): "At a glance", two short AI-written paragraphs: what the company does, and what has moved the stock lately ("Lately").
+   - A note under them says it was written by AI (Claude), on which date, from what, with prices to which session, and that it may contain mistakes and is not investment advice.
+   - Shown only when a summary was written within 30 days of the stock's latest price; in practice the stocks that were picked recently. Otherwise the section is absent.
+5. **`KeyStats`:** a grid of market cap, P/E (TTM), latest volume, average volume (3 months), 52-week high and low, and sector.
    - "n/a", "n/m" or "stale" values carry a tooltip explaining why.
-5. **`AnalyticsSection`:** cards for metrics 1–5 (§6.3), each with its number, a small chart where useful, and a "How is this calculated?" link to `/about#<metric>`.
+6. **`AnalyticsSection`:** cards for metrics 1–5 (§6.3), each with its number, a small chart where useful, and a "How is this calculated?" link to `/about#<metric>`.
    - From M9 it ends with the **`FinancialRatios`** subsection (§6.4): ratio tables over 4 fiscal years with the sector median, the DuPont and leverage cards, and "Show the numbers".
-6. **`EventLinks`:** every event that can appear on the chart, newest first.
+7. **`EventLinks`:** every event that can appear on the chart, newest first.
    - Events are grouped by calendar year, each under a header with its count that folds and unfolds it. The newest year is open; the years after it open too while fewer than 15 rows show (early January). Older years start folded.
    - A year shows its first 15 rows, then a "Show more (N)" link that reveals the rest of that year.
    - Each row shows date, type (News or the form name), title, source and link.
    - This list is also the accessible alternative to the dots, for keyboard and screen-reader users.
-7. **`SiteFooter`:** the attributions and disclaimer from §2.6.
+8. **`SiteFooter`:** the attributions and disclaimer from §2.6.
 
 ### 5.4 Design
 - A clean, neutral layout with light/dark mode following the device setting.
@@ -707,7 +719,27 @@ The table gives each item's main tags. `jobs/financials/concepts.py` is the auth
 - `analytics` computes the ratios, statuses and sector medians. It stores them in `analytics_latest.metrics.ratios`, and the DuPont and leverage series in `series`.
 - **One-time backfill:** `python -m jobs.sec --refetch-facts` marks every CIK as needing facts, so the next `sec` run downloads companyfacts for all of them again. That is about 1,850 requests, roughly 10–30 minutes, since some files are several MB.
 
-### 6.5 Later (not v1)
+### 6.5 Company summary (M10)
+
+Two short paragraphs on the stock page (§5.3), written by Claude for the stock of the day by the `summary` step (§4). One request per pick, about $0.06 with Claude Opus 5.5 (about $2 a month).
+
+**Inputs** (all from our database, plus one SEC document; `jobs/summary/inputs.py`):
+- Name, ticker, sector and the SEC's SIC description; the foreign-filer flag.
+- Key stats: last close, market cap, P/E (TTM), 52-week range; from analytics, the year-to-date percentile among sector peers and the current drawdown from the 5-year high.
+- Price change over 1 month, 3 months and 1 year (21, 63, 252 sessions on the S&P 500 calendar) for the stock (split-adjusted close), its sector index (§6.3) and the S&P 500. A stock listed after the window's start shows "n/a". This lets the model tell a company-specific move from a sector-wide or market-wide one.
+- SEC filings of the last 120 days (titles, no amendments, at most 20) and headlines of the last 90 days (date, source, headline; at most 60). Headlines only: never article text (§1).
+- The business section of the latest annual report: "Item 1. Business" of a 10-K, or "Item 4. Information on the Company" of a 20-F. It is fetched from sec.gov through the shared SEC client, converted to text (hidden inline-XBRL text dropped), and cut to 12,000 characters at a line end. The table of contents also names the item, so the longest stretch from the item's heading to the next item's heading is taken. A 40-F, or a document where the section is not found, gives no business text; the summary is still written, from the name and industry.
+
+**Request** (`jobs/summary/service.py`): model `claude-opus-5-5`, effort `medium`, a JSON schema with two strings (`business`, `recent`), and the server-side fallback for policy declines. The system prompt asks for:
+- `business`: two or three sentences on products or services, customers and where it operates.
+- `recent`: three to five sentences on what has moved the stock lately, comparing it with its sector and the S&P 500 and linking moves to the filings and headlines given, with the period named.
+- Rules: use only the facts given; attribute what headlines say and claim nothing beyond them; say so when the data does not explain a move; no advice, recommendations, targets or forecasts; no numbers beyond those given; plain text.
+
+**Storage and reuse:** one `stock_summaries` row per stock and UTC day, with the model, the token counts and what it was written from (`inputs`: headline ids, the annual report's accession number). A summary written in the last 3 days is reused, so the pick guard and a rerun cost nothing. `--tickers` writes new ones for any stock; `--dry-run` prints the prompt without calling the API.
+
+**Failures:** a refusal, an API error or a cut-off reply stores nothing for that stock; the step records it (`partial`) and the page simply has no summary. A failed 10-K download only drops the business text.
+
+### 6.6 Later (not v1)
 - **Event study:** cumulative abnormal return over [−5, +5] sessions around filings. The market model `r = α + β r^M` is fitted on the 250 sessions from t−260 to t−11.
 - **Return distribution:** a histogram against a normal curve, plus skew, excess kurtosis and the 95% historical VaR (the 5th percentile of daily returns).
 - **Monthly returns heatmap** (seasonality).
@@ -912,6 +944,18 @@ The table gives each item's main tags. `jobs/financials/concepts.py` is the auth
   5. The database size is measured after the backfill, §3.6 is updated, and the Neon plan is chosen.
   6. Screenshots of the subsection on desktop and phone, and of `/about#ratios`.
 
+
+### M10 — Company summary
+- **Build:**
+  - A migration: the `stock_summaries` table.
+  - The `summary` job (§6.5): inputs from the database, the annual report's business section from sec.gov, one Claude request, and its nightly step; the pick guard runs it too.
+  - The `StockSummary` section between the chart and the key stats.
+- **See:** `uv run --project jobs python -m jobs.summary --tickers KO --dry-run` prints the prompt; without `--dry-run` (and with `ANTHROPIC_API_KEY`) it writes KO's summary.
+- **Acceptance:**
+  1. Tests, without network: the business section of a 10-K and a 20-F, the facts block (moves against the sector and the S&P 500, the 90-day headline window), reuse within 3 days, a refusal storing nothing, a failed 10-K download still writing.
+  2. The page shows the section only when a summary exists, labelled as AI-written, and still loads before the migration has run.
+  3. Screenshots of the section on desktop and phone (fake seeded text).
+
 ---
 
 ## Appendix A — SIC → sector mapping (initial seed; overrides allowed)
@@ -966,4 +1010,5 @@ SESSION_SECRET=            # random 32+ bytes
 REVALIDATE_SECRET=
 SEC_USER_AGENT="TickerOfTheDay your-email@example.com"
 FINNHUB_API_KEY=
+ANTHROPIC_API_KEY=         # jobs only (M10); empty locally
 ```

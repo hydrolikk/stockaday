@@ -158,6 +158,35 @@ export async function getFilingEvents(cik: number | null): Promise<ChartEvent[]>
   }));
 }
 
+export interface StockSummary {
+  business: string;
+  recent: string;
+  writtenOn: string;
+  asOf: string;
+}
+
+/**
+ * The AI-written company summary (SPEC §6.5): the newest one, if written within 30 days of the
+ * stock's latest price. Null before the summary migration has run, so a deploy that lands before
+ * the nightly job never breaks the page.
+ */
+export async function getSummary(id: number): Promise<StockSummary | null> {
+  try {
+    const rows = await sql<{ business: string; recent: string; written_on: string; as_of: string }[]>`
+      SELECT business, recent, written_on::text, as_of_session::text AS as_of
+      FROM stock_summaries
+      WHERE security_id = ${id}
+        AND written_on >= (SELECT max(session_date) FROM daily_prices WHERE security_id = ${id}) - 30
+      ORDER BY written_on DESC LIMIT 1`;
+    if (!rows.length) return null;
+    const r = rows[0];
+    return { business: r.business, recent: r.recent, writtenOn: r.written_on, asOf: r.as_of };
+  } catch (e) {
+    if ((e as { code?: string }).code === "42P01") return null; // undefined_table
+    throw e;
+  }
+}
+
 /** The stored analytics (SPEC §6.3), or null before the analytics job has run for the stock. */
 export async function getAnalytics(id: number): Promise<Analytics | null> {
   const rows = await sql<{ as_of: string; metrics: AnalyticsMetrics; series: AnalyticsSeries }[]>`
