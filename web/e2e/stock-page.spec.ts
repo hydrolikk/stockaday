@@ -184,7 +184,7 @@ test.describe("M4: filings and fundamentals", () => {
     expect(weekly.some((d) => d.count >= 2)).toBe(true);
   });
 
-  test("the list of filings: newest first, amendments hidden, older years folded", async ({ page }) => {
+  test("the list of filings: newest first, amendments hidden, folded by year", async ({ page }) => {
     const list = page.getByTestId("event-links");
     const rows = list.getByTestId("event-row");
     await expect(rows.first()).toContainText("Directors or officers change");
@@ -195,6 +195,33 @@ test.describe("M4: filings and fundamentals", () => {
     await expect(y2019.getByTestId("event-row").first()).toBeHidden();
     await y2019.locator("summary").click();
     await expect(y2019.getByTestId("event-row")).toHaveCount(8);
+  });
+
+  test("the current year has its own header, and shows 15 rows before \"Show more\"", async ({ page }, info) => {
+    const list = page.getByTestId("event-links");
+    const years = list.getByTestId("event-year");
+    const y2026 = years.first();
+    await expect(y2026.locator("summary")).toContainText("2026");
+    await expect(y2026).toHaveAttribute("open", "");
+    await expect(years.nth(1)).not.toHaveAttribute("open", "");
+    const total = Number((await y2026.locator("summary .muted").innerText()).replace(/\D/g, ""));
+    expect(total).toBeGreaterThan(15);
+    const rows = y2026.getByTestId("event-row");
+    await expect(rows).toHaveCount(total);
+    await expect(rows.nth(14)).toBeVisible();
+    await expect(rows.nth(15)).toBeHidden();
+    const more = y2026.getByRole("button", { name: /Show more/ });
+    await expect(more).toHaveText(`Show more (${total - 15})`);
+
+    await y2026.scrollIntoViewIfNeeded();
+    await list.screenshot({ path: `e2e/screenshots/event-years-${info.project.name}.png`, animations: "disabled" });
+
+    await more.click();
+    await expect(more).toHaveCount(0);
+    await expect(rows.nth(total - 1)).toBeVisible();
+    // The year header folds it away again.
+    await y2026.locator("summary").click();
+    await expect(rows.first()).toBeHidden();
   });
 
   test("screenshot with a grouped dot's popover open", async ({ page }, info) => {

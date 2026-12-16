@@ -1,11 +1,12 @@
-import { type ChartEvent, eventType, splitForList } from "@/lib/events";
+import { type ChartEvent, eventType, YEAR_PAGE, yearsForList } from "@/lib/events";
 import { formatDate, formatEventTime } from "@/lib/format";
 import styles from "./EventLinks.module.css";
+import { ShowMore } from "./ShowMore";
 
-// Every event that can appear on the chart, newest first (SPEC §5.3). Also the accessible
-// alternative to the dots, for keyboard and screen-reader users.
-export function EventLinks({ events, asOf }: { events: ChartEvent[]; asOf: string | null }) {
-  const list = splitForList(events, asOf ?? new Date().toISOString().slice(0, 10));
+// Every event that can appear on the chart, newest first, folded by year (SPEC §5.3). Also
+// the accessible alternative to the dots, for keyboard and screen-reader users.
+export function EventLinks({ events }: { events: ChartEvent[] }) {
+  const years = yearsForList(events);
   const filings = events.filter((e) => e.kind === "filing").length;
   const news = events.length - filings;
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -23,17 +24,17 @@ export function EventLinks({ events, asOf }: { events: ChartEvent[]; asOf: strin
             {news > 0 ? ` and ${plural(news, "news headline")} (red dots)` : ""}.
             Headlines link to the publisher; only the headline is shown here.
           </p>
-          {list.recent.length > 0 ? (
-            <EventList events={list.recent} label="Last 12 months" />
-          ) : (
-            <p className="muted">No events in the last 12 months.</p>
-          )}
-          {list.older.map(([year, es]) => (
-            <details key={year} className={styles.year}>
+          {years.map(({ year, events: es, open }) => (
+            <details key={year} className={styles.year} open={open} data-testid="event-year">
               <summary>
                 {year} <span className="muted">({es.length})</span>
               </summary>
-              <EventList events={es} label={year} />
+              <EventList events={es.slice(0, YEAR_PAGE)} label={year} />
+              {es.length > YEAR_PAGE && (
+                <ShowMore count={es.length - YEAR_PAGE}>
+                  <EventList events={es.slice(YEAR_PAGE)} label={`${year}, more`} />
+                </ShowMore>
+              )}
             </details>
           ))}
         </>

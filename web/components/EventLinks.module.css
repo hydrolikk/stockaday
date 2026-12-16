@@ -21,3 +21,9 @@
   .title { grid-column: 1 / -1; }
   .source { grid-column: 1 / -1; }
 }
+.more {
+  display: block; min-height: 40px; padding: 8px 0; border: 0; border-top: 1px solid var(--border);
+  width: 100%; text-align: left; background: none; font: inherit; font-size: 0.9rem;
+  color: var(--accent); cursor: pointer;
+}
+.more:hover { text-decoration: underline; }

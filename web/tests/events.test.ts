@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  type ChartEvent, eventType, eventsAt, groupEvents, nearestDot, splitForList,
+  type ChartEvent, eventType, eventsAt, groupEvents, nearestDot, yearsForList,
 } from "@/lib/events";
 import type { Point } from "@/lib/ranges";
 
@@ -79,20 +79,40 @@ describe("nearestDot", () => {
   });
 });
 
-describe("splitForList", () => {
-  it("keeps the last 12 months open and folds older events by year", () => {
-    const list = splitForList([
+describe("yearsForList", () => {
+  const years = (list: ReturnType<typeof yearsForList>) =>
+    list.map((y) => [y.year, y.open, y.events.map((e) => e.session)]);
+
+  it("groups by calendar year, newest first, with only the newest year open", () => {
+    const busy = Array.from({ length: 16 }, (_, i) =>
+      ev(`2026-11-${String(i + 1).padStart(2, "0")}`, `2026-11-${String(i + 1).padStart(2, "0")}T12:00:00Z`));
+    const list = yearsForList([
       ev("2025-12-11", "2025-12-11T12:00:00Z"),
-      ev("2025-12-12", "2025-12-12T12:00:00Z"),
-      ev("2026-11-02", "2026-11-02T12:00:00Z"),
+      ...busy,
       ev("2024-03-01", "2024-03-01T12:00:00Z"),
       ev("2025-01-10", "2025-01-10T12:00:00Z"),
-    ], "2026-12-11");
-    expect(list.recent.map((e) => e.session)).toEqual(["2026-11-02", "2025-12-12"]);
-    expect(list.older.map(([y, es]) => [y, es.map((e) => e.session)])).toEqual([
-      ["2025", ["2025-12-11", "2025-01-10"]],
-      ["2024", ["2024-03-01"]],
     ]);
+    expect(list.map((y) => [y.year, y.open, y.events.length])).toEqual([
+      ["2026", true, 16], ["2025", false, 2], ["2024", false, 1],
+    ]);
+    expect(list[0].events[0].session).toBe("2026-11-16");
+    expect(years(list).slice(1)).toEqual([
+      ["2025", false, ["2025-12-11", "2025-01-10"]],
+      ["2024", false, ["2024-03-01"]],
+    ]);
+  });
+
+  it("opens the next years too while fewer than 15 rows show (early January)", () => {
+    const list = yearsForList([
+      ev("2027-01-04", "2027-01-04T12:00:00Z"),
+      ...Array.from({ length: 14 }, (_, i) => ev("2026-06-01", `2026-06-01T${String(i).padStart(2, "0")}:00:00Z`)),
+      ev("2025-05-05", "2025-05-05T12:00:00Z"),
+    ]);
+    expect(list.map((y) => [y.year, y.open])).toEqual([["2027", true], ["2026", true], ["2025", false]]);
+  });
+
+  it("is empty without events", () => {
+    expect(yearsForList([])).toEqual([]);
   });
 });
 

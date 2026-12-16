@@ -428,7 +428,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 5. **`AnalyticsSection`:** cards for metrics 1–5 (§6.3), each with its number, a small chart where useful, and a "How is this calculated?" link to `/about#<metric>`.
    - From M9 it ends with the **`FinancialRatios`** subsection (§6.4): ratio tables over 4 fiscal years with the sector median, the DuPont and leverage cards, and "Show the numbers".
 6. **`EventLinks`:** every event that can appear on the chart, newest first.
-   - The last 12 months are shown expanded; older events are collapsed by year.
+   - Events are grouped by calendar year, each under a header with its count that folds and unfolds it. The newest year is open; the years after it open too while fewer than 15 rows show (early January). Older years start folded.
+   - A year shows its first 15 rows, then a "Show more (N)" link that reveals the rest of that year.
    - Each row shows date, type (News or the form name), title, source and link.
    - This list is also the accessible alternative to the dots, for keyboard and screen-reader users.
 7. **`SiteFooter`:** the attributions and disclaimer from §2.6.

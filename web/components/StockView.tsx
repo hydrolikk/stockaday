@@ -30,7 +30,7 @@ export async function StockView({ stock }: { stock: Stock }) {
         analytics={analytics} ticker={stock.ticker} events={events} daily={history.daily}
         statements={statements} cik={stock.cik} sector={stock.sector}
       />
-      <EventLinks events={events} asOf={stats.asOf} />
+      <EventLinks events={events} />
     </>
   );
 }
