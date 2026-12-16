@@ -95,24 +95,32 @@ export function nearestDot<T extends { x: number }>(dots: T[], x: number, tolera
   return best?.dot ?? null;
 }
 
-export interface EventList {
-  recent: ChartEvent[];                // the last 12 months, newest first
-  older: [year: string, ChartEvent[]][]; // older, by year (newest year first), newest first
+/** Rows a year shows before its "Show more" link (SPEC §5.3). */
+export const YEAR_PAGE = 15;
+
+export interface EventYear {
+  year: string;
+  events: ChartEvent[]; // newest first
+  open: boolean;        // expanded when the page loads
 }
 
-/** EventLinks: the last 12 months (up to `asOf`) expanded, older events collapsed by year. */
-export function splitForList(events: ChartEvent[], asOf: string): EventList {
-  const [y, m, d] = asOf.split("-");
-  const cutoff = `${Number(y) - 1}-${m}-${d}`;
+/**
+ * EventLinks: events by calendar year, newest year first. The newest year is open, and so
+ * are the next ones until at least YEAR_PAGE rows are showing (early January, say).
+ */
+export function yearsForList(events: ChartEvent[]): EventYear[] {
   const sorted = [...events].sort((a, b) => b.at.localeCompare(a.at));
-  const recent = sorted.filter((e) => e.session > cutoff);
   const byYear = new Map<string, ChartEvent[]>();
   for (const e of sorted) {
-    if (e.session > cutoff) continue;
     const year = e.session.slice(0, 4);
     byYear.set(year, [...(byYear.get(year) ?? []), e]);
   }
-  return { recent, older: [...byYear.entries()] };
+  let shown = 0;
+  return [...byYear.entries()].map(([year, es]) => {
+    const open = shown < YEAR_PAGE;
+    if (open) shown += es.length;
+    return { year, events: es, open };
+  });
 }
 
 /** "Earnings release" for item 2.02 8-Ks, else the form name or "News". */
