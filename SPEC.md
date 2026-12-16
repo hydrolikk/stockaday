@@ -1,6 +1,6 @@
 # SPEC — "Ticker of the Day" (working title)
 
-A private, password-protected website that features one randomly chosen NYSE stock per day and tells its story through a price chart annotated with news and SEC filings, key stats and a set of analytics. Built as a data-analytics portfolio piece.
+A private, password-protected website that features one randomly chosen NYSE stock per day and tells its story through a price chart annotated with news and SEC filings, key stats, a set of analytics and financial ratios. Built as a data-analytics portfolio piece.
 
 Status: approved plan, no code yet. Decisions below come from the planning interview (all recommended defaults accepted).
 
@@ -11,10 +11,10 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 ### Goals
 1. **Stock of the day.** At 00:00 UTC each day the homepage features one stock, chosen at random from eligible NYSE common stocks, for 24 hours. No stock repeats within 365 days.
 2. **Storytelling chart.** A price chart with adjustable ranges, red dots for news and yellow dots for official filings, each opening a popover.
-3. **Key stats and analytics.** Market cap, P/E and the other key stats, plus an analytics section with documented formulas. This section is the portfolio showcase.
+3. **Key stats and analytics.** Market cap, P/E and the other key stats, plus an analytics section with documented formulas, including financial ratios from the annual reports (M9). This section is the portfolio showcase.
 4. **A page for every stock** (`/stock/KO`), with search and autocomplete.
 5. **Swappable data providers.** Prices and news sit behind interfaces, so moving from Yahoo to a licensed provider changes one module.
-6. **Near-zero cost.** Free tiers of Vercel, Neon, GitHub Actions and Finnhub.
+6. **Near-zero cost.** Free tiers of Vercel, Neon, GitHub Actions and Finnhub. Exception, decided for M9: if storage outgrows Neon's free 1 GB (§3.6), a paid Neon plan is accepted.
 7. **Reliable unattended operation.** Nightly jobs, retries, health checks and email alerts.
 8. **Works on phones** as well as on desktop.
 
@@ -46,7 +46,7 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 ### 2.2 SEC EDGAR (filings, CIK, SIC, shares outstanding, EPS)
 - **Ticker → CIK map:** `https://www.sec.gov/files/company_tickers_exchange.json`.
 - **Company submissions:** `https://data.sec.gov/submissions/CIK##########.json`. Gives the filing list (form, `acceptanceDateTime`, `items`, `primaryDocument`), SIC code, former names and the ticker list.
-- **Company facts:** `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json`. Gives `dei:EntityCommonStockSharesOutstanding`, `us-gaap:EarningsPerShareDiluted` (with `EarningsPerShareBasic` as fallback) and the related filing metadata.
+- **Company facts:** `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json`. Gives `dei:EntityCommonStockSharesOutstanding`, `us-gaap:EarningsPerShareDiluted` (with `EarningsPerShareBasic` as fallback) and the related filing metadata. From M9 it also gives the financial-statement items behind the ratios (§6.4).
 - **Rules:**
   - At most **5 requests/second**, half of SEC's 10/s limit, using one shared rate-limited client.
   - Every request sends a `User-Agent: <AppName> <contact email>` header. The email comes from the `SEC_USER_AGENT` environment variable and is never committed.
@@ -205,9 +205,24 @@ filings (
 
 fundamental_facts (
   cik integer, concept text,                    -- 'shares_outstanding' | 'eps_diluted' | 'eps_basic'
+                                                -- | from M9, the concepts of §6.4 ('revenue', 'total_assets', …)
+  tag text,                                     -- M9: the XBRL tag ('us-gaap:Revenues'); the migration fills it
+                                                --   in for existing rows ('us-gaap:EarningsPerShareDiluted', …)
   period_start date NULL, period_end date, value double precision, unit text,
   form text, fiscal_period text, filed date, accession_no text,
-  PRIMARY KEY (cik, concept, period_start, period_end, accession_no)
+  PRIMARY KEY (cik, concept, tag, period_start, period_end, accession_no)
+)
+
+financial_statements (                          -- M9, rebuilt by the financials job
+  cik          integer NOT NULL,
+  period_kind  text NOT NULL CHECK (period_kind IN ('FY','TTM')),
+  period_start date NULL,                       -- FY: start of the fiscal year; TTM: start of its first quarter
+  period_end   date NOT NULL,
+  fiscal_year  smallint NOT NULL,               -- the label year: FY2025
+  items        jsonb NOT NULL,                  -- concept → value (USD; shares as a count)
+  sources      jsonb NOT NULL,                  -- concept → {tag, accession_no, filed, derived}
+  built_at     timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (cik, period_kind, period_end)
 )
 ```
 
@@ -268,10 +283,12 @@ job_runs (run_id bigserial PK, job text, started_at timestamptz, finished_at tim
 | `filings` (10 years) | ~100 MB |
 | `news_articles` (3 years, capped) | ~150 MB |
 | `analytics_latest` + `sector_index` | ~20 MB (measured on a synthetic 2,500-stock universe: 16 MB + 1.7 MB) |
+| `fundamental_facts` with the §6.4 concepts (M9) | ~150–400 MB, to be measured in M9 |
+| `financial_statements` (M9) | ~10 MB |
 | Everything else | <50 MB |
-| **Total** | **~650 MB** |
+| **Total** | **~650 MB before M9; ~0.8–1.1 GB after** |
 
-The nightly health check warns at 800 MB.
+Measured before M9: 677 MB (15 Dec 2026). Going over 1 GB is accepted (§1, goal 6): it means moving to a paid Neon plan. The nightly health check warns at 80% of the plan's storage limit, a constant in `jobs/health.py`: 800 MB on the free plan, updated when the plan changes.
 
 ---
 
@@ -293,7 +310,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | after prices | `nightly` → `pick` | Writes tomorrow's (UTC) `stock_of_the_day` row if it is missing. If **today's** row is missing (the run was late), it first writes today's row using the fallback hash, so the stored pick matches what the site displayed. It runs before the slow news step, so the row is stored well before midnight, and the news backfill (featured stocks first) fetches the new pick's headlines the same night. Eligibility depends only on prices. |
 | after pick | `nightly` → `sec` | Fetches submissions for every active CIK (~8 min at 5 requests/s) and upserts new filings. Fetches companyfacts only for CIKs with a new 10-K, 10-Q, 20-F or 40-F. Refreshes SIC and the foreign-filer flag. |
 | after sec | `nightly` → `news` | Fetches Finnhub news for every active stock from `fetched_through − 2 days` to today (~45 min at 50/min). Spends any remaining minutes on the 1-year backfill, about 300 stocks per night, prioritizing the next featured picks. |
-| after news | `nightly` → `stats` + `analytics` | Recomputes `key_stats`, `sector_index` and `analytics_latest` for all active stocks. |
+| after news | `nightly` → `stats` + `financials` + `analytics` | Recomputes `key_stats`, `financial_statements` (M9), `sector_index` and `analytics_latest` for all active stocks. |
 | after analytics | `nightly` → `revalidate` + `health` | Asks Vercel to rebuild cached pages and runs the health checks (§4.3). |
 | 00:07 | `pick-guard` | Makes sure today's row exists, writing it with the fallback hash if not. This guards against the scheduler skipping or delaying the nightly run. |
 | Sunday 03:00 | `weekly` → `compact` | Rolls daily rows older than 5 years + 30 days into `weekly_prices`, then deletes them. Prunes news older than 3 years and filings older than 10 years. |
@@ -352,7 +369,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - **Picks:** today's and tomorrow's `stock_of_the_day` rows exist.
 - **Website role:** `web_ro` can read every table and write none, checked with `has_table_privilege`.
 - These run in `python -m jobs.health`, the last nightly step. The price checks there replace the ones in `prices nightly`, which the runner starts with `--no-health`.
-- **Storage:** database size below 800 MB.
+- **Storage:** database size below 80% of the Neon plan's limit (800 MB on the free plan, §3.6).
 - **Alerts:**
   - Any failed step fails the workflow.
   - GitHub emails the account that last edited the workflow's schedule.
@@ -382,7 +399,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | `/` | The stock of the day: the `StockPage` layout with a "Stock of the day — 14 Dec 2026" banner. Reads today's UTC row, or falls back to the hash. Rendered per request (with `/past-picks`), since the pick changes at midnight UTC. |
 | `/stock/[ticker]` | `StockPage` for any stock. Tickers are case-insensitive and redirect to the canonical uppercase form. Old tickers from `ticker_history` redirect to the current one. Unknown tickers show a 404 page with search. |
 | `/past-picks` | A list of past picks with date, ticker, name and the return since the pick date. |
-| `/about` | Methodology: data sources, how events are placed on the chart, and every analytics formula from §6. Doubles as portfolio documentation. |
+| `/about` | Methodology: data sources, how events are placed on the chart, and every analytics formula from §6, including the financial ratios (`/about#ratios`). Doubles as portfolio documentation. |
 | `/login` | Password form. |
 | `/api/search?q=` | Returns the top 8 matches: the exact ticker, then tickers starting with `q`, then company names containing words that start with `q`. Within each group, active stocks come first, then by average dollar volume. Delisted stocks are included and flagged. Cached for 1 hour. Requires the session cookie (401 otherwise). |
 
@@ -409,6 +426,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 4. **`KeyStats`:** a grid of market cap, P/E (TTM), latest volume, average volume (3 months), 52-week high and low, and sector.
    - "n/a", "n/m" or "stale" values carry a tooltip explaining why.
 5. **`AnalyticsSection`:** cards for metrics 1–5 (§6.3), each with its number, a small chart where useful, and a "How is this calculated?" link to `/about#<metric>`.
+   - From M9 it ends with the **`FinancialRatios`** subsection (§6.4): ratio tables over 4 fiscal years with the sector median, the DuPont and leverage cards, and "Show the numbers".
 6. **`EventLinks`:** every event that can appear on the chart, newest first.
    - The last 12 months are shown expanded; older events are collapsed by year.
    - Each row shows date, type (News or the form name), title, source and link.
@@ -536,12 +554,162 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
 - The earnings-day multiple's normal days are the sessions of the last 3 years (up to the latest) that are not earnings sessions.
 - The job stores, per active stock, one `analytics_latest` row: `metrics` (the card numbers and a `status` per card) and `series` (earnings bars, the YTD lines rebased to 100, the weekly drawdown and the spike days). `sector_index` is rewritten in full each run. Rows of delisted stocks are left as they were.
 
-### 6.4 Later (not v1)
+### 6.4 Financial ratios (metric 6, M9)
+
+A subsection of the analytics section: accounting ratios from the company's annual reports over its last 4 fiscal years, with the latest quarter and the sector median beside them. Where the other metrics read the stock's price, these read the business behind it.
+
+**Source and scope**
+- SEC companyfacts (§2.2), `us-gaap` taxonomy, USD facts only. Facts in another currency are ignored, so the affected ratios show "n/a".
+- Foreign filers (20-F, 40-F) report in IFRS, or not in XBRL at all. The whole subsection shows "n/a" for them, with that explanation.
+- Ratios describe the company (the CIK), so every share class shows the same values. Per-share values (book value per share, price-to-book) are "n/a" for multi-class stocks, as market cap is (§6.2).
+
+**Periods**
+- **Fiscal years:** the period ends (`report_date`) of the company's 4 most recent original 10-K filings, amendments excluded. A 52/53-week year counts as a fiscal year.
+- **Labels:** `FY<year of the period end>`, with the end date underneath: "FY2025 · ended 28 Jun 2025".
+- **Year before the window:** purchases (for the days payable) need the inventory at the start of each year. For the oldest year, that value comes from the comparative column of its own 10-K.
+- **Latest (TTM):** shown only when a 10-Q was filed after the latest 10-K.
+  - Flow items are the trailing twelve months, built exactly like TTM EPS (§6.2): 80–100-day quarters, `Q4 = FY − Q1 − Q2 − Q3` (or `FY − YTD9M`), 4 consecutive quarters.
+  - Balance items are taken at that 10-Q's period end.
+- **Ending balances:** balance items are the closing balances of the period, not the average of opening and closing. This is the textbook convention, and `/about` says so, since some analysts use averages.
+
+**Choosing a value**
+- **Flow items** (income statement, cash flow statement): facts lasting 350–380 days, ending within 3 days of the fiscal year end.
+- **Balance items:** instant facts dated within 3 days of the period end.
+- **Restatements:** the most recently filed fact wins, as for EPS. A year therefore shows the figures as restated in later reports, as they appear in the comparative columns of the latest 10-K.
+- **Tags:** each concept has an ordered list of XBRL tags. The first tag with a value for that period wins. The choice is made per period, because companies switch tags between years. The tag used and its filing are stored with the value, and shown in "Show the numbers".
+- **Coverage:** these lists are a starting point. M9 measures, per concept, the share of companies with a value, and extends a list where a common tag is missed.
+
+**Concepts and tags**
+
+| Concept | Kind | XBRL tags (`us-gaap`), in order |
+|---|---|---|
+| `revenue` | flow | `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax`, `RevenueFromContractWithCustomerIncludingAssessedTax`, `SalesRevenueNet` |
+| `cost_of_revenue` | flow | `CostOfRevenue`, `CostOfGoodsAndServicesSold`, `CostOfGoodsSold` |
+| `gross_profit` | flow | `GrossProfit`; else `revenue − cost_of_revenue` |
+| `operating_income` | flow | `OperatingIncomeLoss` |
+| `interest_expense` | flow | `InterestExpense`, `InterestExpenseNonoperating`, `InterestExpenseDebt`, `InterestAndDebtExpense` |
+| `pretax_income` | flow | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest`, `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments` |
+| `income_tax` | flow | `IncomeTaxExpenseBenefit` |
+| `net_income` | flow | `NetIncomeLoss` (attributable to the parent); else `ProfitLoss`, flagged "includes minority interests" |
+| `d_and_a` | flow | `DepreciationDepletionAndAmortization`, `DepreciationAmortizationAndAccretionNet`, `DepreciationAndAmortization` |
+| `cfo` | flow | `NetCashProvidedByUsedInOperatingActivities`, `NetCashProvidedByUsedInOperatingActivitiesContinuingOperations` |
+| `total_assets` | balance | `Assets` |
+| `current_assets` | balance | `AssetsCurrent` |
+| `cash` | balance | `CashAndCashEquivalentsAtCarryingValue`, `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents` |
+| `short_term_investments` | balance | `ShortTermInvestments`, `MarketableSecuritiesCurrent`, `AvailableForSaleSecuritiesDebtSecuritiesCurrent`; 0 if none |
+| `receivables` | balance | `AccountsReceivableNetCurrent`, `ReceivablesNetCurrent` |
+| `inventory` | balance | `InventoryNet` |
+| `total_liabilities` | balance | `Liabilities`; else `LiabilitiesAndStockholdersEquity − StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` |
+| `current_liabilities` | balance | `LiabilitiesCurrent` |
+| `long_term_liabilities` | balance | `LiabilitiesNoncurrent`; else `total_liabilities − current_liabilities` |
+| `accounts_payable` | balance | `AccountsPayableCurrent`; else `AccountsPayableAndAccruedLiabilitiesCurrent`, flagged "includes accrued liabilities" |
+| `short_term_debt` | balance | `DebtCurrent`; else `LongTermDebtCurrent + ShortTermBorrowings + CommercialPaper`, each 0 if missing, as long as one of them is reported |
+| `long_term_debt` | balance | `LongTermDebtNoncurrent`; else `LongTermDebt − LongTermDebtCurrent` |
+| `equity` | balance | `StockholdersEquity` (attributable to the parent) |
+| `shares` | balance | `dei:EntityCommonStockSharesOutstanding` from the same 10-K's cover page, split-adjusted as in §6.2 |
+
+`debt` (interest-bearing debt) = `short_term_debt + long_term_debt`. Lease liabilities are not included. If neither side is reported, `debt` is missing, not 0: a company may have debt it didn't tag.
+
+**Ratios**, per period. Days use 365.
+
+*Profitability*
+- Gross margin = `gross_profit / revenue`
+- Operating margin (EBIT) = `operating_income / revenue`
+- EBITDA margin = `(operating_income + d_and_a) / revenue`
+- Net margin = `net_income / revenue`
+- Return on assets (ROA) = `net_income / total_assets`
+- Return on equity (ROE) = `net_income / equity`
+- Book value per share = `equity / shares`
+- Price-to-book = `P_latest / book value per share`, in the latest column only (the latest 10-Q if there is one, else FY0)
+
+*Activity*
+- Asset turnover = `revenue / total_assets`
+- Inventory turnover = `cost_of_revenue / inventory`
+- Days inventory outstanding (DIO) = `inventory / cost_of_revenue × 365`
+- Receivables turnover = `revenue / receivables`
+- Days sales outstanding (DSO) = `receivables / revenue × 365`
+- Purchases = `cost_of_revenue − inventory_start + inventory_end`
+- Days payable outstanding (DPO) = `accounts_payable / purchases × 365`
+- Cash conversion cycle = `DIO + DSO − DPO`
+
+*Financing*
+- Debt ratio = `total_liabilities / total_assets`
+- Interest-bearing debt ratio = `debt / total_assets`
+- Long-term liabilities to equity = `long_term_liabilities / equity`
+- Long-term debt to equity = `long_term_debt / equity`
+- Average interest rate = `interest_expense / debt`
+- Interest coverage = `operating_income / interest_expense`
+- Financial leverage = `total_assets / equity`
+
+*Liquidity*
+- Current ratio = `current_assets / current_liabilities`
+- Quick ratio = `(current_assets − inventory) / current_liabilities`. Inventory counts as 0 when the balance sheet is classified but reports none.
+- Cash ratio = `(cash + short_term_investments) / current_liabilities`
+- Operating cash flow to current liabilities = `cfo / current_liabilities`
+
+*Solvency*
+- Operating cash flow to total liabilities = `cfo / total_liabilities`
+- Interest coverage also belongs here; it is shown once, under Financing.
+
+**DuPont decomposition**
+- `ROE = net margin × asset turnover × financial leverage`, i.e. `NI/Rev × Rev/A × A/E`. With ending balances this is an exact identity, and a test checks it.
+- Shown per fiscal year: the three factors and their product. Readers see whether ROE comes from margins, efficiency or debt.
+- "n/a" for a year when any factor is missing, and "n/m" when equity ≤ 0.
+
+**Leverage comparison**
+- Return without debt = `(net_income + interest_expense × (1 − τ)) / (equity + debt)`, with the tax rate `τ = income_tax / pretax_income`.
+- If `pretax_income ≤ 0`, or `τ` falls outside [0, 1], τ is the 21% US federal statutory rate, flagged in the tooltip.
+- Shown per fiscal year beside ROE. When ROE is the higher of the two, debt raised the return to shareholders that year; when it is lower, debt reduced it.
+
+**Status of each value,** applied in order:
+1. Foreign filer → the whole subsection "n/a".
+2. No fiscal year found → the subsection shows "Financial statements not available".
+3. Latest 10-K filed more than 15 months ago → values shown with a "stale" badge.
+4. Unclassified balance sheet (neither `current_assets` nor `current_liabilities` reported, as for most banks, insurers and brokers) → liquidity ratios, DSO, DIO, DPO and the cash conversion cycle show "n/a". The tooltip says: "This company doesn't split its balance sheet into current and non-current items (common for banks and insurers)."
+5. An input is missing → "n/a", and the tooltip names the missing item ("Inventory not reported").
+6. Denominator ≤ 0 → "n/m", with a reason: "negative equity", "no revenue", "no interest expense" or "no inventory". A negative numerator is fine: a loss gives a negative margin.
+
+**Sector comparison**
+- For each ratio: the median over the active stocks of the same sector (Appendix A), using each company's FY0 value with an `ok` status.
+- A company with several share classes counts once.
+- Needs at least 5 values, otherwise "n/a".
+- The stock's percentile rank within its sector uses the formula from metric 3.
+- No good/bad colors. Whether a high value is good depends on the ratio and the industry, and the site gives no advice (§1).
+
+**Display** (`FinancialRatios`, inside `AnalyticsSection`)
+- **Heading:** "Financial ratios", with the subtitle "From annual reports (10-K), in USD, using ending balances".
+- **Layout:** five groups (Profitability, Activity, Financing, Liquidity, Solvency), each a table.
+  - Rows are ratios.
+  - Columns are FY0 back to FY−3, then "Latest (TTM)" when present, then "Sector median". The sector median cell's tooltip shows the stock's percentile.
+- **Formats:**
+  - Margins, returns and rates: percent, 1 decimal.
+  - Turnovers and coverage: `1.23×`.
+  - Days: `45 days`.
+  - Money: compact (`$312.4B`).
+- **Help:** each ratio name has a tooltip with its formula and links to `/about#ratios`.
+- **DuPont card:** per year, the three factors and ROE, as a small chart.
+- **Leverage card:** ROE and return without debt as paired bars per year.
+- **"Show the numbers":** an expandable statement table with each concept for each period. Each value links to its filing on sec.gov and names its XBRL tag, so anyone can check a ratio against the 10-K.
+- **Phones:** the table scrolls sideways, with the ratio-name column fixed. It opens on the most recent columns.
+
+**Not included**
+- Segment ratios: segment figures are not in SEC's companyfacts data.
+- EPS and P/E: already in the key stats (§6.2).
+
+**Implementation**
+- `sec` also extracts every tag in the table above from companyfacts, from 10-K and 10-Q filings and their amendments, over the last `FACTS_YEARS` years. It stores each tag under our concept name, with the tag itself, in `fundamental_facts`. The choice between tags is made later, in `financials`.
+- `financials` is a new nightly step after `stats`. It needs no network. It rebuilds `financial_statements` (§3.3) for every CIK: one row per fiscal year and one TTM row, each with its values and their sources.
+- `analytics` computes the ratios, statuses and sector medians. It stores them in `analytics_latest.metrics.ratios`, and the DuPont and leverage series in `series`.
+- **One-time backfill:** `python -m jobs.sec --refetch-facts` marks every CIK as needing facts, so the next `sec` run downloads companyfacts for all of them again. That is about 1,850 requests, roughly 10–30 minutes, since some files are several MB.
+
+### 6.5 Later (not v1)
 - **Event study:** cumulative abnormal return over [−5, +5] sessions around filings. The market model `r = α + β r^M` is fitted on the 250 sessions from t−260 to t−11.
 - **Return distribution:** a histogram against a normal curve, plus skew, excess kurtosis and the 95% historical VaR (the 5th percentile of daily returns).
 - **Monthly returns heatmap** (seasonality).
 - Rolling 60-day beta.
 - Post-earnings drift.
+- Financial ratios for foreign filers, from the `ifrs-full` taxonomy.
+- Ratios from average balances (opening + closing) / 2, as an option beside ending balances.
 
 ---
 
@@ -564,6 +732,14 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
   - Item-2.02 detection.
   - TTM EPS, including deriving Q4 and restatements.
   - Split adjustment of shares and EPS.
+  - Financial ratios (M9), with fixtures for:
+    - KO (a typical company)
+    - a retailer whose fiscal year ends in January
+    - JPM (unclassified balance sheet)
+    - a company with negative equity
+    - a company that switched revenue tags between years
+    - a restated year
+    - a TTM column with a derived Q4
 - **Placement:** session-date assignment across daylight-saving changes, holidays, weekends and 15:59/16:00 ET boundaries.
 - **Analytics:** every formula in §6 is checked against small hand-computed datasets, plus one spreadsheet-verified KO case, with tolerance 1e-9 for exact formulas.
 - **Picks:**
@@ -713,6 +889,23 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
   3. A deliberately broken secret makes the workflow fail, and you receive GitHub's failure email.
   4. The website's database role cannot write; a test insert is rejected.
   5. Monthly cost: $0.
+
+### M9 — Financial ratios
+- **Build:**
+  - A migration: the `tag` column and the new concepts in `fundamental_facts`, and the `financial_statements` table.
+  - Fact extraction in `sec` for every tag in §6.4, and `--refetch-facts` for the one-time backfill.
+  - The `financials` job and its nightly step.
+  - Metric 6 in `analytics`: ratios, statuses, DuPont, leverage comparison and sector medians.
+  - The `FinancialRatios` subsection, "Show the numbers", and `/about#ratios`.
+  - The health check's storage threshold tied to the Neon plan (§3.6).
+- **See:** `uv run python -m jobs.inspect KO` also prints KO's statement items and ratios per fiscal year, with the XBRL tag used for each item.
+- **Acceptance:**
+  1. Every ratio has a passing hand-computed test, and a test checks the DuPont identity.
+  2. A coverage report gives, per concept and per ratio, the share of active non-foreign companies with an FY0 value. Revenue, net income, total assets, total liabilities and equity reach at least 90%. Companies still missing one are listed.
+  3. Estée Lauder (EL), FY2023–FY2025: the current ratio, debt ratio, ROA, ROE, net margin, gross margin, asset turnover, interest coverage and DSO are within 1% of a hand computation from its 10-K statements. Larger gaps are explained, for example items grouped differently in a condensed statement.
+  4. JPM shows liquidity ratios as "n/a" with the unclassified-balance-sheet tooltip. A company with negative equity shows ROE "n/m".
+  5. The database size is measured after the backfill, §3.6 is updated, and the Neon plan is chosen.
+  6. Screenshots of the subsection on desktop and phone, and of `/about#ratios`.
 
 ---
 
