@@ -90,7 +90,7 @@ The workflows are already in the repo:
 
 | Workflow | When (UTC) | Does |
 |---|---|---|
-| `nightly.yml` | 22:30 daily | `jobs.migrate`, then `jobs.nightly`: universe, prices, pick, sec, news, stats, analytics, revalidate, health |
+| `nightly.yml` | 22:30 daily | `jobs.migrate`, then `jobs.nightly`: universe, prices, pick, sec, news, stats, financials, analytics, revalidate, health |
 | `pick-guard.yml` | 00:07 daily | `jobs.pick --guard`: today's row, if the nightly run missed it |
 | `weekly.yml` | Sunday 03:00 | `jobs.compact` |
 
@@ -134,6 +134,21 @@ without a commit, and emails a warning first.
 5. **Cost: $0.** Vercel Hobby, the Neon free plan, Finnhub's free tier and GitHub Actions. A
    public repository's standard runners are free. Check each dashboard's usage page after the
    first week.
+
+## Financial ratios (M9) in production
+
+Nothing to run by hand. The first nightly run after the M9 merge applies migration 0007, which
+flags every company for a fresh companyfacts download; that run's `sec` step downloads them
+all (about 1,900 requests at 5 per second, plus parsing: expect the step to take 15–30 minutes
+once), `financials` builds the statements and `analytics` the ratio cards. Afterwards:
+
+- `uv run --project jobs python -m jobs.financials` (against Neon) prints the coverage report:
+  per item, how many companies have an FY0 value, and the tickers missing a core item.
+- `SELECT pg_size_pretty(pg_database_size(current_database()))` gives the new size; SPEC §3.6
+  expected 0.8–1.1 GB. Above 1 GB, Neon's free plan no longer fits: move to the Launch plan
+  and raise `DB_STORAGE_LIMIT_MB` in `jobs/prices/health.py`.
+- If the `sec` step stopped part-way, the next night continues: the flag is cleared company by
+  company.
 
 ## Day to day
 

@@ -40,7 +40,7 @@ OLDER_PAGE_URL = "https://data.sec.gov/submissions/{name}"
 FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 
 FILINGS_YEARS = 10
-FACTS_YEARS = 6  # enough for TTM EPS with restatements; keeps fundamental_facts small
+FACTS_YEARS = 6  # TTM EPS with restatements; 4 fiscal years and the balance sheet before them
 SIC_BLANK_CHECK = 6770  # SPACs
 
 
@@ -209,14 +209,15 @@ def replace_facts(
 ) -> None:
     conn.execute("DELETE FROM fundamental_facts WHERE cik = %s", (cik,))
     with conn.cursor().copy(
-        "COPY fundamental_facts (cik, concept, period_start, period_end, value, unit, form,"
-        " fiscal_period, filed, accession_no) FROM STDIN"
+        "COPY fundamental_facts (cik, concept, tag, period_start, period_end, value, unit,"
+        " form, fiscal_period, filed, accession_no) FROM STDIN"
     ) as copy:
         for f in facts:
             copy.write_row(
                 (
                     cik,
                     f.concept,
+                    f.tag,
                     f.period_start,
                     f.period_end,
                     f.value,
@@ -230,6 +231,17 @@ def replace_facts(
     conn.execute(
         "UPDATE sec_companies SET facts_at = %s, needs_facts = false WHERE cik = %s", (now, cik)
     )
+
+
+def mark_all_for_facts(conn: psycopg.Connection[Any], tickers: Sequence[str] | None = None) -> int:
+    """Make the next runs download companyfacts again for every company (or these tickers')."""
+    with conn.transaction():
+        cur = conn.execute(
+            "UPDATE sec_companies SET needs_facts = true WHERE %(t)s::text[] IS NULL OR cik IN"
+            " (SELECT cik FROM securities WHERE ticker = ANY(%(t)s))",
+            {"t": list(tickers) if tickers else None},
+        )
+    return cur.rowcount
 
 
 def record_failure(conn: psycopg.Connection[Any], cik: int, error: str, now: datetime) -> None:

@@ -25,8 +25,9 @@
   color: var(--text-secondary);
 }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
-.keyBar, .keyDot, .keyLine1, .keyLine2 { display: inline-block; flex: none; }
-.keyBar { width: 10px; height: 10px; border-radius: 2px; background: var(--series-1); }
+.keyBar, .keyBar2, .keyDot, .keyLine1, .keyLine2 { display: inline-block; flex: none; }
+.keyBar, .keyBar2 { width: 10px; height: 10px; border-radius: 2px; background: var(--series-1); }
+.keyBar2 { background: var(--series-2); }
 .keyDot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); }
 .keyLine1, .keyLine2 { width: 14px; height: 2px; border-radius: 1px; }
 .keyLine1 { background: var(--series-1); }
@@ -54,6 +55,9 @@
 .spikeEvents { margin: 2px 0 0; padding-left: 16px; }
 .spikeEvents li { overflow-wrap: anywhere; }
 .unexplained { display: block; color: var(--text-muted); font-size: 0.8rem; }
+
+.small { margin: 0; min-width: 0; }
+.small figcaption { font-size: 0.78rem; color: var(--text-secondary); }
 
 @media (max-width: 760px) {
   .grid { grid-template-columns: minmax(0, 1fr); }

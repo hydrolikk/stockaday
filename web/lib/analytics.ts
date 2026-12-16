@@ -1,6 +1,7 @@
 // The analytics section's data (SPEC §6.3), as the nightly `jobs.analytics` stores it in
 // `analytics_latest`, plus the pure helpers the cards and charts use. Unit-tested.
 import type { Point } from "@/lib/ranges";
+import type { RatiosMetrics, RatiosSeries } from "@/lib/ratios";
 
 type Num = number | null;
 
@@ -41,6 +42,7 @@ export interface AnalyticsMetrics {
   ytd: YtdMetrics;
   drawdown: DrawdownMetrics;
   volume: VolumeMetrics;
+  ratios?: RatiosMetrics;                      // metric 6 (§6.4); absent before M9's first run
 }
 
 export interface AnalyticsSeries {
@@ -48,6 +50,7 @@ export interface AnalyticsSeries {
   ytd?: [string, number, number | null][];     // session, stock, sector (100 at Y0)
   drawdown?: [string, number][];               // week's last session, DD
   spikes?: [string, number, number, 0 | 1][];  // session, z, volume, explained
+  ratios?: RatiosSeries;
 }
 
 export interface Analytics {
@@ -62,6 +65,7 @@ export const ABOUT = {
   ytd: "/about#ytd",
   drawdown: "/about#drawdown",
   volume: "/about#volume",
+  ratios: "/about#ratios",
 } as const;
 
 const ok = (v: Num | undefined): v is number => v != null && Number.isFinite(v);
@@ -100,7 +104,7 @@ export function formatPercentile(v: Num | undefined): string {
 }
 
 /** Why a card has no number, in words. Null when the card has its numbers. */
-export function unavailableReason(card: keyof AnalyticsMetrics, m: AnalyticsMetrics): string | null {
+export function unavailableReason(card: Exclude<keyof AnalyticsMetrics, "ratios">, m: AnalyticsMetrics): string | null {
   switch (card) {
     case "earnings": {
       const e = m.earnings;

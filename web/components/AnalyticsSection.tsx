@@ -5,9 +5,11 @@ import {
   ABOUT, type Analytics, betaSentence, earningsSentence, formatMultiple, formatPercentile,
   formatPoints, formatRatio, formatShare, spikeRows, unavailableReason,
 } from "@/lib/analytics";
+import { FinancialRatios } from "@/components/FinancialRatios";
 import type { ChartEvent } from "@/lib/events";
 import { formatCompact, formatDate, formatPercent } from "@/lib/format";
 import type { Point } from "@/lib/ranges";
+import type { StatementRow } from "@/lib/ratios";
 import styles from "./AnalyticsSection.module.css";
 
 function Card({ id, title, children, wide }: {
@@ -43,8 +45,10 @@ function NotAvailable({ text, testId }: { text: string; testId: string }) {
   return <p className={styles.na} data-testid={testId}>{text}</p>;
 }
 
-export function AnalyticsSection({ analytics, ticker, events, daily }: {
+export function AnalyticsSection({ analytics, ticker, events, daily, statements, cik, sector }: {
   analytics: Analytics | null; ticker: string; events: ChartEvent[]; daily: Point[];
+  statements: { rows: StatementRow[]; urls: Record<string, string> };
+  cik: number | null; sector: string | null;
 }) {
   if (!analytics) {
     return (
@@ -214,6 +218,9 @@ export function AnalyticsSection({ analytics, ticker, events, daily }: {
             </>
           )}
         </Card>
+
+        <FinancialRatios metrics={m.ratios} series={s.ratios} statements={statements}
+          ticker={ticker} cik={cik} sector={sector} />
       </div>
     </section>
   );

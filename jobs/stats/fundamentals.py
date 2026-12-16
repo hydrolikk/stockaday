@@ -41,8 +41,12 @@ class FactRow:
 class Quarter:
     start: date
     end: date
-    eps: float  # split-adjusted to the latest session
+    value: float  # EPS: split-adjusted to the latest session
     derived: bool = False
+
+    @property
+    def eps(self) -> float:
+        return self.value
 
 
 @dataclass(frozen=True)
@@ -112,7 +116,12 @@ def quarterly_eps(
         ):
             periods[key] = f
     value = {k: f.value / split_factor(splits, f.filed, latest) for k, f in periods.items()}
+    return derive_quarters(value)
 
+
+def derive_quarters(value: dict[tuple[date, date], float]) -> dict[date, Quarter]:
+    """Quarter-end -> value for every quarter found or derived from (start, end) -> value:
+    reported 80-100-day quarters, Q4 = FY − Q1 − Q2 − Q3, and year-to-date differences."""
     quarters: dict[date, Quarter] = {}
     for (s, e), v in value.items():
         if QUARTER_DAYS[0] <= _days(s, e) <= QUARTER_DAYS[1]:
@@ -128,7 +137,7 @@ def quarterly_eps(
         )
         if len(inside) == 3 and _consecutive([q.end for q in inside]):
             start = inside[-1].end + timedelta(days=1)
-            quarters[e] = Quarter(start, e, fy - sum(q.eps for q in inside), derived=True)
+            quarters[e] = Quarter(start, e, fy - sum(q.value for q in inside), derived=True)
 
     # Year-to-date differences: FY − 9 months (the spec's fallback), 6 months − 3 months, ...
     by_start: dict[date, list[tuple[date, float]]] = defaultdict(list)
@@ -158,7 +167,7 @@ def ttm(quarters: dict[date, Quarter]) -> tuple[float, list[Quarter]] | None:
     recent = sorted(quarters.values(), key=lambda q: q.end, reverse=True)[:4]
     if len(recent) < 4 or not _consecutive([q.end for q in reversed(recent)]):
         return None
-    return sum(q.eps for q in recent), recent
+    return sum(q.value for q in recent), recent
 
 
 def latest_report_filed(facts: Sequence[FactRow]) -> date | None:

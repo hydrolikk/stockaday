@@ -1,0 +1,37 @@
+/* Financial ratios (SPEC §6.4). On phones the tables scroll sideways with the name column
+   fixed; the newest columns come first, so they open on the most recent figures. */
+.scroll {
+  overflow-x: auto; margin: 4px 0 8px; -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--grid); border-radius: 6px;
+}
+.table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.85rem; }
+.table th, .table td {
+  text-align: right; padding: 5px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap;
+}
+.table thead th { font-weight: 600; color: var(--text-secondary); vertical-align: bottom; }
+.table tbody tr:last-child td, .table tbody tr:last-child th { border-bottom: none; }
+.sub { display: block; font-size: 0.72rem; font-weight: 400; color: var(--text-muted); }
+.name {
+  position: sticky; left: 0; z-index: 1; text-align: left !important;
+  background: var(--surface-1); font-weight: 400; min-width: 11rem; white-space: normal !important;
+}
+.table thead .name { font-weight: 600; }
+.name a { color: var(--text-primary); text-decoration: underline dotted var(--text-muted); text-underline-offset: 3px; }
+.group th {
+  padding-top: 10px; font-weight: 600; color: var(--text-primary); font-size: 0.8rem;
+  text-transform: uppercase; letter-spacing: 0.03em;
+}
+.missing { color: var(--text-muted); }
+.missing abbr { text-decoration: underline dotted; cursor: help; }
+.sector { color: var(--text-secondary); border-left: 1px solid var(--grid); }
+.flag { color: var(--text-muted); margin-left: 1px; }
+.notes { margin: 0 0 8px; padding-left: 18px; font-size: 0.8rem; color: var(--text-secondary); }
+.stale {
+  margin: 0 0 8px; padding: 6px 10px; font-size: 0.85rem; border-radius: 6px;
+  background: var(--grid); color: var(--text-primary);
+}
+.smalls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+
+@media (max-width: 760px) {
+  .name { min-width: 8.5rem; }
+}

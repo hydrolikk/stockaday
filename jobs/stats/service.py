@@ -74,7 +74,8 @@ def run(conn: psycopg.Connection[Any]) -> StatsResult:
     facts: dict[int, list[FactRow]] = defaultdict(list)
     for cik, *row in conn.execute(
         "SELECT f.cik, concept, period_start, period_end, value, form, filed, accession_no"
-        " FROM fundamental_facts f WHERE cik IN"
+        " FROM fundamental_facts f WHERE concept IN ('shares_outstanding', 'eps_diluted',"
+        " 'eps_basic') AND cik IN"
         " (SELECT cik FROM securities WHERE is_active AND cik IS NOT NULL)"
     ):
         facts[cik].append(FactRow(*row))

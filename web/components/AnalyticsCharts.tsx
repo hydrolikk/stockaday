@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { linear, nearestIndex, niceTicks } from "@/lib/analytics";
 import { formatDate, formatPercent } from "@/lib/format";
+import { type Cell, type RatioFormat, formatRatioValue } from "@/lib/ratios";
 import styles from "./AnalyticsSection.module.css";
 
 const FONT = 11;
@@ -282,6 +283,105 @@ export function DrawdownChart({ points, ticker }: { points: [string, number][]; 
           <span>Below peak <b className="num">{formatPercent(h[1], 1)}</b></span>
         </Tooltip>
       )}
+    </div>
+  );
+}
+
+// --- 6. Financial ratios: DuPont and leverage -----------------------------------------------
+
+type YearValue = [string, number | null]; // label, value (null: n/a or n/m)
+
+/** One small bar chart per DuPont factor: bars per fiscal year, values written on the bars. */
+export function SmallBars({ title, values, format, testId }: {
+  title: string; values: YearValue[]; format: RatioFormat; testId?: string;
+}) {
+  const { ref, width } = useWidth();
+  const height = 104;
+  const m = { top: 16, right: 2, bottom: 18, left: 2 };
+  const nums = values.map(([, v]) => v).filter((v): v is number => v != null);
+  const lo = Math.min(0, ...nums);
+  const hi = Math.max(0, ...nums);
+  const y = linear(lo, hi === lo ? lo + 1 : hi, height - m.bottom, m.top);
+  const band = (width - m.left - m.right) / Math.max(1, values.length);
+  const barW = Math.max(8, Math.min(28, band * 0.6));
+  const cx = (i: number) => m.left + band * (i + 0.5);
+  return (
+    <figure className={styles.small} data-testid={testId}>
+      <figcaption>{title}</figcaption>
+      <div ref={ref} className={styles.chartBox}>
+        {width > 0 && (
+          <svg width={width} height={height} role="img"
+            aria-label={`${title}: ${values.map(([l, v]) => `${l} ${v == null ? "n/a" : formatRatioValue(v, format)}`).join(", ")}`}>
+            <line x1={m.left} x2={width - m.right} y1={y(0)} y2={y(0)} stroke="var(--text-muted)" strokeWidth={1} />
+            {values.map(([label, v], i) => (
+              <g key={label}>
+                {v != null && <path d={barPath(cx(i) - barW / 2, barW, y(0), y(v))} fill="var(--series-1)" />}
+                <text x={cx(i)} y={v == null ? y(0) - 4 : v >= 0 ? y(v) - 4 : y(v) + 11} textAnchor="middle"
+                  fontSize={10} fill="var(--text-secondary)" className="num">
+                  {v == null ? "n/a" : formatRatioValue(v, format)}
+                </text>
+                <text x={cx(i)} y={height - 4} textAnchor="middle" fontSize={10} fill="var(--text-muted)">{label}</text>
+              </g>
+            ))}
+          </svg>
+        )}
+      </div>
+    </figure>
+  );
+}
+
+const cellValue = (c: Cell): number | null => (c[1] === "ok" ? c[0] : null);
+
+/** ROE beside the return without debt, paired bars per fiscal year. */
+export function LeverageChart({ rows }: { rows: [string, number, Cell, Cell, number | null, boolean][] }) {
+  const { ref, width } = useWidth();
+  const [hover, setHover] = useState<number | null>(null);
+  const height = 170;
+  const m = { top: 10, right: 6, bottom: 22, left: 44 };
+  const vals = rows.flatMap((r) => [cellValue(r[2]), cellValue(r[3])]).filter((v): v is number => v != null);
+  const ticks = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals), 4);
+  const y = linear(ticks[0], ticks[ticks.length - 1], height - m.bottom, m.top);
+  const band = (width - m.left - m.right) / Math.max(1, rows.length);
+  const barW = Math.max(6, Math.min(20, band * 0.3));
+  const cx = (i: number) => m.left + band * (i + 0.5);
+  const onMove = (e: PointerEvent<SVGRectElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const i = Math.floor((e.clientX - box.left) / band);
+    setHover(i >= 0 && i < rows.length ? i : null);
+  };
+  const h = hover == null ? null : rows[hover];
+  return (
+    <div ref={ref} className={styles.chartBox} data-testid="leverage-chart" data-bars={rows.length}>
+      {width > 0 && (
+        <svg width={width} height={height} role="img"
+          aria-label="Return on equity beside the return the company would earn without debt, per fiscal year. Values are in the table below.">
+          <YAxis ticks={ticks} y={y} left={m.left} right={width - m.right} fmt={pct0} zero={0} />
+          {rows.map((r, i) => {
+            const roe = cellValue(r[2]);
+            const rwd = cellValue(r[3]);
+            return (
+              <g key={r[0]} opacity={hover == null || hover === i ? 1 : 0.55}>
+                {roe != null && <path d={barPath(cx(i) - barW - 1, barW, y(0), y(roe))} fill="var(--series-1)" />}
+                {rwd != null && <path d={barPath(cx(i) + 1, barW, y(0), y(rwd))} fill="var(--series-2)" />}
+                <text x={cx(i)} y={height - 6} textAnchor="middle" fontSize={FONT} fill="var(--text-muted)">FY{r[1]}</text>
+              </g>
+            );
+          })}
+          <rect x={m.left} y={0} width={Math.max(0, width - m.left - m.right)} height={height}
+            fill="transparent" onPointerMove={onMove} onPointerLeave={() => setHover(null)} />
+        </svg>
+      )}
+      {h && hover != null && (
+        <Tooltip x={cx(hover)} y={m.top + 20} width={width}>
+          <strong>FY{h[1]}</strong>
+          <span><i className={styles.keyBar} /> ROE <b className="num">{formatRatioValue(cellValue(h[2]), "pct")}</b></span>
+          <span><i className={styles.keyBar2} /> Without debt <b className="num">{formatRatioValue(cellValue(h[3]), "pct")}</b></span>
+        </Tooltip>
+      )}
+      <p className={styles.legend}>
+        <span><i className={styles.keyBar} /> Return on equity</span>
+        <span><i className={styles.keyBar2} /> Return without debt</span>
+      </p>
     </div>
   );
 }

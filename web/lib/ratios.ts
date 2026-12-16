@@ -1,0 +1,177 @@
+// Financial ratios (SPEC §6.4): the card `jobs.analytics` stores in analytics_latest
+// (metrics.ratios, series.ratios), the statements behind it (financial_statements), and the
+// pure helpers the FinancialRatios component uses. Unit-tested.
+//
+// lib/ratio-definitions.json is a copy of shared/ratios.json (the site never reads outside
+// web/); tests/ratios.test.ts checks the two are identical.
+import definitions from "@/lib/ratio-definitions.json";
+
+type Num = number | null;
+export type RatioFormat = "pct" | "times" | "days" | "usd";
+export type Status = "ok" | "na" | "nm";
+/** [value, status, reason] */
+export type Cell = [Num, Status, string | null];
+
+export interface RatioDef { id: string; label: string; format: RatioFormat; formula: string }
+export interface RatioGroup { id: string; label: string; ratios: RatioDef[] }
+export interface ItemDef { id: string; label: string }
+
+export const RATIO_GROUPS = definitions.groups as RatioGroup[];
+export const STATEMENT_ITEMS = definitions.items as ItemDef[];
+export const RATIO_IDS = RATIO_GROUPS.flatMap((g) => g.ratios.map((r) => r.id));
+const ITEM_LABELS = new Map(STATEMENT_ITEMS.map((i) => [i.id, i.label]));
+const RATIO_DEFS = new Map(RATIO_GROUPS.flatMap((g) => g.ratios.map((r) => [r.id, r] as const)));
+
+export function ratioDef(id: string): RatioDef {
+  const d = RATIO_DEFS.get(id);
+  if (!d) throw new Error(`unknown ratio ${id}`);
+  return d;
+}
+
+export interface Period { kind: "FY" | "TTM"; end: string; fiscal_year: number }
+
+export interface RatiosMetrics {
+  status: "ok" | "none" | "foreign";
+  stale?: boolean;
+  latest_annual_filed?: string | null;
+  periods?: Period[];                    // newest first: Latest (TTM), then FY0 back to FY−3
+  values?: Record<string, Cell[]>;       // ratio id -> one cell per period
+  notes?: string[];                      // "item: note"
+  sector?: Record<string, [Num, number, Num]>;  // ratio id -> [median, companies, percentile]
+}
+
+export interface RatiosSeries {
+  // [period end, fiscal year, net margin, asset turnover, leverage, ROE], oldest first
+  dupont: [string, number, Cell, Cell, Cell, Cell][];
+  // [period end, fiscal year, ROE, return without debt, tax rate, statutory rate used]
+  leverage: [string, number, Cell, Cell, Num, boolean][];
+}
+
+export interface ItemSource {
+  tag?: string | string[];
+  derived?: string;
+  parts?: ItemSource[];
+  accession_no?: string;
+  filed?: string;
+  note?: string;
+  as_of?: string;
+  ttm?: string[];
+  derived_quarters?: number;
+  multi_class?: boolean;
+}
+
+export interface StatementRow {
+  kind: "FY" | "TTM";
+  end: string;
+  fiscalYear: number;
+  accessionNo: string | null;
+  items: Record<string, number>;
+  sources: Record<string, ItemSource>;
+}
+
+const ok = (v: Num | undefined): v is number => v != null && Number.isFinite(v);
+const signed = (v: number, s: string) => (Number(s.replace(/[^0-9.]/g, "")) === 0 || v >= 0 ? s : `−${s}`);
+
+/** A ratio value in its format: 12.3%, 1.23×, 45 days, $12.34 (true minus signs). */
+export function formatRatioValue(v: Num | undefined, format: RatioFormat): string {
+  if (!ok(v)) return "—";
+  switch (format) {
+    case "pct": return `${signed(v, Math.abs(v * 100).toFixed(1))}%`;
+    case "times": return `${signed(v, Math.abs(v).toFixed(2))}×`;
+    case "days": {
+      const s = signed(v, Math.abs(v).toFixed(0));
+      return `${s} ${s === "1" ? "day" : "days"}`;
+    }
+    case "usd": return signed(v, `$${Math.abs(v).toFixed(2)}`);
+  }
+}
+
+/** Statement money in compact form: $312.4B, −$1.1B, $504.0M. Shares as a count: 4.30B. */
+export function formatItem(v: Num | undefined, item: string): string {
+  if (!ok(v)) return "—";
+  const abs = Math.abs(v);
+  const [size, suffix]: [number, string] =
+    abs >= 1e12 ? [1e12, "T"] : abs >= 1e9 ? [1e9, "B"] : abs >= 1e6 ? [1e6, "M"] : [1, ""];
+  const digits = item === "shares" ? 2 : 1;
+  const body = suffix ? `${(abs / size).toFixed(digits)}${suffix}` : Math.round(abs).toLocaleString("en-US");
+  if (item === "shares") return body;
+  return signed(v, `$${body}`);
+}
+
+const REASONS: Record<string, string> = {
+  unclassified: "the balance sheet does not separate current from long-term items (as for banks and insurers).",
+  latest_only: "it uses the last close, so it is shown for the latest column only.",
+  multi_class: "the company has several share classes, and one share count would be misleading.",
+  negative_equity: "shareholders' equity is zero or negative.",
+  no_revenue: "revenue is zero or negative.",
+  no_interest: "there is no interest expense.",
+  no_inventory: "there is no inventory.",
+  no_cost_of_revenue: "cost of revenue is zero or negative.",
+  no_receivables: "there are no accounts receivable.",
+  no_debt: "there is no interest-bearing debt.",
+  no_purchases: "purchases (cost of revenue − opening + closing inventory) are zero or negative.",
+  nonpositive_total_assets: "total assets are zero or negative.",
+  nonpositive_current_liabilities: "there are no current liabilities.",
+  nonpositive_total_liabilities: "there are no liabilities.",
+  nonpositive_invested_capital: "equity plus interest-bearing debt is zero or negative.",
+  not_finite: "the result is not a finite number.",
+};
+
+/** The text shown for a cell, and for one without a number ("n/a", "n/m") the reason why. */
+export function cellText(cell: Cell, format: RatioFormat): { text: string; why: string | null } {
+  const [v, status, reason] = cell;
+  if (status === "ok") return { text: formatRatioValue(v, format), why: null };
+  const text = status === "nm" ? "n/m" : "n/a";
+  let why: string;
+  if (reason?.startsWith("missing_")) {
+    const item = reason.slice("missing_".length);
+    const label = item === "shares" ? "the share count" : (ITEM_LABELS.get(item) ?? item.replaceAll("_", " ")).toLowerCase();
+    why = `${label} is not reported for this period.`;
+  } else {
+    why = (reason && REASONS[reason]) ?? `${reason ?? "unknown"}.`;
+  }
+  const lead = status === "nm" ? "Not meaningful" : "Not available";
+  return { text, why: `${lead}: ${why}` };
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monthYear = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+
+/** Column heading and sub-line: ["Latest (TTM)", "12 months to Sep 2026"], ["FY2025", "Year to Jun 2025"]. */
+export function periodLabel(kind: "FY" | "TTM", end: string, fiscalYear: number): [string, string] {
+  if (kind === "TTM") return ["Latest (TTM)", `12 months to ${monthYear(end)}`];
+  return [`FY${fiscalYear}`, `Year to ${monthYear(end)}`];
+}
+
+/** "net_income: includes minority interests" -> "Net income: includes minority interests." */
+export function noteText(note: string): string {
+  const i = note.indexOf(": ");
+  if (i < 0) return note;
+  const item = note.slice(0, i);
+  return `${ITEM_LABELS.get(item) ?? item}: ${note.slice(i + 2)}.`;
+}
+
+const tagText = (t: string | string[] | undefined) => (Array.isArray(t) ? t.join(" and ") : t);
+
+/** Where a statement value comes from, for its tooltip: tag(s) or formula, then any note. */
+export function sourceText(src: ItemSource | undefined): string {
+  if (!src) return "";
+  const parts: string[] = [];
+  if (src.tag) parts.push(tagText(src.tag)!);
+  if (src.derived) {
+    const from = (src.parts ?? []).map((p) => tagText(p.tag) ?? p.derived).filter(Boolean);
+    parts.push(src.derived + (from.length ? ` (${from.join(", ")})` : ""));
+  }
+  if (src.ttm) {
+    parts.push(`Sum of the quarters ending ${src.ttm.join(", ")}` +
+      (src.derived_quarters ? `; ${src.derived_quarters} derived from year-to-date figures` : ""));
+  }
+  if (src.as_of) parts.push(`Cover page, as of ${src.as_of}`);
+  if (src.note) parts.push(`Note: ${src.note}`);
+  return parts.join(". ");
+}
+
+/** The SEC folder of a filing, from its accession number. */
+export function filingUrl(cik: number, accessionNo: string): string {
+  return `https://www.sec.gov/Archives/edgar/data/${cik}/${accessionNo.replaceAll("-", "")}/`;
+}

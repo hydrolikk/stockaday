@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { RATIO_GROUPS } from "@/lib/ratios";
 import styles from "./about.module.css";
 
 export const metadata: Metadata = { title: "How the analytics are calculated" };
@@ -28,7 +29,8 @@ export default function About() {
         <h1 className={styles.heading}>How the analytics are calculated</h1>
         <p className={styles.intro}>
           Every number on a stock page is computed nightly from daily closing prices, dividends,
-          the S&amp;P 500 index and SEC filings. This page gives the exact formulas.
+          the S&amp;P 500 index and SEC filings (including the financial statements companies
+          file with them). This page gives the exact formulas.
         </p>
         <ul className={styles.toc} aria-label="On this page">
           <li><a href="#notation">Notation</a></li>
@@ -37,6 +39,7 @@ export default function About() {
           <li><a href="#ytd">Year to date vs sector</a></li>
           <li><a href="#drawdown">Drawdown</a></li>
           <li><a href="#volume">Volume spikes</a></li>
+          <li><a href="#ratios">Financial ratios</a></li>
         </ul>
 
         <Section id="notation" title="Notation">
@@ -154,6 +157,81 @@ export default function About() {
           </ul>
           <p>Spikes are listed with their filings and headlines on the stock page and drawn as grey ticks along
             the bottom of the price chart.</p>
+        </Section>
+
+        <Section id="ratios" title="6. Financial ratios">
+          <p>
+            Ratios come from the financial statements US companies file with the SEC in their
+            annual (10-K) and quarterly (10-Q) reports, as tagged data (XBRL, US GAAP, in US
+            dollars). &ldquo;Show the numbers&rdquo; under the table lists every statement figure
+            with a link to its report and the tag it comes from.
+          </p>
+          <h3>Periods</h3>
+          <ul>
+            <li><b>FY</b> columns are the company&apos;s last four fiscal years, each from its
+              10-K, newest first. When a later report restates a figure, the restated value is
+              used.</li>
+            <li><b>Latest (TTM)</b> covers the twelve months to the end of the latest 10-Q filed
+              after the last 10-K. Income and cash-flow figures add up the last four quarters; the
+              fourth quarter, which no 10-Q reports, is the fiscal year less its first three
+              quarters. Balance-sheet figures are those at the quarter&apos;s end.</li>
+            <li><b>Ending balances</b>: ratios use the balance sheet at the end of the period, not
+              an average of the opening and closing balances, and a 365-day year.</li>
+          </ul>
+          <h3>Formulas</h3>
+          {RATIO_GROUPS.map((g) => (
+            <div key={g.id}>
+              <p><b>{g.label}</b></p>
+              <ul>
+                {g.ratios.map((r) => (
+                  <li key={r.id} id={`ratio-${r.id}`}>{r.label}: <F>{r.formula}</F></li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <ul>
+            <li><b>Interest-bearing debt</b> is short-term debt (borrowings, commercial paper and
+              the current portion of long-term debt) plus long-term debt. Operating leases are not
+              included.</li>
+            <li><b>Shares outstanding</b> come from the report&apos;s cover page, adjusted for
+              any later split. Companies with several share classes show &ldquo;n/a&rdquo; for book
+              value per share and price-to-book.</li>
+            <li>When a figure is not tagged directly it is derived, for example gross profit =
+              revenue − cost of revenue; the numbers table says how.</li>
+          </ul>
+          <h3>DuPont</h3>
+          <F>ROE = net margin × asset turnover × financial leverage = (NI / Revenue) × (Revenue / Assets) × (Assets / Equity)</F>
+          <p>With ending balances the product equals ROE exactly.</p>
+          <h3>Leverage</h3>
+          <p>What the return on equity would be if the company had no debt, its interest paid to
+            shareholders instead:</p>
+          <F>return without debt = (NI + interest × (1 − τ)) / (equity + interest-bearing debt)</F>
+          <p>
+            τ is the effective tax rate, income tax / income before taxes, when that is between 0
+            and 100%; otherwise the 21% US federal rate. When ROE is above the return without
+            debt, borrowing raised the return to shareholders.
+          </p>
+          <h3>n/a and n/m</h3>
+          <ul>
+            <li><b>n/a</b> (not available): a figure is not reported, or the ratio does not apply.
+              Banks and insurers do not split their balance sheet into current and long-term
+              items, so liquidity ratios and the cash conversion cycle are n/a for them. Foreign
+              companies file under IFRS and have no ratios.</li>
+            <li><b>n/m</b> (not meaningful): the denominator is zero or negative, such as a
+              return on negative equity.</li>
+            <li>When the latest 10-K was filed more than 15 months ago, the table says so.</li>
+          </ul>
+          <h3>Sector median</h3>
+          <p>
+            The median of the latest fiscal year&apos;s value over the companies in the stock&apos;s
+            sector (a company with several share classes counts once), when at least 5 have one.
+            Its tooltip gives the stock&apos;s percentile in the sector, computed as for the year
+            to date. No value is colored as good or bad: what is normal depends on the industry.
+          </p>
+          <p className={styles.note}>
+            Segment figures are not in the SEC&apos;s tagged data, so there are no segment ratios.
+            EPS and P/E are in the key statistics.
+          </p>
         </Section>
       </main>
       <SiteFooter />

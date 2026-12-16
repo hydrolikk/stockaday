@@ -9,6 +9,7 @@ from typing import Any
 import psycopg
 
 from jobs import db
+from jobs.financials import ratios as rt
 
 AVG_VOLUME_SESSIONS = 63  # ~3 months; must match web/lib/stocks.ts
 
@@ -166,6 +167,7 @@ def print_sec(conn: psycopg.Connection[Any], sid: int, cik: int | None) -> None:
 
     if cik is None:
         return
+    print_financials(conn, sid, cik)
     rows = conn.execute(
         "SELECT session_date, accepted_at, title FROM filings"
         " WHERE cik = %s AND NOT is_amendment ORDER BY accepted_at DESC LIMIT 8",
@@ -179,6 +181,85 @@ def print_sec(conn: psycopg.Connection[Any], sid: int, cik: int | None) -> None:
     print(f"\n  filings: {total[0]} stored, {total[1]} earnings releases; latest:")
     for d, ts, title in rows:
         print(f"  {d}  (accepted {ts:%Y-%m-%d %H:%M} UTC)  {title}")
+
+
+def _fmt(value: float | None, status: str, reason: str | None, fmt: str) -> str:
+    if status != "ok" or value is None:
+        return f"{status}:{reason}" if reason else status
+    if fmt == "pct":
+        return f"{value * 100:.1f}%"
+    if fmt == "days":
+        return f"{value:.0f}d"
+    if fmt == "usd":
+        return f"${value:.2f}"
+    return f"{value:.2f}x"
+
+
+def print_financials(conn: psycopg.Connection[Any], sid: int, cik: int | None) -> None:
+    """Statement items with their tags, then the ratios card (SPEC §6.4)."""
+    print("\n  financial statements:")
+    rows = conn.execute(
+        "SELECT period_kind, period_end, fiscal_year, accession_no, items, sources"
+        " FROM financial_statements WHERE cik = %s"
+        " ORDER BY period_kind = 'FY', period_end DESC",
+        (cik,),
+    ).fetchall()
+    if not rows:
+        print("  none (run jobs.sec, then jobs.financials)")
+        return
+    width = 15
+    head = [f"{'TTM' if k == 'TTM' else f'FY{fy}'} {end:%Y-%m}" for k, end, fy, *_ in rows]
+    print("  " + "item".ljust(24) + "".join(h.rjust(width) for h in head))
+    order = [i["id"] for i in rt.load_definitions()["items"]]
+    present = {name for r in rows for name in r[4]}
+    names = [n for n in order if n in present] + sorted(present - set(order))
+    for name in names:
+        cells = []
+        for r in rows:
+            v = r[4].get(name)
+            cells.append(
+                "-" if v is None else f"{v / 1e6:,.1f}" if name != "shares" else f"{v:,.0f}"
+            )
+        print("  " + name.ljust(24) + "".join(c.rjust(width) for c in cells))
+    print("  ($ millions; shares as a count)  sources of the latest column:")
+    for name in names:
+        src = rows[0][5].get(name)
+        if isinstance(src, dict):
+            what = src.get("tag") or src.get("derived") or src
+            note = f"  [{src['note']}]" if src.get("note") else ""
+            print(f"    {name:<24} {what}{note}")
+
+    card = conn.execute(
+        "SELECT metrics -> 'ratios' FROM analytics_latest WHERE security_id = %s", (sid,)
+    ).fetchone()
+    if not card or not card[0]:
+        print("  ratios: none (run jobs.analytics)")
+        return
+    m = card[0]
+    print(f"\n  ratios: status {m['status']}" + ("  (stale)" if m.get("stale") else ""))
+    if m["status"] != "ok":
+        return
+    defs = rt.load_definitions()
+    head = [
+        f"{'TTM' if p['kind'] == 'TTM' else 'FY' + str(p['fiscal_year'])}" for p in m["periods"]
+    ]
+    print("  " + "ratio".ljust(30) + "".join(h.rjust(width) for h in head) + "sector".rjust(width))
+    for g in defs["groups"]:
+        print(f"  {g['label']}")
+        for r in g["ratios"]:
+            cells = [_fmt(v[0], v[1], v[2], r["format"]) for v in m["values"][r["id"]]]
+            sector = (m.get("sector") or {}).get(r["id"])
+            sec_cell = (
+                "-" if not sector or sector[0] is None else _fmt(sector[0], "ok", None, r["format"])
+            )
+            print(
+                "    "
+                + r["id"].ljust(28)
+                + "".join(c.rjust(width) for c in cells)
+                + sec_cell.rjust(width)
+            )
+    for note in m.get("notes", []):
+        print(f"  note: {note}")
 
 
 if __name__ == "__main__":

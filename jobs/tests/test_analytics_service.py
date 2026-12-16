@@ -199,3 +199,34 @@ def test_a_headline_explains_a_volume_spike(conn: psycopg.Connection[Any]) -> No
     spike = [s for s in sa2["spikes"] if s[0] == str(SESSIONS[-20])]
     assert spike and spike[0][3] == 1
     assert a2["volume"]["explained"] == a["volume"]["explained"] + 1
+
+
+def test_financial_ratios_card(conn: psycopg.Connection[Any]) -> None:
+    from jobs.tests.test_financials_ratios import ITEMS
+
+    seed(conn)
+    for kind, end, fy in (("FY", "2025-12-31", 2025), ("FY", "2024-12-31", 2024),
+                          ("TTM", "2026-03-31", 2026)):  # fmt: skip
+        items = dict(ITEMS, shares=100.0)
+        sources = {"shares": {"tag": "dei:EntityCommonStockSharesOutstanding", "as_of": end}}
+        conn.execute(
+            "INSERT INTO financial_statements (cik, period_kind, period_start, period_end,"
+            " fiscal_year, filed, accession_no, items, sources)"
+            " VALUES (100, %s, NULL, %s, %s, %s, %s, %s, %s)",
+            (kind, end, fy, date.fromisoformat(end) + timedelta(days=50), f"acc-{end}",
+             json.dumps(items), json.dumps(sources)),
+        )  # fmt: skip
+    run(conn, TODAY)
+    a, sa = analytics(conn, "AAA")
+    r = a["ratios"]
+    assert r["status"] == "ok" and [p["kind"] for p in r["periods"]] == ["TTM", "FY", "FY"]
+    assert r["values"]["roe"][1] == [0.2, "ok", None]
+    close = conn.execute(
+        "SELECT close FROM daily_prices WHERE security_id = 1 ORDER BY session_date DESC LIMIT 1"
+    ).fetchone()
+    assert close is not None
+    assert r["values"]["price_to_book"][0][0] == pytest.approx(float(close[0]) / 5.0, rel=1e-5)
+    assert r["sector"]["roe"] == [None, 1, None]  # one company in Consumer Staples
+    assert len(sa["ratios"]["dupont"]) == 2
+    assert analytics(conn, "BBB")[0]["ratios"] == {"status": "none"}
+    assert analytics(conn, "FOR")[0]["ratios"] == {"status": "foreign"}
