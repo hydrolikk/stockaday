@@ -29,9 +29,9 @@ You will create these values. Keep them in a password manager; none of them goes
 
    The jobs need the direct connection. psycopg prepares statements, and a pooled
    connection in transaction mode cannot keep them.
-3. Check the plan's storage limit on Neon's pricing page. The data is about 650 MB
-   (SPEC §3.6), and the nightly health check warns at 800 MB. If the free plan allows less
-   than about 1 GB, stop here and tell me: retention would need cutting first.
+3. Use Neon's Launch plan (or larger). The data is about 1 GB after M9 and grows toward
+   1.5–2 GB as the news backfill completes (SPEC §3.6); the free plan's 1 GB cap makes the
+   nightly writes fail. The health check warns at 2.4 GB of a 3 GB budget.
 4. Create the website role **with SQL**, not in the console. Roles made in the console may
    get wider rights, and this one must only read:
 
@@ -131,7 +131,8 @@ without a commit, and emails a warning first.
    ```
 
    The nightly health step checks the same thing for every table, every night.
-5. **Cost: $0.** Vercel Hobby, the Neon free plan, Finnhub's free tier and GitHub Actions. A
+5. **Cost:** Neon's Launch plan, billed by usage (storage per GB-month, compute per hour);
+   everything else is free: Vercel Hobby, Finnhub's free tier and GitHub Actions. A
    public repository's standard runners are free. Check each dashboard's usage page after the
    first week.
 
@@ -144,9 +145,10 @@ once), `financials` builds the statements and `analytics` the ratio cards. After
 
 - `uv run --project jobs python -m jobs.financials` (against Neon) prints the coverage report:
   per item, how many companies have an FY0 value, and the tickers missing a core item.
-- `SELECT pg_size_pretty(pg_database_size(current_database()))` gives the new size; SPEC §3.6
-  expected 0.8–1.1 GB. Above 1 GB, Neon's free plan no longer fits: move to the Launch plan
-  and raise `DB_STORAGE_LIMIT_MB` in `jobs/prices/health.py`.
+- `SELECT pg_size_pretty(pg_database_size(current_database()))` gives the new size: 993 MB on
+  16 Dec 2026. That is above what Neon's free plan allows (1 GB per project, writes fail past
+  it), so the project is now on the Launch plan, and `DB_STORAGE_LIMIT_MB` in
+  `jobs/prices/health.py` is a 3 GB budget (SPEC §3.6).
 - If the `sec` step stopped part-way, the next night continues: the flag is cleared company by
   company.
 

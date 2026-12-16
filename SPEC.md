@@ -274,21 +274,21 @@ job_runs (run_id bigserial PK, job text, started_at timestamptz, finished_at tim
           stats jsonb, error text)
 ```
 
-### 3.6 Storage budget (Neon free plan: 1 GB per project)
+### 3.6 Storage budget (Neon Launch plan, budget 3 GB)
 
 | Table | Estimate |
 |---|---|
-| `daily_prices` (about 2,300 stocks × 5 years, including index) | ~260 MB (measured: 175 MB for 1,863 stocks) |
+| `daily_prices` (about 2,300 stocks × 5 years, including index) | ~260 MB (measured: 177 MB for 1,841 stocks) |
 | `weekly_prices` (older history) | ~100 MB (measured: 146 MB) |
-| `filings` (10 years) | ~100 MB |
-| `news_articles` (3 years, capped) | ~150 MB |
+| `filings` (10 years) | ~100 MB (measured: 150 MB) |
+| `news_articles` (3 years, capped) | ~150 MB (measured: 130 MB with 360 of 1,841 stocks backfilled; ~500–700 MB once all are) |
 | `analytics_latest` + `sector_index` | ~20 MB (measured on a synthetic 2,500-stock universe: 16 MB + 1.7 MB) |
-| `fundamental_facts` with the §6.4 concepts (M9) | ~150–400 MB, to be measured in M9 |
+| `fundamental_facts` with the §6.4 concepts (M9) | ~150–400 MB (measured: 349 MB) |
 | `financial_statements` (M9) | ~10 MB |
 | Everything else | <50 MB |
-| **Total** | **~650 MB before M9; ~0.8–1.1 GB after** |
+| **Total** | **~1 GB after M9; ~1.5–2 GB once the news backfill completes** |
 
-Measured before M9: 677 MB (15 Dec 2026). Going over 1 GB is accepted (§1, goal 6): it means moving to a paid Neon plan. The nightly health check warns at 80% of the plan's storage limit, a constant in `jobs/health.py`: 800 MB on the free plan, updated when the plan changes.
+Measured: 677 MB before M9 (15 Dec 2026); 993 MB after the M9 facts download (16 Dec 2026). That night hit the free plan's 1 GB cap (the news, stats and financials steps failed with "project size limit exceeded"), and the project moved to Neon's Launch plan, which bills storage per GB-month instead of capping it (§1, goal 6). The nightly health check warns at 80% of the budget, `DB_STORAGE_LIMIT_MB` in `jobs/prices/health.py`: 3 GB, so the warning fires at 2.4 GB.
 
 ---
 
@@ -369,7 +369,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - **Picks:** today's and tomorrow's `stock_of_the_day` rows exist.
 - **Website role:** `web_ro` can read every table and write none, checked with `has_table_privilege`.
 - These run in `python -m jobs.health`, the last nightly step. The price checks there replace the ones in `prices nightly`, which the runner starts with `--no-health`.
-- **Storage:** database size below 80% of the Neon plan's limit (800 MB on the free plan, §3.6).
+- **Storage:** database size below 80% of the storage budget (2.4 GB of 3 GB, §3.6).
 - **Alerts:**
   - Any failed step fails the workflow.
   - GitHub emails the account that last edited the workflow's schedule.
