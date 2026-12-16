@@ -132,15 +132,78 @@ INSERT INTO filings (accession_no, cik, form_type, is_amendment, accepted_at, re
 
 -- XBRL facts for KO: 4.3B shares; four quarters of diluted EPS summing to 3.40.
 INSERT INTO fundamental_facts (cik, concept, period_start, period_end, value, unit, form,
-                               fiscal_period, filed, accession_no) VALUES
-  (21344, 'shares_outstanding', NULL, '2026-10-26', 4300000000, 'shares', '10-Q', 'Q3', '2026-10-28', 'f-q3'),
-  (21344, 'eps_diluted', '2025-01-01', '2025-03-31', 0.75, 'USD/shares', '10-Q', 'Q1', '2025-04-29', 'f-q1-25'),
-  (21344, 'eps_diluted', '2025-04-01', '2025-06-30', 0.85, 'USD/shares', '10-Q', 'Q2', '2025-07-29', 'f-q2-25'),
-  (21344, 'eps_diluted', '2025-07-01', '2025-09-30', 0.85, 'USD/shares', '10-Q', 'Q3', '2025-10-28', 'f-q3-25'),
-  (21344, 'eps_diluted', '2025-01-01', '2025-12-31', 3.00, 'USD/shares', '10-K', 'FY', '2026-01-28', 'f-fy-25'),
-  (21344, 'eps_diluted', '2026-01-01', '2026-03-31', 0.90, 'USD/shares', '10-Q', 'Q1', '2026-04-28', 'f-q1-26'),
-  (21344, 'eps_diluted', '2026-04-01', '2026-06-30', 1.00, 'USD/shares', '10-Q', 'Q2', '2026-07-28', 'f-q2-26'),
-  (21344, 'eps_diluted', '2026-07-01', '2026-09-30', 0.95, 'USD/shares', '10-Q', 'Q3', '2026-10-28', 'f-q3-26');
+                               fiscal_period, filed, accession_no, tag) VALUES
+  (21344, 'shares_outstanding', NULL, '2026-10-26', 4300000000, 'shares', '10-Q', 'Q3', '2026-10-28', 'f-q3', 'dei:EntityCommonStockSharesOutstanding'),
+  (21344, 'eps_diluted', '2025-01-01', '2025-03-31', 0.75, 'USD/shares', '10-Q', 'Q1', '2025-04-29', 'f-q1-25', 'us-gaap:EarningsPerShareDiluted'),
+  (21344, 'eps_diluted', '2025-04-01', '2025-06-30', 0.85, 'USD/shares', '10-Q', 'Q2', '2025-07-29', 'f-q2-25', 'us-gaap:EarningsPerShareDiluted'),
+  (21344, 'eps_diluted', '2025-07-01', '2025-09-30', 0.85, 'USD/shares', '10-Q', 'Q3', '2025-10-28', 'f-q3-25', 'us-gaap:EarningsPerShareDiluted'),
+  (21344, 'eps_diluted', '2025-01-01', '2025-12-31', 3.00, 'USD/shares', '10-K', 'FY', '2026-01-28', 'f-fy-25', 'us-gaap:EarningsPerShareDiluted'),
+  (21344, 'eps_diluted', '2026-01-01', '2026-03-31', 0.90, 'USD/shares', '10-Q', 'Q1', '2026-04-28', 'f-q1-26', 'us-gaap:EarningsPerShareDiluted'),
+  (21344, 'eps_diluted', '2026-04-01', '2026-06-30', 1.00, 'USD/shares', '10-Q', 'Q2', '2026-07-28', 'f-q2-26', 'us-gaap:EarningsPerShareDiluted'),
+  (21344, 'eps_diluted', '2026-07-01', '2026-09-30', 0.95, 'USD/shares', '10-Q', 'Q3', '2026-10-28', 'f-q3-26', 'us-gaap:EarningsPerShareDiluted');
+
+-- M9: fake statement items (financial_statements, normally built by jobs.financials from the
+-- XBRL facts). KO: four fiscal years from its seeded 10-Ks and the latest twelve months from
+-- its latest 10-Q; figures grow 4% a year. BRK (one CIK for BRK.A and BRK.B): one year, an
+-- insurer's balance sheet without current/long-term split, several share classes.
+WITH tags(item, tag) AS (VALUES
+  ('revenue', 'Revenues'), ('cost_of_revenue', 'CostOfGoodsAndServicesSold'),
+  ('operating_income', 'OperatingIncomeLoss'), ('d_and_a', 'DepreciationDepletionAndAmortization'),
+  ('interest_expense', 'InterestExpenseNonoperating'),
+  ('pretax_income', 'IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest'),
+  ('income_tax', 'IncomeTaxExpenseBenefit'), ('net_income', 'NetIncomeLoss'),
+  ('cfo', 'NetCashProvidedByUsedInOperatingActivities'), ('total_assets', 'Assets'),
+  ('current_assets', 'AssetsCurrent'), ('cash', 'CashAndCashEquivalentsAtCarryingValue'),
+  ('short_term_investments', 'ShortTermInvestments'), ('receivables', 'AccountsReceivableNetCurrent'),
+  ('inventory', 'InventoryNet'), ('inventory_start', 'InventoryNet'), ('total_liabilities', 'Liabilities'),
+  ('current_liabilities', 'LiabilitiesCurrent'), ('long_term_liabilities', 'LiabilitiesNoncurrent'),
+  ('accounts_payable', 'AccountsPayableCurrent'), ('short_term_debt', 'DebtCurrent'),
+  ('long_term_debt', 'LongTermDebtNoncurrent'), ('equity', 'StockholdersEquity')),
+periods AS (
+  SELECT 'FY' AS kind, report_date AS e, accession_no AS acc,
+         (accepted_at AT TIME ZONE 'UTC')::date AS filed,
+         (row_number() OVER (ORDER BY report_date DESC) - 1)::int AS i
+  FROM filings WHERE cik = 21344 AND form_type = '10-K' AND report_date >= '2022-06-01'
+  UNION ALL
+  (SELECT 'TTM', report_date, accession_no, (accepted_at AT TIME ZONE 'UTC')::date, -1
+   FROM filings WHERE cik = 21344 AND form_type = '10-Q' AND NOT is_amendment
+   ORDER BY report_date DESC LIMIT 1))
+INSERT INTO financial_statements (cik, period_kind, period_start, period_end, fiscal_year, filed,
+                                  accession_no, items, sources)
+SELECT 21344, kind, e - 364, e, extract(year FROM e)::int, filed, acc,
+       jsonb_build_object(
+         'revenue', 46e9 * f, 'cost_of_revenue', 18e9 * f, 'gross_profit', 28e9 * f,
+         'operating_income', 13e9 * f, 'd_and_a', 1.1e9, 'interest_expense', 1.6e9,
+         'pretax_income', 15e9 * f, 'income_tax', 3e9 * f, 'net_income', 12e9 * f, 'cfo', 11e9 * f,
+         'total_assets', 100e9 - 2e9 * i, 'current_assets', 30e9, 'cash', 10e9,
+         'short_term_investments', 2e9, 'receivables', 3.5e9, 'inventory', 4.5e9,
+         'inventory_start', 4.3e9, 'total_liabilities', 72e9 - 1e9 * i, 'current_liabilities', 24e9,
+         'long_term_liabilities', 48e9 - 1e9 * i, 'accounts_payable', 5.5e9, 'short_term_debt', 4e9,
+         'long_term_debt', 40e9, 'debt', 44e9, 'equity', 28e9 - 1e9 * i, 'shares', 4.3e9),
+       (SELECT jsonb_object_agg(item, jsonb_build_object('tag', 'us-gaap:' || tag,
+                                                         'accession_no', acc, 'filed', filed))
+        FROM tags)
+       || jsonb_build_object(
+         'gross_profit', jsonb_build_object('derived', 'revenue − cost_of_revenue', 'parts',
+           jsonb_build_array(jsonb_build_object('tag', 'us-gaap:Revenues'),
+                             jsonb_build_object('tag', 'us-gaap:CostOfGoodsAndServicesSold'))),
+         'debt', jsonb_build_object('derived', 'short_term_debt + long_term_debt', 'parts', '[]'::jsonb),
+         'shares', jsonb_build_object('tag', 'dei:EntityCommonStockSharesOutstanding',
+                                      'accession_no', acc, 'as_of', filed - 2))
+       || CASE WHEN i = 3 THEN jsonb_build_object('net_income', jsonb_build_object(
+            'tag', 'us-gaap:ProfitLoss', 'accession_no', acc, 'filed', filed,
+            'note', 'includes minority interests')) ELSE '{}'::jsonb END
+FROM periods CROSS JOIN LATERAL (SELECT 1.0 - 0.04 * i AS f) AS g;
+
+INSERT INTO financial_statements (cik, period_kind, period_start, period_end, fiscal_year, filed,
+                                  accession_no, items, sources) VALUES
+  (1067983, 'FY', '2025-01-01', '2025-12-31', 2025, '2026-02-24', '0001067983-26-000001',
+   '{"revenue": 370e9, "pretax_income": 110e9, "income_tax": 21e9, "net_income": 89e9,
+     "d_and_a": 13e9, "interest_expense": 5e9, "cfo": 49e9, "total_assets": 1150e9,
+     "cash": 160e9, "total_liabilities": 500e9, "long_term_debt": 125e9, "debt": 125e9,
+     "equity": 650e9}',
+   '{"revenue": {"tag": "us-gaap:Revenues", "accession_no": "0001067983-26-000001"},
+     "shares": {"multi_class": true}}');
 
 -- Past picks (SPEC §4.2). No row for today: the homepage shows the fallback-hash pick until
 -- the e2e test runs jobs.pick. OLDCO was featured before it was delisted.

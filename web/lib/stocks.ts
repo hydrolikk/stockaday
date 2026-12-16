@@ -4,6 +4,7 @@ import type { Analytics, AnalyticsMetrics, AnalyticsSeries } from "@/lib/analyti
 import type { ChartEvent } from "@/lib/events";
 import type { Fundamentals, FundamentalsStatus } from "@/lib/fundamentals";
 import type { Point } from "@/lib/ranges";
+import type { ItemSource, StatementRow } from "@/lib/ratios";
 
 export interface Stock {
   id: number;
@@ -195,4 +196,31 @@ export async function getNewsFrom(id: number): Promise<string | null> {
       (SELECT backfilled_from FROM news_fetch_status WHERE security_id = ${id})
     )::text AS from`;
   return rows[0]?.from ?? null;
+}
+
+/**
+ * The statement items behind the financial ratios (SPEC §6.4), Latest (TTM) first then the
+ * fiscal years newest first, and the sec.gov link of every filing their values come from.
+ */
+export async function getStatements(cik: number | null): Promise<{
+  rows: StatementRow[]; urls: Record<string, string>;
+}> {
+  if (cik == null) return { rows: [], urls: {} };
+  const rows = await sql<{
+    period_kind: "FY" | "TTM"; period_end: string; fiscal_year: number; accession_no: string | null;
+    items: Record<string, number>; sources: Record<string, ItemSource>;
+  }[]>`
+    SELECT period_kind, period_end::text, fiscal_year, accession_no, items, sources
+    FROM financial_statements WHERE cik = ${cik}
+    ORDER BY period_kind = 'FY', period_end DESC`;
+  const links = await sql<{ accession_no: string; url: string }[]>`
+    SELECT accession_no, url FROM filings
+    WHERE cik = ${cik} AND form_type IN ('10-K', '10-Q', '10-K/A', '10-Q/A')`;
+  return {
+    rows: rows.map((r) => ({
+      kind: r.period_kind, end: r.period_end, fiscalYear: r.fiscal_year,
+      accessionNo: r.accession_no, items: r.items, sources: r.sources,
+    })),
+    urls: Object.fromEntries(links.map((l) => [l.accession_no, l.url])),
+  };
 }

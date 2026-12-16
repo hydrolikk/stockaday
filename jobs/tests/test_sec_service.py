@@ -6,7 +6,7 @@ from typing import Any
 import psycopg
 
 from jobs.net import peak_rate
-from jobs.sec.service import SecConfig, run
+from jobs.sec.service import SecConfig, mark_all_for_facts, run
 from jobs.tests.fake_sec import USER_AGENT, FakeSec, add_recent, filing_table, fixture
 from jobs.universe.directory import DirectoryRow
 from jobs.universe.sync import sync
@@ -275,3 +275,17 @@ def test_spacs_and_funds_leave_the_universe_on_the_next_run(
         conn.execute("INSERT INTO universe_overrides VALUES ('XSPC', 'include', 'de-SPACed')")
     _, classes3 = sync(conn, rows + pad, nxt + timedelta(2), ciks)
     assert classes3["XSPC"].included
+
+
+def test_refetch_facts_marks_companies(conn: psycopg.Connection[Any]) -> None:
+    universe(conn)
+    run(conn, fake().client(), SecConfig(), TODAY, now=NOW)
+    pending = "SELECT count(*) FROM sec_companies WHERE needs_facts"
+    assert count(conn, pending) == 0
+    assert mark_all_for_facts(conn, ["BRK.B"]) == 1
+    assert count(conn, pending) == 1
+    total = count(conn, "SELECT count(*) FROM sec_companies")
+    assert mark_all_for_facts(conn) == total
+    sec = fake()
+    result = run(conn, sec.client(), SecConfig(), TODAY + timedelta(days=1), now=NOW)
+    assert result.facts_fetched == 4 and count(conn, pending) == 0

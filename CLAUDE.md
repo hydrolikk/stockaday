@@ -31,8 +31,10 @@ uv run --project jobs python -m jobs.universe
 uv run --project jobs python -m jobs.prices backfill     # resumable
 uv run --project jobs python -m jobs.prices nightly
 uv run --project jobs python -m jobs.sec
+uv run --project jobs python -m jobs.sec --refetch-facts   # download every companyfacts again (--tickers to limit)
 uv run --project jobs python -m jobs.news
 uv run --project jobs python -m jobs.stats
+uv run --project jobs python -m jobs.financials         # statement items per FY + TTM; prints tag coverage
 uv run --project jobs python -m jobs.analytics
 uv run --project jobs python -m jobs.pick              # today's row if missing, then tomorrow's
 uv run --project jobs python -m jobs.pick --guard      # pick-guard: today's row only

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
 
+from jobs.financials import concepts as fin
 from jobs.sec import forms
 
 ARCHIVES = "https://www.sec.gov/Archives/edgar/data"
@@ -124,12 +125,16 @@ def parse_submissions(payload: dict[str, Any]) -> Company:
 
 # --- companyfacts -------------------------------------------------------------------------
 
-# (taxonomy, XBRL concept, unit) -> our concept name
+# (taxonomy, XBRL concept, unit) -> our concept name. The key stats' three concepts, then the
+# statement items behind the financial ratios (SPEC §6.4), every tag of every item.
 CONCEPTS = {
     ("dei", "EntityCommonStockSharesOutstanding", "shares"): "shares_outstanding",
     ("us-gaap", "EarningsPerShareDiluted", "USD/shares"): "eps_diluted",
     ("us-gaap", "EarningsPerShareBasic", "USD/shares"): "eps_basic",
-}
+} | {(fin.TAXONOMY, tag, fin.UNIT): concept for concept, tag in fin.all_tags()}
+
+
+REPORT_FORMS = frozenset({"10-K", "10-Q", "10-K/A", "10-Q/A"})
 
 
 @dataclass(frozen=True)
@@ -143,18 +148,27 @@ class Fact:
     fiscal_period: str | None
     filed: date
     accession_no: str
+    tag: str = ""  # 'us-gaap:Revenues'
 
 
 def parse_companyfacts(payload: dict[str, Any], since: date | None = None) -> list[Fact]:
-    """Facts for our three concepts, with period_end on or after `since`. A fact repeated
-    under the same key (same period, same filing) is kept once."""
+    """Facts for our concepts, with period_end on or after `since`. A fact repeated under the
+    same key (same tag, same period, same filing) is kept once; for statement items, only the
+    most recently filed value of each period is kept."""
     out: dict[tuple[Any, ...], Fact] = {}
     facts = payload.get("facts", {})
     for (taxonomy, name, unit), concept in CONCEPTS.items():
+        tag = f"{taxonomy}:{name}"
         for x in facts.get(taxonomy, {}).get(name, {}).get("units", {}).get(unit, []):
             end = date.fromisoformat(x["end"])
             if since is not None and end < since:
                 continue
+            if (
+                taxonomy == fin.TAXONOMY
+                and concept in fin.CONCEPTS
+                and (x.get("form") not in REPORT_FORMS)
+            ):
+                continue  # statement items come from annual and quarterly reports only
             f = Fact(
                 concept=concept,
                 period_start=_date(x.get("start")),
@@ -165,6 +179,19 @@ def parse_companyfacts(payload: dict[str, Any], since: date | None = None) -> li
                 fiscal_period=x.get("fp"),
                 filed=date.fromisoformat(x["filed"]),
                 accession_no=x["accn"],
+                tag=tag,
             )
-            out[(concept, f.period_start, f.period_end, f.accession_no)] = f
+            if concept in fin.CONCEPTS:
+                # Statement items: only the most recently filed value of each period is ever
+                # used (restatements win), so older copies from comparative columns are dropped.
+                key: tuple[Any, ...] = (tag, f.period_start, f.period_end)
+                kept = out.get(key)
+                if kept is not None and (kept.filed, kept.accession_no) >= (
+                    f.filed,
+                    f.accession_no,
+                ):
+                    continue
+            else:
+                key = (tag, f.period_start, f.period_end, f.accession_no)
+            out[key] = f
     return list(out.values())

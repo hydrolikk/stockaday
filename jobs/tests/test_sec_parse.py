@@ -149,3 +149,29 @@ def test_foreign_filers_have_no_us_gaap_eps() -> None:
     for name in ("tsm_20f", "cnq_40f"):
         concepts = {f.concept for f in parse_companyfacts(load("companyfacts", name))}
         assert concepts == {"shares_outstanding"}
+
+
+def test_statement_items_keep_their_tag_and_latest_filing() -> None:
+    payload = {"facts": {"us-gaap": {
+        "Revenues": {"units": {"USD": [
+            {"start": "2024-01-01", "end": "2024-12-31", "val": 100, "accn": "a24", "fy": 2024,
+             "fp": "FY", "form": "10-K", "filed": "2025-02-20"},
+            {"start": "2024-01-01", "end": "2024-12-31", "val": 90, "accn": "a25", "fy": 2025,
+             "fp": "FY", "form": "10-K", "filed": "2026-02-20"},  # restated, wins
+            {"start": "2024-01-01", "end": "2024-12-31", "val": 95, "accn": "s1", "fy": 2025,
+             "fp": "FY", "form": "S-1", "filed": "2026-05-01"},  # not a periodic report
+        ]}},
+        "SalesRevenueNet": {"units": {"USD": [
+            {"start": "2024-01-01", "end": "2024-12-31", "val": 101, "accn": "a24", "fy": 2024,
+             "fp": "FY", "form": "10-K", "filed": "2025-02-20"},
+        ]}},
+        "InventoryNet": {"units": {"EUR": [  # not USD
+            {"end": "2024-12-31", "val": 7, "accn": "a24", "fy": 2024, "fp": "FY", "form": "10-K",
+             "filed": "2025-02-20"},
+        ]}},
+    }}}  # fmt: skip
+    facts = sorted(parse_companyfacts(payload), key=lambda f: f.tag)
+    assert [(f.concept, f.tag, f.value, f.accession_no) for f in facts] == [
+        ("revenue", "us-gaap:Revenues", 90, "a25"),
+        ("revenue", "us-gaap:SalesRevenueNet", 101, "a24"),
+    ]

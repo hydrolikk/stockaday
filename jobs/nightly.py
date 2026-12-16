@@ -37,6 +37,7 @@ STEPS: list[tuple[str, list[str]]] = [
     ("sec", []),
     ("news", ["--max-minutes", str(NEWS_MAX_MINUTES)]),
     ("stats", []),
+    ("financials", []),
     ("analytics", []),
     ("revalidate", []),
     ("health", []),

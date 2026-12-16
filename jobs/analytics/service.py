@@ -19,6 +19,7 @@ import pandas as pd
 import psycopg
 
 from jobs.analytics import metrics as m
+from jobs.financials import metric as fm
 
 NO_SECTOR = {None, "", "Unclassified"}
 
@@ -160,6 +161,8 @@ class StockWork:
     metrics: dict[str, Any]
     series: dict[str, Any]
     ytd: float
+    cik: int | None = None
+    last_close: float | None = None
 
 
 def _per_stock(
@@ -268,6 +271,8 @@ def _per_stock(
         metrics,
         series,
         ytd,
+        None if pd.isna(sec.cik) else int(float(str(sec.cik))),
+        float(close.iloc[-1]) if len(close) else None,
     )
 
 
@@ -358,6 +363,11 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
             ytd_by_sector[w.sector].append(w.ytd)
     for w in work:
         _sector_part(w, levels.get(w.sector) if w.sector else None, y0, ytd_by_sector)
+
+    # 6. Financial ratios, then their sector medians.
+    _financial_ratios(conn, work, securities, inp.actions, latest.date())
+
+    for w in work:
         for card, values in w.metrics.items():
             result.status[card][values["status"]] += 1
 
@@ -365,6 +375,54 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
     result.written = len(work)
     result.seconds = time.monotonic() - started
     return result
+
+
+def _financial_ratios(
+    conn: psycopg.Connection[Any],
+    work: list[StockWork],
+    securities: pd.DataFrame,
+    actions: pd.DataFrame,
+    latest: date,
+) -> None:
+    statements: dict[int, list[fm.StatementRow]] = defaultdict(list)
+    for cik, kind, end, fy, filed, items, sources in conn.execute(
+        "SELECT cik, period_kind, period_end, fiscal_year, filed, items, sources"
+        " FROM financial_statements"
+    ):
+        statements[cik].append(fm.StatementRow(kind, end, fy, filed, items, sources))
+    multi = {
+        sid
+        for (sid,) in conn.execute(
+            # As in jobs.stats: the universe's flag, or one CIK behind several active tickers.
+            "SELECT security_id FROM (SELECT security_id, is_multi_class,"
+            " count(*) OVER (PARTITION BY cik) AS n, cik FROM securities WHERE is_active) s"
+            " WHERE is_multi_class OR (cik IS NOT NULL AND n > 1)"
+        )
+    }
+    split_rows = actions[actions["action"] == "split"]
+    splits: dict[int, list[tuple[date, float]]] = defaultdict(list)
+    for sid, d, v in zip(split_rows["id"], split_rows["d"], split_rows["value"], strict=True):
+        splits[int(sid)].append((pd.Timestamp(d).date(), float(v)))
+
+    cards: dict[int, tuple[str | None, int | None, fm.RatiosCard]] = {}
+    for w in work:
+        c = fm.card(
+            statements.get(w.cik, []) if w.cik is not None else [],
+            foreign=bool(securities.loc[w.sid, "foreign"]),
+            multi_class=w.sid in multi,
+            splits=splits.get(w.sid, []),
+            last_close=w.last_close,
+            latest_session=latest,
+        )
+        cards[w.sid] = (w.sector, w.cik, c)
+    medians = fm.sector_medians(cards)
+    for w in work:
+        c = cards[w.sid][2]
+        if w.sid in medians:
+            c.metrics["sector"] = medians[w.sid]
+        w.metrics["ratios"] = c.metrics
+        if c.series:
+            w.series["ratios"] = c.series
 
 
 def _sector_part(

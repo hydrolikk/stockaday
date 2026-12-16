@@ -1,4 +1,10 @@
-"""SEC job. Usage: python -m jobs.sec [--tickers KO,BRK.B] [--limit N] [--date YYYY-MM-DD]"""
+"""SEC job. Usage: python -m jobs.sec [--tickers KO,BRK.B] [--limit N] [--date YYYY-MM-DD]
+                                [--refetch-facts]
+
+--refetch-facts marks every company as needing companyfacts, so this run (and, if it stops
+early, the next ones) downloads them all again: the one-time backfill when the stored concepts
+change (M9). Combine with --tickers to refetch only those companies.
+"""
 
 from __future__ import annotations
 
@@ -10,7 +16,7 @@ from datetime import UTC, date, datetime
 
 from jobs import db
 from jobs.net import SEC_MAX_PER_SECOND, SecClient, peak_rate
-from jobs.sec.service import SecConfig, run
+from jobs.sec.service import SecConfig, mark_all_for_facts, run
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -18,6 +24,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tickers", type=lambda s: [t.strip() for t in s.split(",") if t.strip()])
     p.add_argument("--limit", type=int)
     p.add_argument("--date", type=date.fromisoformat, help="pretend today is this UTC date")
+    p.add_argument("--refetch-facts", action="store_true", help="download every companyfacts")
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request is too much
@@ -26,6 +33,9 @@ def main(argv: list[str] | None = None) -> int:
     client = SecClient()
     started = time.monotonic()
     with db.connect() as conn, db.job_run(conn, "sec") as job:
+        if args.refetch_facts:
+            marked = mark_all_for_facts(conn, args.tickers)
+            print(f"marked {marked} companies to refetch companyfacts")
         result = run(conn, client, SecConfig(tickers=args.tickers, limit=args.limit), today)
         elapsed = time.monotonic() - started
         peak = peak_rate(client.request_times)

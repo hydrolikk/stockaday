@@ -1,0 +1,90 @@
+{
+  "_comment": "Financial ratios (SPEC §6.4): display order, labels, formats and formulas. jobs/financials/ratios.py computes exactly these ids; both test suites check that the lists match.",
+  "groups": [
+    {
+      "id": "profitability",
+      "label": "Profitability",
+      "ratios": [
+        {"id": "gross_margin", "label": "Gross margin", "format": "pct", "formula": "Gross profit / Revenue"},
+        {"id": "operating_margin", "label": "Operating margin (EBIT)", "format": "pct", "formula": "Operating income (EBIT) / Revenue"},
+        {"id": "ebitda_margin", "label": "EBITDA margin", "format": "pct", "formula": "(Operating income + Depreciation and amortization) / Revenue"},
+        {"id": "net_margin", "label": "Net margin", "format": "pct", "formula": "Net income / Revenue"},
+        {"id": "roa", "label": "Return on assets (ROA)", "format": "pct", "formula": "Net income / Total assets"},
+        {"id": "roe", "label": "Return on equity (ROE)", "format": "pct", "formula": "Net income / Shareholders' equity"},
+        {"id": "book_value_per_share", "label": "Book value per share", "format": "usd", "formula": "Shareholders' equity / Shares outstanding (split-adjusted)"},
+        {"id": "price_to_book", "label": "Price-to-book", "format": "times", "formula": "Last close / Book value per share (latest column only)"}
+      ]
+    },
+    {
+      "id": "activity",
+      "label": "Activity",
+      "ratios": [
+        {"id": "asset_turnover", "label": "Asset turnover", "format": "times", "formula": "Revenue / Total assets"},
+        {"id": "inventory_turnover", "label": "Inventory turnover", "format": "times", "formula": "Cost of revenue / Inventory"},
+        {"id": "days_inventory", "label": "Days inventory outstanding", "format": "days", "formula": "Inventory / Cost of revenue × 365"},
+        {"id": "receivables_turnover", "label": "Receivables turnover", "format": "times", "formula": "Revenue / Accounts receivable"},
+        {"id": "days_sales", "label": "Days sales outstanding", "format": "days", "formula": "Accounts receivable / Revenue × 365"},
+        {"id": "days_payable", "label": "Days payable outstanding", "format": "days", "formula": "Accounts payable / Purchases × 365, where Purchases = Cost of revenue − Opening inventory + Closing inventory"},
+        {"id": "cash_conversion_cycle", "label": "Cash conversion cycle", "format": "days", "formula": "Days inventory + Days sales − Days payable"}
+      ]
+    },
+    {
+      "id": "financing",
+      "label": "Financing",
+      "ratios": [
+        {"id": "debt_ratio", "label": "Debt ratio", "format": "pct", "formula": "Total liabilities / Total assets"},
+        {"id": "interest_bearing_debt_ratio", "label": "Interest-bearing debt ratio", "format": "pct", "formula": "Interest-bearing debt / Total assets"},
+        {"id": "lt_liabilities_to_equity", "label": "Long-term liabilities to equity", "format": "times", "formula": "Long-term liabilities / Shareholders' equity"},
+        {"id": "lt_debt_to_equity", "label": "Long-term debt to equity", "format": "times", "formula": "Long-term debt / Shareholders' equity"},
+        {"id": "average_interest_rate", "label": "Average interest rate", "format": "pct", "formula": "Interest expense / Interest-bearing debt"},
+        {"id": "interest_coverage", "label": "Interest coverage", "format": "times", "formula": "Operating income (EBIT) / Interest expense"},
+        {"id": "financial_leverage", "label": "Financial leverage", "format": "times", "formula": "Total assets / Shareholders' equity"}
+      ]
+    },
+    {
+      "id": "liquidity",
+      "label": "Liquidity",
+      "ratios": [
+        {"id": "current_ratio", "label": "Current ratio", "format": "times", "formula": "Current assets / Current liabilities"},
+        {"id": "quick_ratio", "label": "Quick ratio", "format": "times", "formula": "(Current assets − Inventory) / Current liabilities"},
+        {"id": "cash_ratio", "label": "Cash ratio", "format": "times", "formula": "(Cash + Short-term investments) / Current liabilities"},
+        {"id": "cfo_to_current_liabilities", "label": "Operating cash flow to current liabilities", "format": "times", "formula": "Cash from operations / Current liabilities"}
+      ]
+    },
+    {
+      "id": "solvency",
+      "label": "Solvency",
+      "ratios": [
+        {"id": "cfo_to_total_liabilities", "label": "Operating cash flow to total liabilities", "format": "times", "formula": "Cash from operations / Total liabilities"}
+      ]
+    }
+  ],
+  "items": [
+    {"id": "revenue", "label": "Revenue"},
+    {"id": "cost_of_revenue", "label": "Cost of revenue"},
+    {"id": "gross_profit", "label": "Gross profit"},
+    {"id": "operating_income", "label": "Operating income (EBIT)"},
+    {"id": "d_and_a", "label": "Depreciation and amortization"},
+    {"id": "interest_expense", "label": "Interest expense"},
+    {"id": "pretax_income", "label": "Income before taxes"},
+    {"id": "income_tax", "label": "Income tax"},
+    {"id": "net_income", "label": "Net income"},
+    {"id": "cfo", "label": "Cash from operations"},
+    {"id": "total_assets", "label": "Total assets"},
+    {"id": "current_assets", "label": "Current assets"},
+    {"id": "cash", "label": "Cash and equivalents"},
+    {"id": "short_term_investments", "label": "Short-term investments"},
+    {"id": "receivables", "label": "Accounts receivable"},
+    {"id": "inventory", "label": "Inventory"},
+    {"id": "inventory_start", "label": "Opening inventory"},
+    {"id": "total_liabilities", "label": "Total liabilities"},
+    {"id": "current_liabilities", "label": "Current liabilities"},
+    {"id": "long_term_liabilities", "label": "Long-term liabilities"},
+    {"id": "accounts_payable", "label": "Accounts payable"},
+    {"id": "short_term_debt", "label": "Short-term debt"},
+    {"id": "long_term_debt", "label": "Long-term debt"},
+    {"id": "debt", "label": "Interest-bearing debt"},
+    {"id": "equity", "label": "Shareholders' equity"},
+    {"id": "shares", "label": "Shares outstanding"}
+  ]
+}

@@ -565,11 +565,12 @@ A subsection of the analytics section: accounting ratios from the company's annu
 
 **Periods**
 - **Fiscal years:** the period ends (`report_date`) of the company's 4 most recent original 10-K filings, amendments excluded. A 52/53-week year counts as a fiscal year.
-- **Labels:** `FY<year of the period end>`, with the end date underneath: "FY2025 · ended 28 Jun 2025".
+- **Labels:** `FY<year of the period end>`, with the end month underneath: "FY2025 · Year to Jun 2025"; the TTM column reads "Latest (TTM) · 12 months to Sep 2026".
 - **Year before the window:** purchases (for the days payable) need the inventory at the start of each year. For the oldest year, that value comes from the comparative column of its own 10-K.
 - **Latest (TTM):** shown only when a 10-Q was filed after the latest 10-K.
   - Flow items are the trailing twelve months, built exactly like TTM EPS (§6.2): 80–100-day quarters, `Q4 = FY − Q1 − Q2 − Q3` (or `FY − YTD9M`), 4 consecutive quarters.
-  - Balance items are taken at that 10-Q's period end.
+  - A flow item's quarters may come from different tags: a period takes the first tag in the list that reports it (companies often tag the 10-K `ProfitLoss` and the 10-Qs `NetIncomeLoss`, and the derived Q4 needs both).
+  - Balance items are taken at that 10-Q's period end, under the tag the latest 10-K used for the item. 10-Qs often show a combined line where the 10-K has a detailed one (accounts payable and accrued expenses, say); mixing the two would make the columns disagree, so the item is "n/a" in the TTM column instead.
 - **Ending balances:** balance items are the closing balances of the period, not the average of opening and closing. This is the textbook convention, and `/about` says so, since some analysts use averages.
 
 **Choosing a value**
@@ -580,6 +581,8 @@ A subsection of the analytics section: accounting ratios from the company's annu
 - **Coverage:** these lists are a starting point. M9 measures, per concept, the share of companies with a value, and extends a list where a common tag is missed.
 
 **Concepts and tags**
+
+The table gives each item's main tags. `jobs/financials/concepts.py` is the authoritative list: it adds fallback tags found by the M9 coverage check (for example `RevenuesNetOfInterestExpense` for banks, `InventoryFinishedGoodsNetOfReserves`, `LongTermDebtAndCapitalLeaseObligations`) and building-block concepts stored only to derive an item (`depreciation` + `amortization_intangibles` for `d_and_a`; `−InterestIncomeExpenseNonoperatingNet` for `interest_expense`, flagged "net of interest income"; domestic + foreign pretax income; `StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` for `equity` when the parent's equity is not tagged, flagged "includes minority interests"; `LongTermDebt` alone for `long_term_debt`, flagged "may include the current portion"). Tags that only approximate their item carry a note, listed under the table.
 
 | Concept | Kind | XBRL tags (`us-gaap`), in order |
 |---|---|---|
@@ -667,7 +670,7 @@ A subsection of the analytics section: accounting ratios from the company's annu
 3. Latest 10-K filed more than 15 months ago → values shown with a "stale" badge.
 4. Unclassified balance sheet (neither `current_assets` nor `current_liabilities` reported, as for most banks, insurers and brokers) → liquidity ratios, DSO, DIO, DPO and the cash conversion cycle show "n/a". The tooltip says: "This company doesn't split its balance sheet into current and non-current items (common for banks and insurers)."
 5. An input is missing → "n/a", and the tooltip names the missing item ("Inventory not reported").
-6. Denominator ≤ 0 → "n/m", with a reason: "negative equity", "no revenue", "no interest expense" or "no inventory". A negative numerator is fine: a loss gives a negative margin.
+6. Denominator ≤ 0 → "n/m" (book value per share is a value, not a ratio to equity: negative equity shows a negative book value), with a reason: "negative equity", "no revenue", "no interest expense" or "no inventory". A negative numerator is fine: a loss gives a negative margin.
 
 **Sector comparison**
 - For each ratio: the median over the active stocks of the same sector (Appendix A), using each company's FY0 value with an `ok` status.
@@ -677,10 +680,11 @@ A subsection of the analytics section: accounting ratios from the company's annu
 - No good/bad colors. Whether a high value is good depends on the ratio and the industry, and the site gives no advice (§1).
 
 **Display** (`FinancialRatios`, inside `AnalyticsSection`)
-- **Heading:** "Financial ratios", with the subtitle "From annual reports (10-K), in USD, using ending balances".
+- **Heading:** "Financial ratios", with the subtitle "From annual (10-K) and quarterly (10-Q) reports, in USD, using ending balances".
 - **Layout:** five groups (Profitability, Activity, Financing, Liquidity, Solvency), each a table.
   - Rows are ratios.
-  - Columns are FY0 back to FY−3, then "Latest (TTM)" when present, then "Sector median". The sector median cell's tooltip shows the stock's percentile.
+  - Columns are newest first: "Latest (TTM)" when present, then FY0 back to FY−3, then "Sector median". The sector median cell's tooltip shows the stock's percentile.
+  - The five groups share one table, so the columns line up; each group has a heading row.
 - **Formats:**
   - Margins, returns and rates: percent, 1 decimal.
   - Turnovers and coverage: `1.23×`.
