@@ -1,4 +1,6 @@
 import { AnalyticsSection } from "@/components/AnalyticsSection";
+import { Correlations } from "@/components/Correlations";
+import { peerIds } from "@/lib/correlation";
 import { EventLinks } from "@/components/EventLinks";
 import { KeyStats } from "@/components/KeyStats";
 import { PriceChart } from "@/components/PriceChart";
@@ -6,7 +8,7 @@ import { StockHeader } from "@/components/StockHeader";
 import { StockSummary } from "@/components/StockSummary";
 import {
   type Stock, getAnalytics, getClassification, getFilingEvents, getFundamentals, getKeyStats,
-  getNewsEvents, getPriceHistory, getStatements, getSummary,
+  getNewsEvents, getPeerNames, getPriceHistory, getStatements, getSummary,
 } from "@/lib/stocks";
 
 /** The StockPage layout (SPEC §5.3), shared by /stock/[ticker] and the homepage. */
@@ -20,6 +22,8 @@ export async function StockView({ stock }: { stock: Stock }) {
     getClassification(stock.id, stock.cik),
   ]);
   const events = [...filings, ...news];
+  const correlation = analytics?.metrics.correlation;
+  const peerNames = await getPeerNames(peerIds(correlation));
   const spikes = (analytics?.series.spikes ?? []).map(([d]) => d);
   return (
     <>
@@ -37,6 +41,7 @@ export async function StockView({ stock }: { stock: Stock }) {
         analytics={analytics} ticker={stock.ticker} events={events} daily={history.daily}
         statements={statements} cik={stock.cik} sector={stock.sector}
       />
+      <Correlations ticker={stock.ticker} metrics={correlation} names={peerNames} />
       <EventLinks events={events} />
     </>
   );

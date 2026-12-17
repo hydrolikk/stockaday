@@ -233,6 +233,30 @@ export default function About() {
             EPS and P/E are in the key statistics.
           </p>
         </Section>
+
+        <Section id="correlation" title="7. Stocks that move alike">
+          <p>
+            For each stock, the ten stocks whose daily returns moved most like it, and the ten that
+            moved most against it, over the last 252 sessions (about a year).
+          </p>
+          <ul>
+            <li><b>Correlation</b> ρ is the Pearson correlation of daily total returns (dividends
+              reinvested), over the sessions where both stocks have a return; at least 200 are
+              needed. +1: the two always move the same way, in proportion; −1: always opposite;
+              0: no linear relation.</li>
+            <li><b>All daily moves</b> uses the returns as they are. Most stocks rise and fall with
+              the market, so these correlations are mostly positive, and the &ldquo;against&rdquo;
+              list often holds the least related stocks rather than true opposites.</li>
+            <li><b>With the market taken out</b> first removes the S&amp;P 500&apos;s share of each
+              day&apos;s move: e<sub>t</sub> = r<sub>t</sub> − α − β · r<sup>M</sup><sub>t</sub>,
+              with α and β fitted over the same year. Correlating what is left finds stocks
+              driven by the same thing (an industry, a commodity, interest rates) and stocks
+              that move opposite to each other.</li>
+            <li>Share classes of one company (BRK.A and BRK.B) are not compared with each other.
+              Only listed NYSE stocks in our universe are compared.</li>
+          </ul>
+          <p>A correlation describes the past year only and says nothing about cause.</p>
+        </Section>
       </main>
       <SiteFooter />
     </>

@@ -18,6 +18,7 @@ from typing import Any
 import pandas as pd
 import psycopg
 
+from jobs.analytics import correlation as corr
 from jobs.analytics import metrics as m
 from jobs.financials import metric as fm
 
@@ -309,6 +310,7 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
     result.stocks = int(securities["active"].sum())
 
     returns_by_sector: dict[str, dict[int, pd.Series]] = defaultdict(dict)
+    active_returns: dict[int, pd.Series] = {}
     work: list[StockWork] = []
     priced: set[int] = set()
     for key, g in inp.prices.groupby("id", sort=False):
@@ -335,6 +337,7 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
             returns_by_sector[str(sec.sector)][sid] = r
         if w is not None:
             work.append(w)
+            active_returns[sid] = r
     result.without_prices = int(
         securities.loc[securities["active"], "id"].map(lambda i: i not in priced).sum()
     )
@@ -364,6 +367,9 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
     for w in work:
         _sector_part(w, levels.get(w.sector) if w.sector else None, y0, ytd_by_sector)
 
+    # 7. Correlations with every other active stock.
+    _correlations(work, active_returns, securities, inp.calendar, rm)
+
     # 6. Financial ratios, then their sector medians.
     _financial_ratios(conn, work, securities, inp.actions, latest.date())
 
@@ -375,6 +381,42 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
     result.written = len(work)
     result.seconds = time.monotonic() - started
     return result
+
+
+def _correlations(
+    work: list[StockWork],
+    returns: dict[int, pd.Series],
+    securities: pd.DataFrame,
+    calendar: pd.DatetimeIndex,
+    rm: pd.Series,
+) -> None:
+    frame = corr.window(returns, calendar)
+    company = {
+        int(str(sid)): int(float(str(c))) for sid, c in securities["cik"].items() if not pd.isna(c)
+    }
+    raw = corr.peers(frame, company)
+    adjusted = corr.peers(corr.market_residuals(frame, rm), company)
+    tickers = securities["ticker"].to_dict()
+    start = day(frame.index[0]) if len(frame.index) else None
+    end = day(frame.index[-1]) if len(frame.index) else None
+
+    def rows(ps: list[corr.Peer]) -> list[list[Any]]:
+        return [[p.sid, tickers.get(p.sid), num(p.rho, 4), p.obs] for p in ps]
+
+    for w in work:
+        if w.sid not in raw:
+            w.metrics["correlation"] = {"status": "insufficient", "min_obs": corr.MIN_OBS}
+            continue
+        hi, lo = raw[w.sid]
+        a_hi, a_lo = adjusted.get(w.sid, ([], []))
+        w.metrics["correlation"] = {
+            "status": "ok",
+            "start": start,
+            "end": end,
+            "stocks": int(frame.shape[1]),
+            "raw": {"most": rows(hi), "least": rows(lo)},
+            "adjusted": {"most": rows(a_hi), "least": rows(a_lo)},
+        }
 
 
 def _financial_ratios(

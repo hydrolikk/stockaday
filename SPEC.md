@@ -456,7 +456,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
    - "n/a", "n/m" or "stale" values carry a tooltip explaining why.
 6. **`AnalyticsSection`:** cards for metrics 1–5 (§6.3), each with its number, a small chart where useful, and a "How is this calculated?" link to `/about#<metric>`.
    - From M9 it ends with the **`FinancialRatios`** subsection (§6.4): ratio tables over 4 fiscal years with the sector median, the DuPont and leverage cards, and "Show the numbers".
-7. **`EventLinks`:** every event that can appear on the chart, newest first.
+7. **`Correlations`** ("Stocks that move alike", metric 7, §6.3), below the analytics section: two rows, "All daily moves" and "With the market taken out", each with "Moves most like <ticker>" and "Moves most against <ticker>" side by side (stacked on phones). Each list has up to 10 stocks: ticker linking to its page, company name, a bar for |ρ| and ρ. When every stock in an "against" list has ρ ≥ 0, a line says so ("No stock moved against KO: these are the least related").
+8. **`EventLinks`:** every event that can appear on the chart, newest first.
    - Events are grouped by calendar year, each under a header with its count that folds and unfolds it. The newest year is open; the years after it open too while fewer than 15 rows show (early January). Older years start folded.
    - A year shows its first 15 rows, then a "Show more (N)" link that reveals the rest of that year.
    - Each row shows date, type (News or the form name), title, source and link.
@@ -588,6 +589,16 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
 - Percentile = 100 × (others lower + ½ × others equal) / others, over the sector's other active stocks with a YTD return.
 - The earnings-day multiple's normal days are the sessions of the last 3 years (up to the latest) that are not earnings sessions.
 - The job stores, per active stock, one `analytics_latest` row: `metrics` (the card numbers and a `status` per card) and `series` (earnings bars, the YTD lines rebased to 100, the weekly drawdown and the spike days). `sector_index` is rewritten in full each run. Rows of delisted stocks are left as they were.
+
+**7. Stocks that move alike (correlations)**
+- Daily total returns of every active stock over the last 252 `^GSPC` sessions; a stock needs at least 200 returns there to take part.
+- ρ is the Pearson correlation of two stocks' returns over the sessions where both have one (at least 200). All pairs are computed at once with matrix products (`jobs/analytics/correlation.py`).
+- Two versions:
+  - **raw:** the returns as they are. Most stocks move with the market, so these are mostly positive.
+  - **adjusted:** each stock's residuals `e_t = r_t − α − β·r^M_t`, with α and β fitted by least squares over the same window, then correlated in the same way. This finds stocks driven by the same thing beyond the market, and true opposites.
+- Per stock: the 10 highest ρ ("moves most like") and the 10 lowest ("moves most against"), most extreme first, for each version. Share classes of one company (same CIK) are not compared. A stock never appears in both lists; with fewer than 20 others, the lists share them out.
+- Stored in `analytics_latest.metrics.correlation`: `start`, `end`, `stocks`, and `raw` and `adjusted`, each with `most` and `least` as `[security_id, ticker, ρ, sessions]`. Status `insufficient` when the stock has fewer than 200 returns.
+- About 3 seconds and 300 MB for 1,900 stocks.
 
 ### 6.4 Financial ratios (metric 6, M9)
 
