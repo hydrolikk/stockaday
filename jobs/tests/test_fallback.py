@@ -27,6 +27,7 @@ INFO = json.loads((Path(__file__).parent / "fixtures/yahoo/info.json").read_text
 
 def test_us_company_eps_is_price_over_pe() -> None:
     v = fundamentals_from_info(INFO["V"])
+    assert (v.sector, v.industry) == ("Financial Services", "Credit Services")
     assert v.market_cap == INFO["V"]["marketCap"] and v.price == INFO["V"]["regularMarketPrice"]
     assert v.eps_ttm == pytest.approx(INFO["V"]["trailingEps"], rel=0.01)
 
@@ -45,9 +46,9 @@ def test_losses_use_trailing_eps_only_in_the_same_currency() -> None:
 
 
 def test_non_usd_quote_gives_nothing() -> None:
-    assert fundamentals_from_info({**INFO["V"], "currency": "CAD"}) == ProviderFundamentals(
-        None, None, None
-    )
+    cad = fundamentals_from_info({**INFO["V"], "currency": "CAD"})
+    assert (cad.price, cad.market_cap, cad.eps_ttm) == (None, None, None)
+    assert cad.sector == "Financial Services"  # the classification doesn't depend on currency
     assert fundamentals_from_info({}).market_cap is None
 
 
@@ -129,14 +130,21 @@ def test_stats_falls_back_to_the_provider(conn: psycopg.Connection[Any]) -> None
     setup(conn)
     p = FakeProvider(
         {
-            "BRK.B": ProviderFundamentals(price=140.0, market_cap=1.4e12, eps_ttm=14.0),
+            "BRK.B": ProviderFundamentals(
+                price=140.0,
+                market_cap=1.4e12,
+                eps_ttm=14.0,
+                sector="Financial Services",
+                industry="Insurance - Diversified",
+            ),
             "TSM": ProviderFundamentals(price=35.0, market_cap=7e11, eps_ttm=-1.0),
             "NOCIK": RuntimeError("HTTP 404"),
         }
     )
     result = run_stats(conn, p, now=FETCH_AT)
-    assert sorted(p.calls) == ["BRK.A", "BRK.B", "NOCIK", "TSM"]  # KO has SEC data
-    assert (result.fetched, result.fetch_errors, result.from_provider) == (4, 1, 2)
+    # Every stock with prices, for its sector; the ones needing the fallback first.
+    assert p.calls[-1] == "KO" and sorted(p.calls) == ["BRK.A", "BRK.B", "KO", "NOCIK", "TSM"]
+    assert (result.fetched, result.fetch_errors, result.from_provider) == (5, 1, 2)
 
     brk = stats(conn, "BRK.B")  # last close 70: half the price at fetch
     assert brk["fundamentals_source"] == "yahoo" and brk["fundamentals_status"] == "ok"
@@ -158,11 +166,28 @@ def test_stats_falls_back_to_the_provider(conn: psycopg.Connection[Any]) -> None
     )
     assert errors["NOCIK"] == "RuntimeError: HTTP 404" and errors["BRK.B"] is None
     assert errors["BRK.A"] == "no USD market cap"
+    row = conn.execute(
+        "SELECT p.sector, p.industry FROM provider_fundamentals p JOIN securities s"
+        " USING (security_id) WHERE ticker = 'BRK.B'"
+    ).fetchone()
+    assert row == ("Financial Services", "Insurance - Diversified")
 
     # A day later: nothing is due again, the stored answers are still used.
     p2 = FakeProvider({})
     run_stats(conn, p2, now=FETCH_AT + timedelta(days=1))
     assert p2.calls == []
+    # A failed fetch drops the figures, which would age unseen, but keeps the sector.
+    p3 = FakeProvider({"BRK.B": RuntimeError("429")})
+    run_stats(conn, p3, now=FETCH_AT + timedelta(days=8))
+    assert "KO" not in p3.calls  # 30 days for a stock with SEC figures
+    row = conn.execute(
+        "SELECT p.market_cap, p.sector FROM provider_fundamentals p JOIN securities s"
+        " USING (security_id) WHERE ticker = 'BRK.B'"
+    ).fetchone()
+    assert row == (None, "Financial Services")
+    assert stats(conn, "BRK.B")["fundamentals_source"] == "sec"
+    p4 = FakeProvider({"BRK.B": ProviderFundamentals(140.0, 1.4e12, 14.0)})
+    run_stats(conn, p4, now=FETCH_AT + timedelta(days=16))
     assert stats(conn, "BRK.B")["market_cap"] == pytest.approx(7e11)
     # Without a provider (--no-fetch) too.
     run_stats(conn)
@@ -174,21 +199,28 @@ def test_refresh_order_and_limits(conn: psycopg.Connection[Any]) -> None:
 
     setup(conn)
     ids = dict(conn.execute("SELECT ticker, security_id FROM securities").fetchall())
-    wanted = {ids[t]: t for t in ("BRK.A", "BRK.B", "TSM")}
+    tickers = {ids[t]: t for t in ("KO", "BRK.A", "BRK.B", "TSM")}
+    needs = {ids[t] for t in ("BRK.A", "BRK.B", "TSM")}
     p = FakeProvider({})
-    refresh_provider(conn, p, wanted, StatsResult(), FETCH_AT, max_fetches=2)
-    assert len(p.calls) == 2
-    # The one never fetched goes first next time; after a week all are due again.
+    refresh_provider(conn, p, tickers, needs, StatsResult(), FETCH_AT, max_fetches=2)
+    assert p.calls == ["BRK.A", "BRK.B"]  # fallback stocks first
+    # Never-fetched ones go first next time.
     p = FakeProvider({})
-    refresh_provider(conn, p, wanted, StatsResult(), FETCH_AT + timedelta(days=1), max_fetches=2)
-    assert len(p.calls) == 1
+    refresh_provider(
+        conn, p, tickers, needs, StatsResult(), FETCH_AT + timedelta(days=1), max_fetches=2
+    )
+    assert p.calls == ["TSM", "KO"]
+    # After 9 days the fallback stocks are due again; KO only after 30.
     p = FakeProvider({})
-    refresh_provider(conn, p, wanted, StatsResult(), FETCH_AT + timedelta(days=9))
-    assert len(p.calls) == 3
+    refresh_provider(conn, p, tickers, needs, StatsResult(), FETCH_AT + timedelta(days=9))
+    assert sorted(p.calls) == ["BRK.A", "BRK.B", "TSM"]
+    p = FakeProvider({})
+    refresh_provider(conn, p, tickers, needs, StatsResult(), FETCH_AT + timedelta(days=32))
+    assert "KO" in p.calls
     # The provider failing every time: stop after 10 in a row.
     many = {i: f"T{i}" for i in range(20)}
     conn.execute("SET session_replication_role = replica")  # ids need no securities rows here
     p = FakeProvider({f"T{i}": RuntimeError("429") for i in range(20)})
     res = StatsResult()
-    refresh_provider(conn, p, many, res, FETCH_AT)
+    refresh_provider(conn, p, many, set(), res, FETCH_AT)
     assert len(p.calls) == 10 and res.fetch_errors == 10

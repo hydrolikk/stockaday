@@ -143,6 +143,32 @@ export async function getFundamentals(id: number): Promise<Fundamentals | null> 
   };
 }
 
+export interface Classification {
+  sicCode: number | null;
+  sicDescription: string | null;
+  yahooSector: string | null;
+  yahooIndustry: string | null;
+}
+
+/** The SEC industry code behind our sector, and Yahoo's own sector and industry (SPEC §5.3). */
+export async function getClassification(id: number, cik: number | null): Promise<Classification> {
+  const sic = cik == null ? [] : await sql<{ code: number | null; description: string | null }[]>`
+    SELECT sic_code AS code, sic_description AS description FROM sec_companies WHERE cik = ${cik}`;
+  let yahoo: { sector: string | null; industry: string | null }[] = [];
+  try {
+    // to_jsonb: the columns arrive with migration 0010, the table with 0009.
+    yahoo = await sql<{ sector: string | null; industry: string | null }[]>`
+      SELECT to_jsonb(p)->>'sector' AS sector, to_jsonb(p)->>'industry' AS industry
+      FROM provider_fundamentals p WHERE security_id = ${id}`;
+  } catch (e) {
+    if ((e as { code?: string }).code !== "42P01") throw e; // undefined_table
+  }
+  return {
+    sicCode: sic[0]?.code ?? null, sicDescription: sic[0]?.description ?? null,
+    yahooSector: yahoo[0]?.sector ?? null, yahooIndustry: yahoo[0]?.industry ?? null,
+  };
+}
+
 /** Filings shown on the chart and in the list: every kept form except amendments (§2.2). */
 export async function getFilingEvents(cik: number | null): Promise<ChartEvent[]> {
   if (cik == null) return [];

@@ -275,6 +275,12 @@ test.describe("M4: n/a fundamentals", () => {
     await expect(page.getByTestId("stat-market-cap").locator("xpath=..")).toHaveAttribute(
       "title", /From Yahoo Finance: last close × 2\.00B shares, every share class/,
     );
+    // Our SIC-based sector next to Yahoo's sector and industry.
+    await expect(page.getByTestId("stat-sector")).toHaveText("Financials");
+    await expect(page.getByTestId("stat-sector-reason"))
+      .toHaveText("SIC 6331 · Fire, Marine & Casualty Insurance");
+    await expect(page.getByTestId("stat-sector-yahoo")).toHaveText("Financial Services");
+    await expect(page.getByTestId("stat-sector-yahoo-reason")).toHaveText("Insurance - Diversified");
     await page.getByRole("region", { name: "Key stats" }).screenshot({
       path: `e2e/screenshots/yahoo-brk-b-stats-${info.project.name}.png`,
     });

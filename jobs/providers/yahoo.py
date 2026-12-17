@@ -126,8 +126,10 @@ def fundamentals_from_info(info: dict[str, Any]) -> ProviderFundamentals:
     (financialCurrency). Without a P/E (losses), trailingEps is used only when both
     currencies match. Only USD quotes are used.
     """
+    sector = info.get("sector") if isinstance(info.get("sector"), str) else None
+    industry = info.get("industry") if isinstance(info.get("industry"), str) else None
     if info.get("currency") != "USD":
-        return ProviderFundamentals(None, None, None)
+        return ProviderFundamentals(None, None, None, sector, industry)
     price = _positive(info.get("regularMarketPrice")) or _positive(info.get("currentPrice"))
     pe = _positive(info.get("trailingPE"))
     eps: float | None = None
@@ -139,7 +141,7 @@ def fundamentals_from_info(info: dict[str, Any]) -> ProviderFundamentals:
             eps = float(raw) if raw is not None else None
         except (TypeError, ValueError):
             eps = None
-    return ProviderFundamentals(price, _positive(info.get("marketCap")), eps)
+    return ProviderFundamentals(price, _positive(info.get("marketCap")), eps, sector, industry)
 
 
 class YahooFundamentalsProvider:

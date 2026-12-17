@@ -263,3 +263,15 @@ INSERT INTO stock_summaries (security_id, written_on, as_of_session, business, r
 INSERT INTO provider_fundamentals (security_id, provider, fetched_at, price, market_cap, eps_ttm)
 SELECT 5, 'yahoo', '2026-12-10 22:00+00', close, close * 2e9, close / 15
 FROM daily_prices WHERE security_id = 5 AND session_date = '2026-12-11';
+
+-- Classification shown in Key stats: the SEC industry code behind our sector, and Yahoo's
+-- sector and industry (fake provider rows; KO and BRK.A have no market-cap figures from it).
+INSERT INTO sec_companies (cik, name, sic_code, sic_description) VALUES
+  (21344, 'COCA COLA CO', 2080, 'Beverages'),
+  (1067983, 'BERKSHIRE HATHAWAY INC', 6331, 'Fire, Marine & Casualty Insurance'),
+  (9000003, 'FOREIGN EXAMPLE LTD', 3674, 'Semiconductors & Related Devices');
+UPDATE provider_fundamentals SET sector = 'Financial Services', industry = 'Insurance - Diversified'
+WHERE security_id = 5;
+INSERT INTO provider_fundamentals (security_id, provider, fetched_at, sector, industry, error) VALUES
+  (1, 'yahoo', '2026-12-10 22:00+00', 'Consumer Defensive', 'Beverages - Non-Alcoholic', NULL),
+  (4, 'yahoo', '2026-12-10 22:00+00', 'Financial Services', 'Insurance - Diversified', 'no USD market cap');

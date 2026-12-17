@@ -165,16 +165,17 @@ def print_sec(conn: psycopg.Connection[Any], sid: int, cik: int | None) -> None:
         if rform:
             print(f"  latest {rform} filed {rfiled}")
     pf = conn.execute(
-        "SELECT provider, fetched_at, price, market_cap, eps_ttm, error"
+        "SELECT provider, fetched_at, price, market_cap, eps_ttm, error, sector, industry"
         " FROM provider_fundamentals WHERE security_id = %s",
         (sid,),
     ).fetchone()
     if pf is not None:
-        prov, at, price, mc, peps, perr = pf
+        prov, at, price, mc, peps, perr, psector, pindustry = pf
         print(
             f"  {prov} fundamentals fetched {at:%Y-%m-%d %H:%M} UTC: price {price},"
             f" market cap {mc}, EPS {peps}" + (f" ({perr})" if perr else "")
         )
+        print(f"  {prov} sector {psector or '-'}; industry {pindustry or '-'}")
 
     if cik is None:
         return
