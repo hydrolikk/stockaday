@@ -9,7 +9,7 @@
 // separates them again. A merged dot covers a few sessions at most (see mergeDots.ts).
 import type {
   IChartApi, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive,
-  PrimitiveHoveredItem, SeriesAttachedParameter, Time,
+  PrimitiveHoveredItem, SeriesAttachedParameter, SeriesType, Time,
 } from "lightweight-charts";
 import type { CanvasRenderingTarget2D } from "fancy-canvas";
 import type { MarkerGroup } from "@/lib/events";
@@ -39,7 +39,7 @@ const STACK_STEP = 18;     // px between stacked dots (news below, filing above)
 
 export class EventDots implements ISeriesPrimitive<Time> {
   private chart: IChartApi | null = null;
-  private series: ISeriesApi<"Line"> | null = null;
+  private series: ISeriesApi<SeriesType> | null = null;
   private requestUpdate: (() => void) | null = null;
   private groups: MarkerGroup[] = [];
   private values = new Map<string, number>();
@@ -54,7 +54,7 @@ export class EventDots implements ISeriesPrimitive<Time> {
 
   attached(p: SeriesAttachedParameter<Time>): void {
     this.chart = p.chart as IChartApi;
-    this.series = p.series as ISeriesApi<"Line">;
+    this.series = p.series as ISeriesApi<SeriesType>;
     this.requestUpdate = p.requestUpdate;
   }
 

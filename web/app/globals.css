@@ -17,6 +17,11 @@
   /* Volume bars under the price line: grey, and orange (slot 2) where volume spiked. */
   --volume-bar: rgba(110, 110, 110, 0.28);
   --volume-spike: rgba(244, 114, 48, 0.7);
+  /* Gain/loss and candlestick views: green up, red down (price moves only, not advice). */
+  --gain: #1f9d55;
+  --gain-fill: rgba(31, 157, 85, 0.28);
+  --loss: #d64541;
+  --loss-fill: rgba(214, 69, 65, 0.28);
   /* Event dots: yellow = SEC filings, red = news (SPEC §5.3). Validated with the dataviz
      palette checker next to --series-1. Light yellow is under 3:1 on white, so dots get a
      surface ring and the "News and filings" list is the table view. */
@@ -43,6 +48,10 @@
     --series-2: #e76624;
     --volume-bar: rgba(170, 170, 170, 0.26);
     --volume-spike: rgba(231, 102, 36, 0.75);
+    --gain: #3fb871;
+    --gain-fill: rgba(63, 184, 113, 0.3);
+    --loss: #ef5f5b;
+    --loss-fill: rgba(239, 95, 91, 0.3);
     --event-filing: #d28e05;
     --event-news: #e8445a;  /* snapped from #eb6263: too close to the dark yellow (ΔE 14.4) */
     --focus: #6aabf1;
