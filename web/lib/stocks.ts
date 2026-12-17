@@ -225,6 +225,16 @@ export async function getAnalytics(id: number): Promise<Analytics | null> {
   return { asOf: rows[0].as_of, metrics: rows[0].metrics, series: rows[0].series };
 }
 
+/** Names and sectors of the stocks in the correlation lists, by security id. */
+export async function getPeerNames(
+  ids: number[],
+): Promise<Map<number, { name: string; sector: string | null }>> {
+  if (!ids.length) return new Map();
+  const rows = await sql<{ security_id: number; name: string; sector: string | null }[]>`
+    SELECT security_id, name, sector FROM securities WHERE security_id = ANY(${ids})`;
+  return new Map(rows.map((r) => [r.security_id, { name: r.name, sector: r.sector }]));
+}
+
 /** News headlines (red dots, SPEC §2.4): only headline, source, time and link are stored. */
 export async function getNewsEvents(id: number): Promise<ChartEvent[]> {
   const rows = await sql<{
