@@ -1,0 +1,176 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
+import { isAdminEmail, isPaying, planLabel } from "@/lib/access";
+import { dataFreshness, jobHealth, listInvites, listUsers, userCounts } from "@/lib/admin";
+import { formatDate } from "@/lib/format";
+import { getViewer, signupsOpen } from "@/lib/viewer";
+import { addInvite, removeInvite, setApproved, setPremiumOverride, setSignupsOpen } from "./actions";
+import styles from "./admin.module.css";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Admin", robots: { index: false } };
+
+function ago(iso: string | null): string {
+  if (!iso) return "—";
+  const mins = Math.round((Date.now() - Date.parse(iso)) / 60_000);
+  if (mins < 2) return "just now";
+  if (mins < 120) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} days ago`;
+}
+
+function Toggle({ action, userId, value, on, off, label }: {
+  action: (f: FormData) => Promise<void>; userId: string; value: boolean; on: string; off: string; label: string;
+}) {
+  return (
+    <form action={action} className={styles.inline}>
+      <input type="hidden" name="userId" value={userId} />
+      <input type="hidden" name="value" value={String(!value)} />
+      <button type="submit" className={styles.button} aria-label={label}>{value ? on : off}</button>
+    </form>
+  );
+}
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const v = await getViewer();
+  if (!v.admin) notFound();
+  const q = ((await searchParams).q ?? "").slice(0, 100);
+  const [counts, open, invites, users, jobs, fresh] = await Promise.all([
+    userCounts(), signupsOpen(), listInvites(), listUsers(q), jobHealth(), dataFreshness(),
+  ]);
+  const tiles: [string, number][] = [
+    ["Accounts", counts.total], ["Paying members", counts.paying], ["Free access", counts.free_access],
+    ["Waiting approval", counts.waiting], ["New this week", counts.new_7d],
+  ];
+  return (
+    <>
+      <SiteHeader />
+      <main className="container">
+        <h1 className={styles.heading}>Admin</h1>
+        <p className={`muted ${styles.sub}`}>Accounts, invitations and the nightly data.</p>
+
+        <div className={styles.tiles} data-testid="admin-counts">
+          {tiles.map(([label, n]) => (
+            <div key={label} className={`card ${styles.tile}`}>
+              <div className={styles.tileValue}>{n}</div>
+              <div className={styles.tileLabel}>{label}</div>
+            </div>
+          ))}
+        </div>
+
+        <section className="card section">
+          <h2 className="section-title">Sign-ups</h2>
+          <div className={styles.row}>
+            <p style={{ margin: 0 }} data-testid="signups-state">
+              {open
+                ? "Open: anyone who creates an account may subscribe."
+                : "Invitation only: new accounts wait for approval before they may subscribe."}
+            </p>
+            <form action={setSignupsOpen}>
+              <input type="hidden" name="open" value={String(!open)} />
+              <button type="submit" className={styles.primary}>{open ? "Close sign-ups" : "Open sign-ups"}</button>
+            </form>
+          </div>
+        </section>
+
+        <section className="card section">
+          <h2 className="section-title">Invitations</h2>
+          <p className="muted" style={{ marginTop: 0 }}>
+            An invited email is approved when it signs up, or at once if it already has an account.
+          </p>
+          <form action={addInvite} className={styles.row}>
+            <label htmlFor="invite-email" className="visually-hidden">Email to invite</label>
+            <input id="invite-email" name="email" type="email" required placeholder="name@example.com" className={styles.input} />
+            <button type="submit" className={styles.primary}>Invite</button>
+          </form>
+          {invites.length > 0 && (
+            <ul className={styles.invites} data-testid="invites">
+              {invites.map((i) => (
+                <li key={i.email}>
+                  <span>{i.email} <span className="muted">· {ago(i.invitedAt)}</span></span>
+                  <form action={removeInvite}>
+                    <input type="hidden" name="email" value={i.email} />
+                    <button type="submit" className={styles.button} aria-label={`Remove invitation for ${i.email}`}>Remove</button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="card section">
+          <h2 className="section-title">Users</h2>
+          <form className={styles.row} style={{ marginBottom: 12 }}>
+            <label htmlFor="user-q" className="visually-hidden">Search users</label>
+            <input id="user-q" name="q" defaultValue={q} placeholder="Search by email or name" className={styles.input} />
+            <button type="submit" className={styles.button}>Search</button>
+          </form>
+          <div className={styles.scroll}>
+            <table className={styles.table} data-testid="users">
+              <thead>
+                <tr>
+                  <th scope="col">Email</th><th scope="col">Plan</th><th scope="col">Renews</th>
+                  <th scope="col">Joined</th><th scope="col">Last seen</th>
+                  <th scope="col">Approved</th><th scope="col">Free access</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.length === 0 && (
+                  <tr><td colSpan={7} className="muted">{q ? "No match." : "No accounts yet."}</td></tr>
+                )}
+                {users.map((u) => (
+                  <tr key={u.userId} data-email={u.email}>
+                    <td className={styles.email}>{u.email}{u.name && <div className="muted">{u.name}</div>}</td>
+                    <td><span className={styles.badge}>{planLabel(u, isAdminEmail(u.email, process.env.ADMIN_EMAILS))}</span></td>
+                    <td>{isPaying(u) && u.currentPeriodEnd ? formatDate(u.currentPeriodEnd.slice(0, 10)) : "—"}</td>
+                    <td>{formatDate(u.createdAt.slice(0, 10))}</td>
+                    <td>{ago(u.lastSeenAt)}</td>
+                    <td>
+                      <Toggle action={setApproved} userId={u.userId} value={u.approved}
+                        on="Yes · revoke" off="Approve" label={`${u.approved ? "Revoke approval for" : "Approve"} ${u.email}`} />
+                    </td>
+                    <td>
+                      <Toggle action={setPremiumOverride} userId={u.userId} value={u.premiumOverride}
+                        on="On · remove" off="Grant" label={`${u.premiumOverride ? "Remove free access for" : "Grant free access to"} ${u.email}`} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="card section">
+          <h2 className="section-title">Data health</h2>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Latest price session: <strong>{fresh.latestSession ? formatDate(fresh.latestSession) : "—"}</strong>
+            {" · "}Latest stored pick: <strong>{fresh.latestPick ? formatDate(fresh.latestPick) : "—"}</strong>
+          </p>
+          <div className={styles.scroll}>
+            <table className={styles.table} data-testid="job-health">
+              <thead>
+                <tr><th scope="col">Job</th><th scope="col">Last run</th><th scope="col">Status</th><th scope="col">Failed (7 days)</th><th scope="col">Last error</th></tr>
+              </thead>
+              <tbody>
+                {jobs.length === 0 && <tr><td colSpan={5} className="muted">No runs recorded.</td></tr>}
+                {jobs.map((j) => (
+                  <tr key={j.job}>
+                    <td>{j.job}</td>
+                    <td>{ago(j.startedAt)}</td>
+                    <td className={j.status === "failed" ? styles.bad : undefined}>{j.status}</td>
+                    <td className={j.failures7d > 0 ? styles.bad : undefined}>{j.failures7d}</td>
+                    <td className={styles.error}>{j.status === "failed" || j.status === "partial" ? (j.error ?? "").slice(0, 200) : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

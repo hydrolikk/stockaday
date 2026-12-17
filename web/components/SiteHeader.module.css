@@ -1,13 +1,20 @@
 .header { background: var(--surface-1); border-bottom: 1px solid var(--border); position: relative; z-index: 20; }
 .inner { display: flex; align-items: center; min-height: 56px; gap: 8px 20px; flex-wrap: wrap; }
 .brand { font-weight: 700; color: var(--text-primary); text-decoration: none; letter-spacing: -0.01em; }
-.nav { font-size: 0.9rem; }
+.nav { font-size: 0.9rem; display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; }
 .nav a { color: var(--text-secondary); text-decoration: none; }
 .nav a:hover { color: var(--text-primary); text-decoration: underline; }
+.nav a.upgrade { color: var(--text-primary); font-weight: 600; }
+.nav a.signUp {
+  color: var(--surface-1); background: var(--text-primary); padding: 6px 12px; border-radius: 8px;
+  font-weight: 600;
+}
+.nav a.signUp:hover { color: var(--surface-1); text-decoration: none; opacity: 0.9; }
 .search { margin-left: auto; flex: 0 1 360px; display: flex; justify-content: flex-end; }
+.nav:last-child { margin-left: auto; }
 @media (max-width: 640px) {
   .inner { padding-top: 10px; padding-bottom: 10px; }
-  .nav { margin-left: auto; }
+  .nav { margin-left: auto; gap: 6px 12px; }
   .search { flex: 1 0 100%; margin-left: 0; }
   .search > * { max-width: none; }
 }

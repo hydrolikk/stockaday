@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { SITE_PASSWORD } from "./env";
-import { dots, login, openDot, selectRange } from "./helpers";
+import { MEMBER_EMAIL, SITE_PASSWORD } from "./env";
+import { dots, login, openDot, selectRange, signInAs } from "./helpers";
 
 test.describe("password gate", () => {
   for (const p of ["/", "/stock/KO", "/stock/NOPE", "/anything"]) {
@@ -26,6 +26,7 @@ test.describe("password gate", () => {
   });
 
   test("wrong password shows an error, right one lands on the page", async ({ page }) => {
+    await signInAs(page, MEMBER_EMAIL); // KO is for members (SPEC §5.6)
     await page.goto("/login?next=/stock/KO");
     await page.getByLabel("Password").fill("wrong");
     await page.getByRole("button", { name: "Enter" }).click();

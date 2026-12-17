@@ -275,3 +275,12 @@ WHERE security_id = 5;
 INSERT INTO provider_fundamentals (security_id, provider, fetched_at, sector, industry, error) VALUES
   (1, 'yahoo', '2026-12-10 22:00+00', 'Consumer Defensive', 'Beverages - Non-Alcoholic', NULL),
   (4, 'yahoo', '2026-12-10 22:00+00', 'Financial Services', 'Insurance - Diversified', 'no USD market cap');
+
+-- Accounts (SPEC §5.6): a member with free access, so the older tests see every stock, and a
+-- paying member. Fake sign-in user ids are "fake:<email>".
+INSERT INTO app_users (user_id, email, name, approved, premium_override, created_at, last_seen_at) VALUES
+  ('fake:member@example.com', 'member@example.com', 'Member', true, true, '2026-11-01 12:00+00', '2026-12-12 09:00+00');
+INSERT INTO app_users (user_id, email, name, approved, stripe_customer_id, subscription_id,
+  subscription_status, current_period_end, created_at, last_seen_at) VALUES
+  ('fake:payer@example.com', 'payer@example.com', 'Payer', true, 'cus_seed_payer', 'sub_seed_payer',
+   'active', '2027-01-05 00:00+00', '2026-12-05 12:00+00', '2026-12-11 18:00+00');

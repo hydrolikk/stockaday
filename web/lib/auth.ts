@@ -60,3 +60,16 @@ export function bearerMatches(header: string | null | undefined, secret: string 
   const m = /^Bearer (.+)$/.exec(header);
   return !!m && safeEqual(m[1], secret);
 }
+
+/** "<value>.<hmac>": a value the browser may hold but not forge (the e2e fake sign-in). */
+export async function signValue(secret: string, value: string): Promise<string> {
+  return `${encodeURIComponent(value)}.${await hmac(secret, value)}`;
+}
+
+export async function verifyValue(token: string | undefined, secret: string): Promise<string | null> {
+  if (!token || !secret) return null;
+  const i = token.lastIndexOf(".");
+  if (i <= 0) return null;
+  const value = decodeURIComponent(token.slice(0, i));
+  return safeEqual(token.slice(i + 1), await hmac(secret, value)) ? value : null;
+}

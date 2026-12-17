@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
-import { PORT, REVALIDATE_SECRET, SESSION_SECRET, SITE_PASSWORD, readOnlyUrl } from "./e2e/env";
+import {
+  ADMIN_EMAIL, PLAN_PRICE_LABEL, PORT, REVALIDATE_SECRET, SESSION_SECRET, SITE_PASSWORD, accountsUrl, readOnlyUrl,
+} from "./e2e/env";
 
 // Runs a production build against a seeded throwaway database (see e2e/global-setup.ts).
 export default defineConfig({
@@ -19,6 +21,10 @@ export default defineConfig({
     url: `http://localhost:${PORT}/login`,
     timeout: 240_000,
     reuseExistingServer: false,
-    env: { WEB_DATABASE_URL: readOnlyUrl(), SITE_PASSWORD, SESSION_SECRET, REVALIDATE_SECRET },
+    env: {
+      WEB_DATABASE_URL: readOnlyUrl(), SITE_PASSWORD, SESSION_SECRET, REVALIDATE_SECRET,
+      ACCOUNTS_DATABASE_URL: accountsUrl(), AUTH_FAKE: "1", STRIPE_FAKE: "1",
+      ADMIN_EMAILS: ADMIN_EMAIL, PLAN_PRICE_LABEL,
+    },
   },
 });

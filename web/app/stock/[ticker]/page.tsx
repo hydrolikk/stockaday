@@ -2,19 +2,16 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { Paywall } from "@/components/Paywall";
 import { StockView } from "@/components/StockView";
+import { canViewStock } from "@/lib/access";
 import { companyName } from "@/lib/names";
+import { getPick, todayUtc } from "@/lib/picks";
 import { findStock } from "@/lib/stocks";
+import { getViewer } from "@/lib/viewer";
 
-// Data changes once a night: each page is cached on its first visit and refreshed hourly, and
-// the nightly job rebuilds them all through /api/revalidate (SPEC §5).
-export const revalidate = 3600;
-
-// No page is built in advance (the build never needs the database), but declaring the params
-// is what lets Next.js cache this dynamic route at all; without it every visit renders anew.
-export async function generateStaticParams(): Promise<{ ticker: string }[]> {
-  return [];
-}
+// Rendered per request: who may see the page depends on the visitor (SPEC §5.6).
+export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ ticker: string }> };
 
@@ -32,11 +29,19 @@ export default async function StockPage({ params }: Props) {
   const { stock } = found;
   if (decodeURIComponent(raw) !== stock.ticker) redirect(`/stock/${encodeURIComponent(stock.ticker)}`);
 
+  const viewer = await getViewer();
+  const pick = viewer.premium ? null : await getPick(todayUtc());
+  const allowed = canViewStock(viewer.premium, stock.id, pick?.stockId ?? null);
+
   return (
     <>
       <SiteHeader />
       <main className="container">
-        <StockView stock={stock} />
+        {allowed ? <StockView stock={stock} /> : (
+          <Paywall viewer={viewer} title={`${companyName(stock.securityName)} (${stock.ticker})`}>
+            <p className="muted" style={{ margin: 0 }}>This stock page is for members.</p>
+          </Paywall>
+        )}
       </main>
       <SiteFooter />
     </>

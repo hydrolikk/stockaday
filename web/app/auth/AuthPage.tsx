@@ -1,0 +1,39 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
+import { safeNextPath } from "@/lib/auth";
+import { fakeAuth } from "@/lib/session";
+import { getViewer } from "@/lib/viewer";
+import styles from "../login/login.module.css";
+import { AuthForm } from "./AuthForm";
+
+export async function AuthPage({ mode, nextParam }: { mode: "sign-in" | "sign-up"; nextParam?: string }) {
+  const v = await getViewer();
+  const next = safeNextPath(nextParam ?? "/account");
+  if (!v.accounts) redirect("/");
+  if (v.user) redirect(next);
+  const other = mode === "sign-in" ? "sign-up" : "sign-in";
+  const otherHref = `/auth/${other}${next !== "/account" ? `?next=${encodeURIComponent(next)}` : ""}`;
+  return (
+    <>
+      <SiteHeader />
+      <main className="container" style={{ display: "grid", placeItems: "center", padding: "32px 0" }}>
+        <div className={`card ${styles.box}`}>
+          <h1 className={styles.title}>{mode === "sign-in" ? "Sign in" : "Create your account"}</h1>
+          <p className="muted" style={{ margin: 0 }}>
+            {mode === "sign-in"
+              ? "Welcome back."
+              : "An account is free. A membership unlocks every stock."}
+          </p>
+          <AuthForm mode={mode} next={next} fake={fakeAuth()} />
+          <p className="muted" style={{ marginBottom: 0 }}>
+            {mode === "sign-in" ? "New here? " : "Already have an account? "}
+            <Link href={otherHref}>{mode === "sign-in" ? "Create an account" : "Sign in"}</Link>
+          </p>
+        </div>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

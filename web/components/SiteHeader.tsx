@@ -1,16 +1,33 @@
 import Link from "next/link";
+import { getViewer } from "@/lib/viewer";
 import { SearchBox } from "./SearchBox";
 import styles from "./SiteHeader.module.css";
 
-export function SiteHeader() {
+// Members get the search and the past picks; free visitors get the way to become one
+// (SPEC §5.6). With accounts off, everyone is a member and no account links show.
+export async function SiteHeader() {
+  const v = await getViewer();
   return (
     <header className={styles.header}>
       <div className={`container ${styles.inner}`}>
         <Link href="/" className={styles.brand}>Ticker of the Day</Link>
         <nav aria-label="Site" className={styles.nav}>
-          <Link href="/past-picks">Past picks</Link>
+          {v.premium ? (
+            <Link href="/past-picks">Past picks</Link>
+          ) : (
+            <Link href="/pricing" className={styles.upgrade}>Unlock every stock</Link>
+          )}
+          {v.admin && <Link href="/admin">Admin</Link>}
+          {v.accounts && (v.user ? (
+            <Link href="/account" data-testid="account-link">Account</Link>
+          ) : (
+            <>
+              <Link href="/auth/sign-in">Sign in</Link>
+              <Link href="/auth/sign-up" className={styles.signUp}>Sign up</Link>
+            </>
+          ))}
         </nav>
-        <div className={styles.search}><SearchBox /></div>
+        {v.premium && <div className={styles.search}><SearchBox /></div>}
       </div>
     </header>
   );

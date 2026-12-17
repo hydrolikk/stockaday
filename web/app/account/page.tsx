@@ -1,0 +1,68 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
+import { isPaying, maySubscribe, planLabel } from "@/lib/access";
+import { formatDate } from "@/lib/format";
+import { fakeAuth } from "@/lib/session";
+import { billingConfigured } from "@/lib/stripe";
+import { getViewer, signupsOpen } from "@/lib/viewer";
+import { openBillingPortal, startCheckout } from "./actions";
+import styles from "./account.module.css";
+import { SignOutButton } from "./SignOutButton";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Your account" };
+
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
+  const v = await getViewer();
+  if (!v.accounts) redirect("/");
+  if (!v.user || !v.account) redirect("/auth/sign-in?next=/account");
+  const a = v.account;
+  const { checkout } = await searchParams;
+  const canSubscribe = !v.premium && billingConfigured() && maySubscribe(a, await signupsOpen(), v.admin);
+  const renews = isPaying(a) && a.currentPeriodEnd ? formatDate(a.currentPeriodEnd.slice(0, 10)) : null;
+  return (
+    <>
+      <SiteHeader />
+      <main className="container">
+        <section className={`card section ${styles.page}`}>
+          <h1 className={styles.heading}>Your account</h1>
+          {checkout === "success" && (
+            <p className={styles.notice} role="status">
+              {v.premium ? "Welcome aboard: every stock is now open to you." : "Thanks! Your payment is being confirmed; refresh in a moment."}
+            </p>
+          )}
+          {!v.premium && !maySubscribe(a, await signupsOpen(), v.admin) && (
+            <p className={styles.notice} data-testid="waitlist">
+              Memberships are invitation-only for now. You are on the list, and we will email you
+              when your account is approved.
+            </p>
+          )}
+          <dl className={styles.rows}>
+            <dt>Email</dt><dd>{a.email}</dd>
+            <dt>Plan</dt><dd data-testid="plan">{planLabel(a, v.admin)}</dd>
+            {renews && (<><dt>Renews</dt><dd>{renews}</dd></>)}
+            <dt>Member since</dt><dd>{formatDate(a.createdAt.slice(0, 10))}</dd>
+          </dl>
+          <div className={styles.actions}>
+            {canSubscribe && (
+              <form action={startCheckout}>
+                <button type="submit" className={styles.primary}>Become a member</button>
+              </form>
+            )}
+            {a.stripeCustomerId && (
+              <form action={openBillingPortal}>
+                <button type="submit" className={styles.secondary}>Manage billing</button>
+              </form>
+            )}
+            {v.premium && <Link href="/past-picks" className={styles.secondary}>Past picks</Link>}
+            <SignOutButton fake={fakeAuth()} className={styles.secondary} />
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

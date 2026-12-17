@@ -1,0 +1,59 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { accountsSql } from "@/lib/accountsDb";
+import { getViewer } from "@/lib/viewer";
+
+// Admin changes (SPEC §5.6). Every action checks the admin again: a server action is a public
+// endpoint, whatever page rendered its form.
+async function requireAdmin(): Promise<string> {
+  const v = await getViewer();
+  if (!v.admin || !v.user) throw new Error("Not allowed.");
+  return v.user.email;
+}
+
+const done = () => revalidatePath("/admin");
+
+export async function setSignupsOpen(form: FormData): Promise<void> {
+  await requireAdmin();
+  const open = form.get("open") === "true";
+  await accountsSql()`
+    INSERT INTO app_settings (key, value, updated_at) VALUES ('signups_open', ${JSON.stringify(open)}::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+  done();
+}
+
+export async function addInvite(form: FormData): Promise<void> {
+  const by = await requireAdmin();
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return;
+  const sql = accountsSql();
+  await sql.begin(async (tx) => {
+    await tx`INSERT INTO invites (email, invited_by) VALUES (${email}, ${by}) ON CONFLICT DO NOTHING`;
+    // Someone who signed up before being invited is approved now.
+    await tx`UPDATE app_users SET approved = true, updated_at = now() WHERE lower(email) = ${email}`;
+  });
+  done();
+}
+
+export async function removeInvite(form: FormData): Promise<void> {
+  await requireAdmin();
+  await accountsSql()`DELETE FROM invites WHERE email = ${String(form.get("email") ?? "")}`;
+  done();
+}
+
+export async function setApproved(form: FormData): Promise<void> {
+  await requireAdmin();
+  await accountsSql()`
+    UPDATE app_users SET approved = ${form.get("value") === "true"}, updated_at = now()
+    WHERE user_id = ${String(form.get("userId") ?? "")}`;
+  done();
+}
+
+export async function setPremiumOverride(form: FormData): Promise<void> {
+  await requireAdmin();
+  await accountsSql()`
+    UPDATE app_users SET premium_override = ${form.get("value") === "true"}, updated_at = now()
+    WHERE user_id = ${String(form.get("userId") ?? "")}`;
+  done();
+}

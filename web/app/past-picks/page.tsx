@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/SiteFooter";
+import { Paywall } from "@/components/Paywall";
 import { SiteHeader } from "@/components/SiteHeader";
+import { getViewer } from "@/lib/viewer";
 import { formatDate, formatPercent } from "@/lib/format";
 import { companyName } from "@/lib/names";
 import { returnSincePick } from "@/lib/pastPick";
@@ -13,6 +15,16 @@ export const dynamic = "force-dynamic"; // today's pick changes at midnight UTC
 export const metadata: Metadata = { title: "Past picks" };
 
 export default async function PastPicks() {
+  const viewer = await getViewer();
+  if (!viewer.premium) {
+    return (
+      <>
+        <SiteHeader />
+        <main className="container"><Paywall viewer={viewer} title="Past picks" /></main>
+        <SiteFooter />
+      </>
+    );
+  }
   const today = todayUtc();
   const picks = await getPastPicks(today);
   return (
