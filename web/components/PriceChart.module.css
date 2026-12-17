@@ -15,19 +15,12 @@
 .chart { position: relative; width: 100%; height: 380px; outline: none; }
 .legend { margin: 8px 0 0; font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .legendDot { width: 10px; height: 10px; border-radius: 50%; background: var(--event-filing); box-shadow: 0 0 0 2px var(--surface-1); }
-.note { margin: 8px 0 0; font-size: 0.8rem; color: var(--text-muted); }
-.table { margin-top: 8px; font-size: 0.9rem; }
-.table summary { cursor: pointer; color: var(--text-secondary); min-height: 32px; display: flex; align-items: center; }
-.table table { border-collapse: collapse; margin-top: 8px; }
-.table th, .table td { text-align: right; padding: 2px 16px 2px 0; }
-.table th:first-child, .table td:first-child { text-align: left; }
 @media (max-width: 640px) {
   .chart { height: 280px; }
   .range { min-width: 40px; padding: 4px 6px; }
   .rangeChange { margin-left: 0; }
 }
-.legendSpikeItem { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; }
-.legendSpikeItem:first-child { margin-left: 0; }
-.legendSpike { display: inline-block; width: 2px; height: 10px; border-radius: 1px; background: var(--spike-tick); }
+.legendVolume, .legendSpike { display: inline-block; width: 6px; height: 12px; border-radius: 1px; background: var(--volume-bar); }
+.legendSpike { background: var(--volume-spike); }
 .legendItem { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
 .legendNews { width: 10px; height: 10px; border-radius: 50%; background: var(--event-news); box-shadow: 0 0 0 2px var(--surface-1); }

@@ -60,20 +60,22 @@ export interface PriceHistory {
 }
 
 export async function getPriceHistory(id: number): Promise<PriceHistory> {
-  const daily = await sql<{ d: string; c: number }[]>`
-    SELECT session_date::text AS d, close AS c FROM daily_prices
+  const daily = await sql<{ d: string; c: number; v: number }[]>`
+    SELECT session_date::text AS d, close AS c, volume::float8 AS v FROM daily_prices
     WHERE security_id = ${id} ORDER BY session_date`;
-  const weekly = await sql<{ d: string; c: number }[]>`
-    SELECT week_end::text AS d, close AS c FROM weekly_prices WHERE security_id = ${id}
+  const weekly = await sql<{ d: string; c: number; v: number }[]>`
+    SELECT week_end::text AS d, close AS c, volume::float8 AS v FROM weekly_prices
+    WHERE security_id = ${id}
     UNION ALL
-    SELECT max(session_date)::text, (array_agg(close ORDER BY session_date DESC))[1]
+    SELECT max(session_date)::text, (array_agg(close ORDER BY session_date DESC))[1],
+           sum(volume)::float8
     FROM daily_prices WHERE security_id = ${id}
     GROUP BY date_trunc('week', session_date)
     ORDER BY 1`;
   const round = (v: number) => Math.round(v * 10000) / 10000; // float4 noise
   return {
-    daily: daily.map((r) => [r.d, round(r.c)]),
-    weekly: weekly.map((r) => [r.d, round(r.c)]),
+    daily: daily.map((r) => [r.d, round(r.c), r.v]),
+    weekly: weekly.map((r) => [r.d, round(r.c), r.v]),
   };
 }
 
@@ -210,21 +212,6 @@ export async function getNewsEvents(id: number): Promise<ChartEvent[]> {
     at: r.published_at.toISOString(), label: "News", title: r.headline, source: r.source,
     url: r.url, earnings: false,
   }));
-}
-
-/**
- * Where the red dots start: the session of the stock's earliest stored headline. Finnhub's free
- * history is about 360 days and moves forward daily, so the date the job asked from
- * (`backfilled_from`) can be earlier than any news that exists; it is used only for a stock
- * fetched but with no headline yet. Null if news was never fetched.
- */
-export async function getNewsFrom(id: number): Promise<string | null> {
-  const rows = await sql<{ from: string | null }[]>`
-    SELECT coalesce(
-      (SELECT min(session_date) FROM news_articles WHERE security_id = ${id}),
-      (SELECT backfilled_from FROM news_fetch_status WHERE security_id = ${id})
-    )::text AS from`;
-  return rows[0]?.from ?? null;
 }
 
 /**

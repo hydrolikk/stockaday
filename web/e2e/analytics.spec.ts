@@ -48,9 +48,10 @@ test.describe("M6: analytics", () => {
     await expect(june).toHaveAttribute("data-explained", "0");
     await expect(june).toContainText("No filing or headline that day or the day before");
 
-    // The same spikes as grey ticks under the price chart (1Y range).
+    // The same spikes as orange volume bars in the price chart (1Y range), among grey ones.
     const chart = page.getByTestId("price-chart");
     await expect(chart).toHaveAttribute("data-spike-count", "5");
+    await expect(chart).toHaveAttribute("data-volume-bars", await chart.getAttribute("data-points") ?? "");
     await expect(page.getByTestId("spike-legend")).toBeVisible();
 
     // Hover layers show a tooltip.

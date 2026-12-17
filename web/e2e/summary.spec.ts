@@ -7,12 +7,15 @@ test.describe("M10: company summary", () => {
     await login(page, "/stock/KO");
     const card = page.getByTestId("stock-summary");
     await expect(card.getByRole("heading", { name: "At a glance" })).toBeVisible();
-    await expect(page.getByTestId("summary-business")).toContainText("makes and sells drinks");
-    await expect(page.getByTestId("summary-recent")).toContainText("rose more than its sector");
+    await expect(page.getByTestId("summary-business")).toContainText("sells drinks concentrates");
+    // "Lately": one bullet per stored line.
+    const points = page.getByTestId("summary-recent").getByRole("listitem");
+    await expect(points).toHaveCount(3);
+    await expect(points.first()).toContainText("rose 8% over the past month");
+    await expect(points.nth(2)).toHaveText("A management change followed in November.");
     await expect(page.getByTestId("summary-note")).toHaveText(
-      "Written by AI (Claude) on 11 Dec 2026 from the company's annual report, recent SEC filings"
-      + " and news headlines, with prices to 10 Dec 2026. It may contain mistakes and is not"
-      + " investment advice.",
+      "Written by AI (Claude) on 11 Dec 2026 from the annual report, SEC filings and headlines,"
+      + " with prices to 10 Dec 2026. May contain mistakes; not investment advice.",
     );
 
     // Order on the page: chart, summary, key stats.

@@ -1,0 +1,36 @@
+name: Company summary
+
+# Write the AI company summary again for some stocks (SPEC §6.5), e.g. after a prompt change.
+# Each stock is one Claude request, a few cents.
+on:
+  workflow_dispatch:
+    inputs:
+      tickers:
+        description: "Tickers, comma-separated (e.g. PJT,AIT)"
+        required: true
+
+concurrency:
+  group: data-jobs
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      TICKERS: ${{ inputs.tickers }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --project jobs --locked
+      - run: uv run --project jobs python -m jobs.migrate
+      - run: uv run --project jobs python -m jobs.summary --tickers "$TICKERS"
+      - run: uv run --project jobs python -m jobs.revalidate  # show them now, not within the hour

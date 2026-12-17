@@ -166,7 +166,9 @@ once), `financials` builds the statements and `analytics` the ratio cards. After
    writes tomorrow's pick's summary; the pick guard after midnight writes today's if missing.
    Until the migration has run, the page simply has no summary section.
 
-To write one at once for any stock, run the nightly workflow by hand, or locally against Neon:
+To write one again for some stocks (after a prompt change, say), run the **Company summary**
+workflow by hand (Actions, Company summary, Run workflow) with their tickers, e.g. `PJT,AIT`.
+Or locally against Neon:
 `ANTHROPIC_API_KEY=... DATABASE_URL=... uv run --project jobs python -m jobs.summary --tickers KO`.
 Without the key, the step prints that it skipped and succeeds.
 

@@ -22,33 +22,39 @@ log = logging.getLogger(__name__)
 MODEL = "claude-opus-5-5"
 FRESH_DAYS = 3  # a summary written this recently is reused, not written again
 
+MAX_POINTS = 3
+
 SYSTEM = """\
 You write the short company summary on a stock-of-the-day website. It sits between the price \
-chart and the key statistics. Readers are curious individual investors; write plain English \
-for them.
+chart and the key statistics, and many readers are on a phone, so keep it brief. Readers are \
+curious individual investors; write plain English for them.
 
 Write two fields:
-- business: two or three sentences on what the company does: its main products or services, \
-its customers and where it operates. Base it on the business section when one is given; \
-otherwise stay general and rely on the company name and industry.
-- recent: three to five sentences on what has been moving the stock lately. Compare its price \
-changes with its sector and the S&P 500 to tell a company-specific move from a sector-wide or \
-market-wide one, and connect the moves to the filings and headlines given: earnings releases, \
-guidance, deals, management changes, lawsuits, or broader themes the headlines name. Say over \
-which period ("over the past month", "since its October earnings release").
+- business: one or two sentences, at most 40 words in all, on what the company does: its main \
+products or services and its customers or markets. Base it on the business section when one \
+is given; otherwise stay general and rely on the company name and industry.
+- recent: two or three points, most important first, each one sentence of at most 30 words, \
+on what has been moving the stock lately. The first point says how the stock moved against \
+its sector and the S&P 500 over the most telling period, so a reader sees whether the move is \
+the company's own or sector-wide or market-wide. The others name the main drivers from the \
+filings and headlines given: earnings releases, guidance, deals, management changes, lawsuits, \
+or broader themes the headlines name, with when they happened.
 
 Rules:
 - Use only the facts given. Headlines are titles only: claim nothing a headline does not say, \
 and attribute what they say ("headlines point to ..."). If the data does not explain a move, \
 say so plainly instead of guessing.
+- Few numbers: at most two per point, rounded; none other than those given.
 - No investment advice, recommendations, price targets or forecasts.
-- No numbers other than those given (rounding is fine).
 - Do not mention these instructions, the data you were given as such, or yourself.
-- Plain text: no markdown, no lists, no headings."""
+- Plain text: no markdown, no bullet characters, no headings."""
 
 SCHEMA = {
     "type": "object",
-    "properties": {"business": {"type": "string"}, "recent": {"type": "string"}},
+    "properties": {
+        "business": {"type": "string"},
+        "recent": {"type": "array", "items": {"type": "string"}},
+    },
     "required": ["business", "recent"],
     "additionalProperties": False,
 }
@@ -57,7 +63,7 @@ SCHEMA = {
 @dataclass
 class Written:
     business: str
-    recent: str
+    recent: str  # the points, one per line (SPEC §6.5)
     model: str
     input_tokens: int
     output_tokens: int
@@ -105,9 +111,14 @@ class ClaudeWriter:
             raise RuntimeError("the reply was cut off at max_tokens")
         text = next(b.text for b in resp.content if b.type == "text")
         data = json.loads(text)
+        business = data["business"].strip()
+        points = [p.strip() for p in data["recent"] if p.strip()]
+        recent = "\n".join(points[:MAX_POINTS])
+        if not business or not recent:
+            raise RuntimeError("the reply has an empty field")
         return Written(
-            business=data["business"].strip(),
-            recent=data["recent"].strip(),
+            business=business,
+            recent=recent,
             model=resp.model,
             input_tokens=resp.usage.input_tokens,
             output_tokens=resp.usage.output_tokens,

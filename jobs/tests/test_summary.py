@@ -288,13 +288,22 @@ def claude_writer(resp: SimpleNamespace, calls: list[dict[str, Any]]) -> service
 
 def test_claude_request_and_reply() -> None:
     calls: list[dict[str, Any]] = []
-    reply = json.dumps({"business": " It sells drinks. ", "recent": "It rose."})
+    points = [" It rose 10%, more than its sector. ", "", "Earnings beat.", "Deal.", "A fourth."]
+    reply = json.dumps({"business": " It sells drinks. ", "recent": points})
     out = claude_writer(fake_response("end_turn", reply), calls).write("sys", "facts")
-    assert out == service.Written("It sells drinks.", "It rose.", "claude-opus-5-5", 2500, 300)
+    # Points one per line, blanks dropped, at most three kept.
+    recent = "It rose 10%, more than its sector.\nEarnings beat.\nDeal."
+    assert out == service.Written("It sells drinks.", recent, "claude-opus-5-5", 2500, 300)
     kw = calls[0]
     assert kw["model"] == "claude-opus-5-5" and kw["fallbacks"] == "default"
     assert kw["output_config"]["format"]["schema"] == service.SCHEMA
     assert kw["messages"] == [{"role": "user", "content": "facts"}]
+
+
+def test_an_empty_field_is_an_error() -> None:
+    reply = json.dumps({"business": "It sells drinks.", "recent": [" "]})
+    with pytest.raises(RuntimeError, match="empty field"):
+        claude_writer(fake_response("end_turn", reply), []).write("sys", "facts")
 
 
 def test_claude_refusal_raises() -> None:

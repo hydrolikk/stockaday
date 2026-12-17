@@ -14,7 +14,9 @@
   --series-1-fill: rgba(37, 125, 224, 0.12);
   /* Slot 2 (orange): under 3:1 on white, so its lines carry direct labels and a legend. */
   --series-2: #f47230;
-  --spike-tick: #8a8a8a;
+  /* Volume bars under the price line: grey, and orange (slot 2) where volume spiked. */
+  --volume-bar: rgba(110, 110, 110, 0.28);
+  --volume-spike: rgba(244, 114, 48, 0.7);
   /* Event dots: yellow = SEC filings, red = news (SPEC §5.3). Validated with the dataviz
      palette checker next to --series-1. Light yellow is under 3:1 on white, so dots get a
      surface ring and the "News and filings" list is the table view. */
@@ -39,7 +41,8 @@
     --series-1: #338ced;
     --series-1-fill: rgba(51, 140, 237, 0.16);
     --series-2: #e76624;
-    --spike-tick: #8f8f8f;
+    --volume-bar: rgba(170, 170, 170, 0.26);
+    --volume-spike: rgba(231, 102, 36, 0.75);
     --event-filing: #d28e05;
     --event-news: #e8445a;  /* snapped from #eb6263: too close to the dark yellow (ΔE 14.4) */
     --focus: #6aabf1;

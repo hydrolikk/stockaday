@@ -13,6 +13,7 @@ import type {
 } from "lightweight-charts";
 import type { CanvasRenderingTarget2D } from "fancy-canvas";
 import type { MarkerGroup } from "@/lib/events";
+import type { Point } from "@/lib/ranges";
 import { R_COUNT, R_SINGLE, mergeDots } from "./mergeDots";
 
 export interface DotColors {
@@ -67,9 +68,9 @@ export class EventDots implements ISeriesPrimitive<Time> {
     return [this.view];
   }
 
-  setData(groups: MarkerGroup[], points: [string, number][]): void {
+  setData(groups: MarkerGroup[], points: readonly Point[]): void {
     this.groups = groups;
-    this.values = new Map(points);
+    this.values = new Map(points.map(([d, c]) => [d, c]));
     this.requestUpdate?.();
   }
 
