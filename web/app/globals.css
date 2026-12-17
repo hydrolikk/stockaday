@@ -1,6 +1,37 @@
 /* Design tokens. Chart colors follow the dataviz reference palette (series-1 blue),
-   with dark values selected for the dark surface rather than inverted. */
+   with dark values selected for the dark surface rather than inverted.
+   Three color themes (SPEC §5.4): dark (the default), light and Miami. The theme is the
+   data-theme attribute on <html>, set before the first paint from the visitor's choice
+   (lib/theme.ts); without it the page is dark. */
 :root {
+  --radius: 10px;
+  --max-width: 1080px;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --surface-0: #111111;
+  --surface-1: #191919;
+  --border: #2c2c2c;
+  --grid: #242424;
+  --text-primary: #efefef;
+  --text-secondary: #b0b0b0;
+  --text-muted: #9c9c9c;
+  --accent: #6aabf1;
+  --series-1: #338ced;
+  --series-1-fill: rgba(51, 140, 237, 0.16);
+  --series-2: #e76624;
+  --volume-bar: rgba(170, 170, 170, 0.26);
+  --volume-spike: rgba(231, 102, 36, 0.75);
+  --gain: #3fb871;
+  --gain-fill: rgba(63, 184, 113, 0.3);
+  --loss: #ef5f5b;
+  --loss-fill: rgba(239, 95, 91, 0.3);
+  --event-filing: #d28e05;
+  --event-news: #e8445a;  /* snapped from #eb6263: too close to the dark yellow (ΔE 14.4) */
+  --focus: #6aabf1;
+}
+[data-theme="light"] {
   color-scheme: light;
   --surface-0: #f6f6f4;
   --surface-1: #ffffff;
@@ -28,34 +59,32 @@
   --event-filing: #f2a600;
   --event-news: #ec4647;
   --focus: #1b64be;
-  --radius: 10px;
-  --max-width: 1080px;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --surface-0: #111111;
-    --surface-1: #191919;
-    --border: #2c2c2c;
-    --grid: #242424;
-    --text-primary: #efefef;
-    --text-secondary: #b0b0b0;
-    --text-muted: #9c9c9c;
-    --accent: #6aabf1;
-    --series-1: #338ced;
-    --series-1-fill: rgba(51, 140, 237, 0.16);
-    --series-2: #e76624;
-    --volume-bar: rgba(170, 170, 170, 0.26);
-    --volume-spike: rgba(231, 102, 36, 0.75);
-    --gain: #3fb871;
-    --gain-fill: rgba(63, 184, 113, 0.3);
-    --loss: #ef5f5b;
-    --loss-fill: rgba(239, 95, 91, 0.3);
-    --event-filing: #d28e05;
-    --event-news: #e8445a;  /* snapped from #eb6263: too close to the dark yellow (ΔE 14.4) */
-    --focus: #6aabf1;
-  }
+/* Miami: Midnight cherry (#430107) surfaces and Amber yellow (#FECD00) accents. Every text and
+   series color is at least 6:1 on both surfaces. The price line is cyan so the amber filing dots
+   stay distinct from it. */
+[data-theme="miami"] {
+  color-scheme: dark;
+  --surface-0: #2b0004;
+  --surface-1: #430107;
+  --border: #6a2630;
+  --grid: #5a1520;
+  --text-primary: #fff6e5;
+  --text-secondary: #f3d3c2;
+  --text-muted: #dcae9c;
+  --accent: #fecd00;
+  --series-1: #4fd6e3;
+  --series-1-fill: rgba(79, 214, 227, 0.16);
+  --series-2: #ff86bd;
+  --volume-bar: rgba(255, 230, 210, 0.22);
+  --volume-spike: rgba(255, 134, 189, 0.7);
+  --gain: #5bdd94;
+  --gain-fill: rgba(91, 221, 148, 0.3);
+  --loss: #ff8a9a;
+  --loss-fill: rgba(255, 138, 154, 0.3);
+  --event-filing: #fecd00;
+  --event-news: #ff6680;
+  --focus: #fecd00;
 }
 
 * { box-sizing: border-box; }

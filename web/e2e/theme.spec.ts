@@ -1,0 +1,53 @@
+import { expect, test } from "@playwright/test";
+import { login } from "./helpers";
+
+// Color themes (SPEC §5.4): dark by default, light and Miami from the header, remembered in
+// this browser and applied before the first paint.
+
+const bodyColor = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+test("dark by default; Miami and light are picked in the header and remembered", async ({ page }, info) => {
+  await login(page, "/stock/KO");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(await bodyColor(page)).toBe("rgb(17, 17, 17)");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#191919");
+
+  const button = page.getByTestId("theme-button");
+  await expect(button).toHaveAccessibleName("Color theme: Dark");
+  await button.click();
+  const menu = page.getByRole("group", { name: "Color theme" });
+  await expect(menu.getByRole("button", { name: /Dark/ })).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({ path: `e2e/screenshots/theme-menu-${info.project.name}.png` });
+  await menu.getByRole("button", { name: "Miami" }).click();
+
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "miami");
+  expect(await bodyColor(page)).toBe("rgb(43, 0, 4)");
+  await expect(button).toHaveAccessibleName("Color theme: Miami");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#430107");
+  await expect(menu).toBeHidden();
+  await expect(page.getByTestId("price-chart")).toBeVisible();
+  await page.screenshot({ path: `e2e/screenshots/theme-miami-${info.project.name}.png`, fullPage: true });
+
+  // Remembered: the next page starts in Miami, with no dark flash (set before React loads).
+  await page.goto("/about");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "miami");
+  expect(await bodyColor(page)).toBe("rgb(43, 0, 4)");
+
+  await button.click();
+  await page.getByRole("group", { name: "Color theme" }).getByRole("button", { name: "Light" }).click();
+  await page.goto("/stock/KO");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  expect(await bodyColor(page)).toBe("rgb(246, 246, 244)");
+  await page.screenshot({ path: `e2e/screenshots/theme-light-${info.project.name}.png`, fullPage: true });
+});
+
+test("Escape closes the theme menu and keeps the theme", async ({ page }) => {
+  await login(page, "/");
+  await page.getByTestId("theme-button").click();
+  await expect(page.getByRole("group", { name: "Color theme" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("group", { name: "Color theme" })).toBeHidden();
+  await expect(page.getByTestId("theme-button")).toBeFocused();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});

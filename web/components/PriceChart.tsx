@@ -15,6 +15,7 @@ import {
 } from "@/lib/chartTypes";
 import { type ChartEvent, eventsAt, groupEvents, nearestDot } from "@/lib/events";
 import { formatCompact, formatDate, formatPercent, formatPrice } from "@/lib/format";
+import { THEME_EVENT } from "@/lib/theme";
 import { DEFAULT_RANGE, RANGES, RANGE_LABELS, sliceRange, type Point, type Range } from "@/lib/ranges";
 import styles from "./PriceChart.module.css";
 
@@ -180,17 +181,16 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
       else setHover(null);
     };
     c.subscribeCrosshairMove(onMove);
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
     const onTheme = () => {
       c.applyOptions(themeOptions());
       volumeColors.current = { bar: cssVar("--volume-bar"), spike: cssVar("--volume-spike") };
       setThemeTick((n) => n + 1);
     };
-    media.addEventListener("change", onTheme);
+    window.addEventListener(THEME_EVENT, onTheme); // the header's theme picker (lib/theme.ts)
     chart.current = c;
     volume.current = v;
     return () => {
-      media.removeEventListener("change", onTheme);
+      window.removeEventListener(THEME_EVENT, onTheme);
       c.unsubscribeCrosshairMove(onMove);
       c.unsubscribeClick(onClick);
       c.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);

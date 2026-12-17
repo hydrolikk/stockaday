@@ -3,6 +3,7 @@ import { isDemo } from "@/lib/demo";
 import { getViewer } from "@/lib/viewer";
 import { SearchBox } from "./SearchBox";
 import styles from "./SiteHeader.module.css";
+import { ThemePicker } from "./ThemePicker";
 
 // Members get the search and the past picks; free visitors get the way to become one
 // (SPEC §5.6). With accounts off, everyone is a member and no account links show.
@@ -28,6 +29,7 @@ export async function SiteHeader() {
               <Link href="/auth/sign-up" className={styles.signUp}>Sign up</Link>
             </>
           ))}
+          <ThemePicker />
         </nav>
         {v.premium && <div className={styles.search}><SearchBox /></div>}
       </div>

@@ -2,6 +2,7 @@ import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { DemoBanner } from "@/components/DemoBanner";
 import { indexable, isDemo, siteUrl } from "@/lib/demo";
+import { DEFAULT_THEME, THEME_COLORS, THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const DEMO_DESCRIPTION = "A demo of Ticker of the Day: one stock a day, told through its price, "
@@ -24,15 +25,17 @@ export const metadata: Metadata = isDemo()
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#191919" },
-  ],
+  themeColor: THEME_COLORS[DEFAULT_THEME], // the <head> script switches it with the theme
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // suppressHydrationWarning: the <head> script sets data-theme before React loads.
+    <html lang="en" data-theme={DEFAULT_THEME} suppressHydrationWarning>
+      <head>
+        {/* Applies the visitor's saved color theme before the first paint (lib/theme.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         {isDemo() && <DemoBanner />}
         {children}

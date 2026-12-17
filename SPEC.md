@@ -467,7 +467,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 8. **`SiteFooter`:** the attributions and disclaimer from §2.6.
 
 ### 5.4 Design
-- A clean, neutral layout with light/dark mode following the device setting.
+- A clean, neutral layout with three colour themes, picked from a button in the header and kept in the browser (`localStorage`): **Dark** (the default for everyone), **Light**, and **Miami** (midnight cherry #430107 surfaces with amber yellow #FECD00 accents). Every text and chart colour keeps at least 4.5:1 contrast on its theme's surfaces.
 - Readable at a 360 px width.
 - Numbers use tabular figures (all digits equal width) and compact formatting ($312.4B, 12.3M).
 - Charts follow the `dataviz` skill conventions.
