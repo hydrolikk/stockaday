@@ -31,4 +31,10 @@ export default async function globalSetup() {
       cwd: root, stdio: "inherit", env: { ...process.env, DATABASE_URL: ownerUrl() },
     });
   }
+  const after = postgres(ownerUrl(), { max: 1, onnotice: () => {} });
+  try {
+    await after.unsafe(readFileSync(path.join(__dirname, "after-analytics.sql"), "utf8"));
+  } finally {
+    await after.end();
+  }
 }

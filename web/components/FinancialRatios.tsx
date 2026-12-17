@@ -5,7 +5,7 @@ import { formatPercentile } from "@/lib/analytics";
 import {
   type Cell, type RatiosMetrics, type RatiosSeries, STATEMENT_ITEMS,
   type StatementRow, cellText, filingUrl, formatItem, formatRatioValue, noteText, periodLabel,
-  shownGroups, sourceText,
+  sectorStanding, shownGroups, sourceText,
 } from "@/lib/ratios";
 import base from "./AnalyticsSection.module.css";
 import styles from "./FinancialRatios.module.css";
@@ -63,10 +63,17 @@ function RatioTable({ m, ticker, sectorName }: { m: RatiosMetrics; ticker: strin
             {g.ratios.map((r) => {
               const cells: Cell[] = m.values?.[r.id] ?? [];
               const sec = sectorCell(m.sector, r.id, r.format, ticker, sectorName);
+              const st = sectorStanding(r, m.sector?.[r.id], sectorName);
               return (
                 <tr key={r.id} data-testid={`ratio-${r.id}`}>
                   <th scope="row" className={styles.name}>
-                    <Link href={HOW} title={r.formula}>{r.label}</Link>
+                    <span className={styles.label}>
+                      <span className={styles.dot} data-standing={st?.standing ?? "none"}
+                        data-testid={`standing-${r.id}`} title={st?.text}
+                        role={st ? "img" : undefined} aria-label={st?.text}
+                        aria-hidden={st ? undefined : true} />
+                      <Link href={HOW} title={r.formula}>{r.label}</Link>
+                    </span>
                   </th>
                   {cells.map((c, i) => {
                     const t = cellText(c, r.format);
@@ -85,6 +92,14 @@ function RatioTable({ m, ticker, sectorName }: { m: RatiosMetrics; ticker: strin
         ))}
       </table>
     </div>
+    <p className={`${base.fine} ${styles.legend}`} data-testid="standing-legend">
+      The dot next to each ratio compares {ticker} with the other companies in its sector, in
+      the latest fiscal year:{" "}
+      <span className={styles.dot} data-standing="good" aria-hidden="true" /> better than most,{" "}
+      <span className={styles.dot} data-standing="same" aria-hidden="true" /> about the same,{" "}
+      <span className={styles.dot} data-standing="bad" aria-hidden="true" /> worse than most.
+      No dot: no sector comparison, or no better side (as for book value per share).
+    </p>
     {hidden.length > 0 && (
       <p className={base.fine} data-testid="ratios-hidden">
         Not shown, as {ticker} has no value for {hidden.length === 1 ? "it" : "them"}:{" "}

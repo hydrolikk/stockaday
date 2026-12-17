@@ -33,6 +33,7 @@ test.describe("M9: financial ratios", () => {
     await expect(page.getByTestId("ratio-roe").getByRole("link")).toHaveAttribute("title", "Net income / Shareholders' equity");
     await expect(page.getByTestId("sector-roe")).toHaveText("n/a");
     await expect(page.getByTestId("sector-roe")).toHaveAttribute("title", /at least 5 are needed/);
+    await expect(page.getByTestId("standing-roe")).toHaveAttribute("data-standing", "none");
     await expect(page.getByTestId("ratios-notes")).toContainText("Net income: includes minority interests.");
 
     // Show the numbers: each value links to its report and names its tag.
@@ -81,6 +82,16 @@ test.describe("M9: financial ratios", () => {
     await expect(page.getByTestId("ratios-hidden")).toContainText("Current ratio");
     await expect(page.getByTestId("ratios-hidden")).toContainText("Book value per share");
     await expect(page.getByTestId("ratio-roe").locator("td").first()).toHaveText("13.7%");
+    // A dot left of each ratio compares BRK.B with its sector (fake sector figures).
+    await expect(page.getByTestId("standing-roe")).toHaveAttribute("data-standing", "good");
+    await expect(page.getByTestId("standing-roe")).toHaveAttribute(
+      "aria-label", /^Better than most Financials companies: 80th percentile/,
+    );
+    await expect(page.getByTestId("standing-net_margin")).toHaveAttribute("data-standing", "same");
+    await expect(page.getByTestId("standing-debt_ratio")).toHaveAttribute("data-standing", "bad");
+    await expect(page.getByTestId("standing-debt_ratio")).toHaveAttribute("aria-label", /lower is better/);
+    await expect(page.getByTestId("standing-roa")).toHaveAttribute("data-standing", "none");
+    await expect(page.getByTestId("standing-legend")).toContainText("better than most");
     await page.getByTestId("card-ratios").scrollIntoViewIfNeeded();
     await page.getByTestId("card-ratios").screenshot({ path: `e2e/screenshots/m9-brk-b-${info.project.name}.png` });
 
