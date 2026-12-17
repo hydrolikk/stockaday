@@ -1,0 +1,68 @@
+{
+ "BRK-B": {
+  "currency": "USD",
+  "currentPrice": 555.85,
+  "financialCurrency": "USD",
+  "marketCap": 1180914024448,
+  "quoteType": "EQUITY",
+  "regularMarketPrice": 555.85,
+  "sharesOutstanding": 1403805594,
+  "trailingEps": 35.73,
+  "trailingPE": 15.556954
+ },
+ "NVO": {
+  "currency": "USD",
+  "currentPrice": 39.7305,
+  "financialCurrency": "DKK",
+  "marketCap": 174931279872,
+  "quoteType": "EQUITY",
+  "regularMarketPrice": 39.7305,
+  "sharesOutstanding": 3328074869,
+  "trailingEps": 3.96,
+  "trailingPE": 10.032954
+ },
+ "RIVN": {
+  "currency": "USD",
+  "currentPrice": 11.8527,
+  "financialCurrency": "USD",
+  "marketCap": 17540714496,
+  "quoteType": "EQUITY",
+  "regularMarketPrice": 11.8527,
+  "sharesOutstanding": 1479891898,
+  "trailingEps": -2.26,
+  "trailingPE": null
+ },
+ "SHEL": {
+  "currency": "USD",
+  "currentPrice": 90.83,
+  "financialCurrency": "USD",
+  "marketCap": 254624448512,
+  "quoteType": "EQUITY",
+  "regularMarketPrice": 90.83,
+  "sharesOutstanding": 2803307663,
+  "trailingEps": 11.52,
+  "trailingPE": 7.8845487
+ },
+ "TSM": {
+  "currency": "USD",
+  "currentPrice": 347.89,
+  "financialCurrency": "TWD",
+  "marketCap": 1804322209792,
+  "quoteType": "EQUITY",
+  "regularMarketPrice": 347.89,
+  "sharesOutstanding": 5186472994,
+  "trailingEps": 15.43,
+  "trailingPE": 22.546339
+ },
+ "V": {
+  "currency": "USD",
+  "currentPrice": 418.98,
+  "financialCurrency": "USD",
+  "marketCap": 781104054272,
+  "quoteType": "EQUITY",
+  "regularMarketPrice": 418.98,
+  "sharesOutstanding": 1722972355,
+  "trailingEps": 12.32,
+  "trailingPE": 34.008118
+ }
+}

@@ -253,9 +253,8 @@ test.describe("M4: n/a fundamentals", () => {
     }
   });
 
-  test("BRK.B shows n/a with the share-class tooltip", async ({ page }, info) => {
-    await page.goto("/stock/BRK.B");
-    await expect(page).toHaveURL(/\/stock\/BRK\.B$/);
+  test("BRK.A shows n/a with the share-class tooltip", async ({ page }) => {
+    await page.goto("/stock/BRK.A");
     for (const id of ["stat-market-cap", "stat-pe"]) {
       await expect(page.getByTestId(id)).toHaveText("n/a");
       await expect(page.getByTestId(`${id}-reason`)).toHaveText("Several share classes");
@@ -263,8 +262,21 @@ test.describe("M4: n/a fundamentals", () => {
         "title", /one share count per class/,
       );
     }
+  });
+
+  test("BRK.B falls back to Yahoo Finance figures", async ({ page }, info) => {
+    await page.goto("/stock/BRK.B");
+    await expect(page).toHaveURL(/\/stock\/BRK\.B$/);
+    await expect(page.getByTestId("stat-pe")).toHaveText("15.0");
+    await expect(page.getByTestId("stat-market-cap")).toHaveText(/^\$[\d.]+[BT]$/);
+    for (const id of ["stat-market-cap", "stat-pe"]) {
+      await expect(page.getByTestId(`${id}-reason`)).toHaveText("Yahoo Finance");
+    }
+    await expect(page.getByTestId("stat-market-cap").locator("xpath=..")).toHaveAttribute(
+      "title", /From Yahoo Finance: last close × 2\.00B shares, every share class/,
+    );
     await page.getByRole("region", { name: "Key stats" }).screenshot({
-      path: `e2e/screenshots/m4-brk-b-stats-${info.project.name}.png`,
+      path: `e2e/screenshots/yahoo-brk-b-stats-${info.project.name}.png`,
     });
   });
 });

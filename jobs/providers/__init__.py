@@ -59,6 +59,28 @@ class NewsArticle:
     url: str
 
 
+@dataclass(frozen=True)
+class ProviderFundamentals:
+    """Market cap and 12-month EPS as a price provider reports them (SPEC §6.2).
+
+    price:      the provider's price when it reported these, in USD.
+    market_cap: every share class, as the provider counts them, in USD.
+    eps_ttm:    per share of this ticker (per ADR for an ADR), in USD.
+    """
+
+    price: float | None
+    market_cap: float | None
+    eps_ttm: float | None
+
+
+class FundamentalsProvider(Protocol):
+    name: str
+
+    def fetch(self, symbol: str) -> ProviderFundamentals:
+        """Fundamentals for `symbol` (our ticker, e.g. 'BRK.B'). Raises on failure."""
+        ...
+
+
 class ProviderAuthError(RuntimeError):
     """The provider refused our credentials: every further request would fail the same way."""
 

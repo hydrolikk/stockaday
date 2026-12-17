@@ -147,15 +147,15 @@ def print_sec(conn: psycopg.Connection[Any], sid: int, cik: int | None) -> None:
 
     ks = conn.execute(
         "SELECT as_of_session, fundamentals_status, market_cap, pe_ttm, eps_ttm, eps_basis,"
-        " shares_outstanding, shares_as_of, latest_report_form, latest_report_filed"
-        " FROM key_stats WHERE security_id = %s",
+        " shares_outstanding, shares_as_of, latest_report_form, latest_report_filed,"
+        " fundamentals_source FROM key_stats WHERE security_id = %s",
         (sid,),
     ).fetchone()
     if ks is None:
         print("  key_stats: none (run jobs.stats)")
     else:
-        asof, status, mcap, pe, eps, basis, sh, sh_asof, rform, rfiled = ks
-        print(f"  key_stats as of {asof}: status {status}")
+        asof, status, mcap, pe, eps, basis, sh, sh_asof, rform, rfiled, source = ks
+        print(f"  key_stats as of {asof}: status {status}, from {source}")
         if sh is not None:
             print(f"  shares outstanding {sh:,d} (reported as of {sh_asof}, split-adjusted)")
         if mcap is not None:
@@ -164,6 +164,17 @@ def print_sec(conn: psycopg.Connection[Any], sid: int, cik: int | None) -> None:
             print(f"  EPS (TTM, {basis}) {eps:.4f}" + (f"   P/E {pe:.2f}" if pe else "   P/E n/m"))
         if rform:
             print(f"  latest {rform} filed {rfiled}")
+    pf = conn.execute(
+        "SELECT provider, fetched_at, price, market_cap, eps_ttm, error"
+        " FROM provider_fundamentals WHERE security_id = %s",
+        (sid,),
+    ).fetchone()
+    if pf is not None:
+        prov, at, price, mc, peps, perr = pf
+        print(
+            f"  {prov} fundamentals fetched {at:%Y-%m-%d %H:%M} UTC: price {price},"
+            f" market cap {mc}, EPS {peps}" + (f" ({perr})" if perr else "")
+        )
 
     if cik is None:
         return

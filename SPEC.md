@@ -22,7 +22,7 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 - Real-time or intraday prices. Data is daily end-of-day only.
 - User accounts, watchlists or portfolios. There is one shared site password.
 - Exchanges other than NYSE. ETFs, funds, preferreds, warrants, units, rights and pre-merger SPACs are excluded.
-- Correct market cap and P/E for foreign issuers (ADRs) and multi-class companies. These show "n/a" with an explanation.
+- Market cap and P/E from SEC data for foreign issuers (ADRs) and multi-class companies. These come from Yahoo Finance instead when it has them (§6.2), and show "n/a" with an explanation when it doesn't.
 - Storing article text or article summaries. Only headline, source, timestamp and URL are stored. The company summary (§6.5) is our own text, written from headlines, filings and prices, never from articles.
 - Investment advice, signals or recommendations.
 - Public launch or monetization. Both require swapping the data providers first (see §2.7).
@@ -255,7 +255,13 @@ key_stats (
   shares_outstanding bigint NULL, shares_as_of date NULL,
   latest_volume bigint, avg_volume_3m bigint,
   high_52w real, low_52w real,
-  fundamentals_status text   -- 'ok'|'foreign_filer'|'multi_class'|'missing'|'stale'|'negative_eps'
+  fundamentals_status text,  -- 'ok'|'foreign_filer'|'multi_class'|'missing'|'stale'|'negative_eps'
+  fundamentals_source text   -- 'sec' | 'yahoo' (the fallback in §6.2)
+)
+
+provider_fundamentals (       -- the price provider's market cap and EPS, for the §6.2 fallback
+  security_id PK, provider text, fetched_at timestamptz,
+  price real, market_cap double precision, eps_ttm real, error text
 )
 
 analytics_latest (security_id PK, as_of_session date, metrics jsonb, series jsonb)
@@ -504,6 +510,11 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
   3. No share count or no TTM EPS → `missing`.
   4. Latest 10-K/10-Q filed more than 200 days ago → values shown with a "stale" badge.
   5. `EPS_TTM ≤ 0` → P/E "n/m".
+- **Yahoo fallback** for stocks whose status is foreign filer, multi-class or `missing`:
+  - The stats job asks Yahoo (`Ticker.info`, through `providers/yahoo.py`) for the stocks that have no answer younger than 7 days, at most 200 a run, never-asked first, and stores the answer or the error in `provider_fundamentals`. It stops asking after 10 failures in a row. `jobs.stats --no-fetch` uses only stored answers.
+  - Only USD quotes. `market_cap` is Yahoo's, which counts every share class (BRK.B: in B-share equivalents). EPS is `price / trailingPE` when Yahoo gives a P/E, which keeps it per share of this ticker and in dollars, also for ADRs whose `trailingEps` is in the home currency. Without a P/E (losses), `trailingEps` is used only when the financial currency is USD.
+  - Each night: `S = market_cap / price at fetch`, times splits since the fetch; market cap `= P_latest · S`; P/E `= P_latest / EPS` (EPS divided by those splits), or "n/m" when `EPS ≤ 0`. An answer more than 30 days older than the latest session is not used.
+  - Status becomes `ok`, `negative_eps` or (no EPS) `missing`, with `fundamentals_source = 'yahoo'`. The page shows "Yahoo Finance" under both values, and the tooltip explains the figures and why SEC data couldn't give them.
 
 ### 6.3 Analytics section (v1: metrics 1–5)
 
