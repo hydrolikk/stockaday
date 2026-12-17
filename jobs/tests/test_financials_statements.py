@@ -6,6 +6,7 @@ from datetime import date
 
 import pytest
 
+from jobs.financials import ratios as rt
 from jobs.financials import statements as st
 from jobs.tests import fin_fixtures as fx
 
@@ -236,6 +237,22 @@ def test_derived_items() -> None:
     assert items["gross_profit"].source["derived"] == "revenue − cost_of_revenue"
 
 
+def test_operating_income_from_total_costs_when_not_tagged() -> None:
+    """PJT: no OperatingIncomeLoss line, only Revenues and CostsAndExpenses."""
+    items = st.build_items(*lookups(
+        dict(revenue=1200, costs_and_expenses=1000),
+        dict(receivables=300),
+        {},
+    ))  # fmt: skip
+    assert items["operating_income"].value == 200
+    assert items["operating_income"].source["note"] == "revenue minus total costs and expenses"
+    assert items["receivables"].value == 300
+    tagged = st.build_items(
+        *lookups(dict(revenue=1200, costs_and_expenses=1000, operating_income=150), {}, {})
+    )
+    assert tagged["operating_income"].value == 150  # the tag wins
+
+
 def test_interest_income_is_not_an_expense_and_long_term_debt_may_include_current() -> None:
     items = st.build_items(*lookups(
         dict(interest_net_nonoperating=4), dict(long_term_debt_total=40), {}))  # fmt: skip
@@ -253,3 +270,17 @@ def test_interest_income_is_not_an_expense_and_long_term_debt_may_include_curren
 def test_debt(balances: dict[str, float], debt: float) -> None:
     items = st.build_items(*lookups({}, balances, {}))
     assert items["debt"].value == debt
+
+
+def test_pjt_operating_income_and_receivables_on_an_unclassified_sheet() -> None:
+    """PJT (advisory bank): no OperatingIncomeLoss, receivables tagged AccountsReceivableNet."""
+    fy = next(s for s in fx.statements("pjt") if s.kind == "FY" and s.fiscal_year == 2025)
+    v = fy.values()
+    assert v["operating_income"] == pytest.approx(v["revenue"] - 1_370_752_000, rel=1e-6)
+    assert v["operating_income"] == pytest.approx(v["pretax_income"])  # no debt, no other income
+    assert fy.sources()["operating_income"]["derived"] == "revenue − CostsAndExpenses"
+    assert fy.sources()["receivables"]["tag"] == "us-gaap:AccountsReceivableNet"
+    out = rt.compute(v)
+    assert out["operating_margin"].value == pytest.approx(0.2001, abs=1e-3)
+    assert out["days_sales"].status == "ok"
+    assert out["current_ratio"].reason == "unclassified"

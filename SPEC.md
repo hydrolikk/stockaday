@@ -604,7 +604,7 @@ The table gives each item's main tags. `jobs/financials/concepts.py` is the auth
 | `revenue` | flow | `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax`, `RevenueFromContractWithCustomerIncludingAssessedTax`, `SalesRevenueNet` |
 | `cost_of_revenue` | flow | `CostOfRevenue`, `CostOfGoodsAndServicesSold`, `CostOfGoodsSold` |
 | `gross_profit` | flow | `GrossProfit`; else `revenue − cost_of_revenue` |
-| `operating_income` | flow | `OperatingIncomeLoss` |
+| `operating_income` | flow | `OperatingIncomeLoss`; else `revenue − CostsAndExpenses`, flagged "revenue minus total costs and expenses" (firms with no operating-income line, such as advisory banks) |
 | `interest_expense` | flow | `InterestExpense`, `InterestExpenseNonoperating`, `InterestExpenseDebt`, `InterestAndDebtExpense` |
 | `pretax_income` | flow | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest`, `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments` |
 | `income_tax` | flow | `IncomeTaxExpenseBenefit` |
@@ -615,7 +615,7 @@ The table gives each item's main tags. `jobs/financials/concepts.py` is the auth
 | `current_assets` | balance | `AssetsCurrent` |
 | `cash` | balance | `CashAndCashEquivalentsAtCarryingValue`, `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents` |
 | `short_term_investments` | balance | `ShortTermInvestments`, `MarketableSecuritiesCurrent`, `AvailableForSaleSecuritiesDebtSecuritiesCurrent`; 0 if none |
-| `receivables` | balance | `AccountsReceivableNetCurrent`, `ReceivablesNetCurrent` |
+| `receivables` | balance | `AccountsReceivableNetCurrent`, `ReceivablesNetCurrent`; else `AccountsReceivableNet` (unclassified balance sheets) |
 | `inventory` | balance | `InventoryNet` |
 | `total_liabilities` | balance | `Liabilities`; else `LiabilitiesAndStockholdersEquity − StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` |
 | `current_liabilities` | balance | `LiabilitiesCurrent` |
@@ -683,7 +683,7 @@ The table gives each item's main tags. `jobs/financials/concepts.py` is the auth
 1. Foreign filer → the whole subsection "n/a".
 2. No fiscal year found → the subsection shows "Financial statements not available".
 3. Latest 10-K filed more than 15 months ago → values shown with a "stale" badge.
-4. Unclassified balance sheet (neither `current_assets` nor `current_liabilities` reported, as for most banks, insurers and brokers) → liquidity ratios, DSO, DIO, DPO and the cash conversion cycle show "n/a". The tooltip says: "This company doesn't split its balance sheet into current and non-current items (common for banks and insurers)."
+4. Unclassified balance sheet (neither `current_assets` nor `current_liabilities` reported, as for most banks, insurers and brokers) → liquidity ratios, DIO, DPO and the cash conversion cycle show "n/a". DSO is still computed when receivables are reported, as receivables turnover is. The tooltip says: "This company doesn't split its balance sheet into current and non-current items (common for banks and insurers)."
 5. An input is missing → "n/a", and the tooltip names the missing item ("Inventory not reported").
 6. Denominator ≤ 0 → "n/m" (book value per share is a value, not a ratio to equity: negative equity shows a negative book value), with a reason: "negative equity", "no revenue", "no interest expense" or "no inventory". A negative numerator is fine: a loss gives a negative margin.
 
