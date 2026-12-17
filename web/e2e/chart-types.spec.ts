@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { dots, login, selectRange } from "./helpers";
+import { dots, login, selectChartType, selectRange } from "./helpers";
 
 // Chart views (SPEC §5.3): line, gain/loss and candlesticks, picked with a button group.
 test.describe("chart types", () => {
@@ -8,12 +8,34 @@ test.describe("chart types", () => {
   test("three views; the pick is kept for the next page", async ({ page }, info) => {
     const chart = page.getByTestId("price-chart");
     const types = page.getByRole("group", { name: "Chart type" });
+    const toggle = page.getByTestId("chart-type-toggle");
+    const phone = await toggle.isVisible();
+    if (phone) {
+      // Phones: one button with the current view; the views open as a menu.
+      await expect(toggle).toHaveAccessibleName("Chart type: Line");
+      await expect(types).toBeHidden();
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    }
     await expect(types.getByRole("button")).toHaveText(["Line", "Gain/loss", "Candles"]);
     await expect(types.getByRole("button", { name: "Line" })).toHaveAttribute("aria-pressed", "true");
+    if (phone) {
+      await page.screenshot({
+        path: `e2e/screenshots/chart-type-menu-${info.project.name}.png`,
+        clip: (await page.locator("section", { has: chart }).boundingBox())!,
+      });
+      await page.keyboard.press("Escape");
+      await expect(types).toBeHidden();
+      await expect(toggle).toBeFocused();
+    }
     await expect(chart).toHaveAttribute("data-chart-type", "line");
 
-    await types.getByRole("button", { name: "Gain/loss" }).click();
+    await selectChartType(page, "Gain/loss");
     await expect(chart).toHaveAttribute("data-chart-type", "gainloss");
+    if (phone) {
+      await expect(types).toBeHidden(); // picking closes the menu
+      await expect(toggle).toHaveAccessibleName("Chart type: Gain/loss");
+    }
     await page.mouse.move(0, 0);
     await page.getByTestId("price-chart").locator("canvas").first().waitFor();
     await page.screenshot({
@@ -21,7 +43,7 @@ test.describe("chart types", () => {
       clip: (await page.locator("section", { has: chart }).boundingBox())!,
     });
 
-    await types.getByRole("button", { name: "Candles" }).click();
+    await selectChartType(page, "Candles");
     await expect(chart).toHaveAttribute("data-chart-type", "candles");
     await selectRange(page, "1M");
     // The readout shows the last session's open, high and low (fixed in the seed).
@@ -36,7 +58,35 @@ test.describe("chart types", () => {
 
     await page.reload();
     await expect(chart).toHaveAttribute("data-chart-type", "candles");
-    await types.getByRole("button", { name: "Line" }).click();
+    await selectChartType(page, "Line");
+    await expect(chart).toHaveAttribute("data-chart-type", "line");
     await expect(page.getByTestId("readout-ohlc")).toHaveCount(0);
+  });
+
+  test("phones: time ranges in one row under the chart; wide screens: above it", async ({ page }, info) => {
+    const chart = page.getByTestId("price-chart");
+    const ranges = page.getByTestId("time-ranges");
+    const c = (await chart.boundingBox())!;
+    const buttons = ranges.getByRole("button");
+    await expect(buttons).toHaveCount(7);
+    const boxes = await Promise.all((await buttons.all()).map((b) => b.boundingBox()));
+    const tops = new Set(boxes.map((b) => Math.round(b!.y)));
+    expect(tops.size).toBe(1); // a single row
+    const r = (await ranges.boundingBox())!;
+    if (info.project.name === "phone") {
+      expect(r.y).toBeGreaterThan(c.y + c.height - 1);
+      for (const b of boxes) expect(b!.height).toBeGreaterThanOrEqual(40);
+      const legend = page.getByTestId("chart-legend");
+      await expect(legend.getByText("Volume spike", { exact: true })).toBeHidden();
+      await expect(legend.getByText("Spike", { exact: true })).toBeVisible();
+      await page.mouse.move(0, 0);
+      await page.screenshot({
+        path: `e2e/screenshots/chart-phone-layout-${info.project.name}.png`,
+        clip: (await page.locator("section", { has: chart }).boundingBox())!,
+      });
+    } else {
+      expect(r.y + r.height).toBeLessThan(c.y);
+      await expect(page.getByTestId("chart-type-toggle")).toBeHidden();
+    }
   });
 });

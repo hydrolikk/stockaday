@@ -7,10 +7,11 @@ import {
   type IChartApi, type ISeriesApi, type MouseEventParams, type Time,
 } from "lightweight-charts";
 import { EventDots, type DotColors } from "@/components/chart/eventDots";
+import { ChartTypePicker } from "@/components/ChartTypePicker";
 import { EventPopover, type PopoverState } from "@/components/EventPopover";
 import { spikeTimes } from "@/lib/analytics";
 import {
-  CHART_TYPES, CHART_TYPE_HELP, CHART_TYPE_LABELS, type ChartType, DEFAULT_CHART_TYPE, candles,
+  type ChartType, DEFAULT_CHART_TYPE, candles,
   dotAnchors, isChartType,
 } from "@/lib/chartTypes";
 import { type ChartEvent, eventsAt, groupEvents, nearestDot } from "@/lib/events";
@@ -248,39 +249,27 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   const shown = hover ?? slice.points[slice.points.length - 1] ?? null;
 
   return (
-    <section className="card section" aria-labelledby="chart-title">
+    <section className={`card section ${styles.card}`} aria-labelledby="chart-title">
       <div className={styles.toolbar}>
-        <h2 id="chart-title" className="section-title" style={{ margin: 0 }}>
-          Price <span className="visually-hidden">history of {ticker}</span>
-        </h2>
-        <div className={styles.controls}>
-          <div role="group" aria-label="Chart type" className={styles.ranges} data-testid="chart-types">
-            {CHART_TYPES.map((t) => (
-              <button
-                key={t}
-                type="button"
-                className={styles.range}
-                aria-pressed={t === chartType}
-                title={CHART_TYPE_HELP[t]}
-                onClick={() => setChartType(t)}
-              >
-                {CHART_TYPE_LABELS[t]}
-              </button>
-            ))}
-          </div>
-          <div role="group" aria-label="Time range" className={styles.ranges}>
-            {RANGES.map((r) => (
-              <button
-                key={r}
-                type="button"
-                className={styles.range}
-                aria-pressed={r === range}
-                onClick={() => setRange(r)}
-              >
-                {RANGE_LABELS[r]}
-              </button>
-            ))}
-          </div>
+        <div className={styles.head}>
+          <h2 id="chart-title" className="section-title" style={{ margin: 0 }}>
+            Price <span className="visually-hidden">history of {ticker}</span>
+          </h2>
+          <ChartTypePicker value={chartType} onChange={setChartType} />
+        </div>
+        {/* On phones this row moves under the chart (CSS order), next to the thumb. */}
+        <div role="group" aria-label="Time range" className={`${styles.ranges} ${styles.timeRanges}`} data-testid="time-ranges">
+          {RANGES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              className={styles.range}
+              aria-pressed={r === range}
+              onClick={() => setRange(r)}
+            >
+              {RANGE_LABELS[r]}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -359,7 +348,8 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
         </span>
         {ticks.length > 0 && (
           <span className={styles.legendItem} data-testid="spike-legend">
-            <span className={styles.legendSpike} aria-hidden="true" /> Volume spike
+            <span className={styles.legendSpike} aria-hidden="true" />{" "}
+            <span className={styles.wideOnly}>Volume spike</span><span className={styles.narrowOnly}>Spike</span>
           </span>
         )}
       </p>
