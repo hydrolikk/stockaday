@@ -243,10 +243,10 @@ INSERT INTO stock_of_the_day (pick_date, security_id, method) VALUES
 INSERT INTO stock_summaries (security_id, written_on, as_of_session, business, recent, model,
                              inputs, input_tokens, output_tokens) VALUES
   (1, '2026-12-11', '2026-12-10',
-   'Example text for the test site. The company makes and sells drinks concentrates to bottlers'
-   || ' around the world, who package the finished drinks and sell them to shops and restaurants.',
-   'Example text for the test site. The stock rose more than its sector over the past month,'
-   || ' after an earnings release in late October and a management change in November;'
-   || ' headlines point to steady demand.',
+   'Example text for the test site. The company sells drinks concentrates to bottlers around'
+   || ' the world, who sell the finished drinks to shops and restaurants.',
+   'Example text for the test site. The stock rose 8% over the past month, more than its sector.'
+   || E'\nAn earnings release in late October beat expectations, headlines say.'
+   || E'\nA management change followed in November.',
    'claude-opus-5-5', '{}', 3000, 300);
 

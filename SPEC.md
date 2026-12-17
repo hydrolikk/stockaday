@@ -432,7 +432,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
      - Lists each event's title, date and time (in New York time, labelled "ET"), source and an external link that opens in a new tab.
      - On screens narrower than 640 px it becomes a bottom sheet, a panel that slides up from the bottom.
    - Red dots exist only within the news history window, about 1 year back plus forward accumulation. The chart notes "News available from <date>": the session of the stock's earliest stored headline. This is not the date the job asked from, since Finnhub's free history (about 360 days, moving forward daily) can start later. If the stock has no headline yet, the date the job asked from is shown.
-4. **`StockSummary`** (M10, §6.5): "At a glance", two short AI-written paragraphs: what the company does, and what has moved the stock lately ("Lately").
+4. **`StockSummary`** (M10, §6.5): "At a glance", in two columns on desktop and stacked on phones: "What it does" (one or two sentences) and "Lately" (two or three bullet points, one per stored line). Text at 0.9rem, like the rest of the page's secondary text.
    - A note under them says it was written by AI (Claude), on which date, from what, with prices to which session, and that it may contain mistakes and is not investment advice.
    - Shown only when a summary was written within 30 days of the stock's latest price; in practice the stocks that were picked recently. Otherwise the section is absent.
 5. **`KeyStats`:** a grid of market cap, P/E (TTM), latest volume, average volume (3 months), 52-week high and low, and sector.
@@ -731,11 +731,12 @@ Two short paragraphs on the stock page (§5.3), written by Claude for the stock 
 - The business section of the latest annual report: "Item 1. Business" of a 10-K, or "Item 4. Information on the Company" of a 20-F. It is fetched from sec.gov through the shared SEC client, converted to text (hidden inline-XBRL text dropped), and cut to 12,000 characters at a line end. The table of contents also names the item, so the longest stretch from the item's heading to the next item's heading is taken. A 40-F, or a document where the section is not found, gives no business text; the summary is still written, from the name and industry.
 
 **Request** (`jobs/summary/service.py`): model `claude-opus-5-5`, effort `medium`, a JSON schema with two strings (`business`, `recent`), and the server-side fallback for policy declines. The system prompt asks for:
-- `business`: two or three sentences on products or services, customers and where it operates.
-- `recent`: three to five sentences on what has moved the stock lately, comparing it with its sector and the S&P 500 and linking moves to the filings and headlines given, with the period named.
-- Rules: use only the facts given; attribute what headlines say and claim nothing beyond them; say so when the data does not explain a move; no advice, recommendations, targets or forecasts; no numbers beyond those given; plain text.
+- Brevity first: many readers are on a phone.
+- `business`: one or two sentences, at most 40 words, on products or services and customers or markets.
+- `recent`: an array of two or three points, most important first, each one sentence of at most 30 words. The first compares the stock with its sector and the S&P 500 over the most telling period; the others name the main drivers from the filings and headlines given, with when they happened. Stored one point per line; extra points are dropped, and an empty field is an error.
+- Rules: use only the facts given; attribute what headlines say and claim nothing beyond them; say so when the data does not explain a move; at most two numbers per point, none beyond those given; no advice, recommendations, targets or forecasts; plain text.
 
-**Storage and reuse:** one `stock_summaries` row per stock and UTC day, with the model, the token counts and what it was written from (`inputs`: headline ids, the annual report's accession number). A summary written in the last 3 days is reused, so the pick guard and a rerun cost nothing. `--tickers` writes new ones for any stock; `--dry-run` prints the prompt without calling the API.
+**Storage and reuse:** one `stock_summaries` row per stock and UTC day, with the model, the token counts and what it was written from (`inputs`: headline ids, the annual report's accession number). A summary written in the last 3 days is reused, so the pick guard and a rerun cost nothing. `--tickers` writes new ones for any stock; `--dry-run` prints the prompt without calling the API. The `summary.yml` workflow (run by hand, with a list of tickers) does the same in production, then revalidates the site.
 
 **Failures:** a refusal, an API error or a cut-off reply stores nothing for that stock; the step records it (`partial`) and the page simply has no summary. A failed 10-K download only drops the business text.
 
