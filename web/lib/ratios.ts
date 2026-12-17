@@ -22,6 +22,26 @@ export const RATIO_IDS = RATIO_GROUPS.flatMap((g) => g.ratios.map((r) => r.id));
 const ITEM_LABELS = new Map(STATEMENT_ITEMS.map((i) => [i.id, i.label]));
 const RATIO_DEFS = new Map(RATIO_GROUPS.flatMap((g) => g.ratios.map((r) => [r.id, r] as const)));
 
+/**
+ * The groups and ratios to show for one stock: a ratio with no value in any period ("n/a"
+ * everywhere) is left out, and so is a group left empty. "n/m" counts as a value: it says
+ * something (for example negative equity). Also returns the labels of the ratios left out.
+ */
+export function shownGroups(values: Record<string, Cell[]> | undefined): {
+  groups: RatioGroup[]; hidden: string[];
+} {
+  const hidden: string[] = [];
+  const groups = RATIO_GROUPS.map((g) => ({
+    ...g,
+    ratios: g.ratios.filter((r) => {
+      const keep = (values?.[r.id] ?? []).some((c) => c[1] !== "na");
+      if (!keep) hidden.push(r.label);
+      return keep;
+    }),
+  })).filter((g) => g.ratios.length > 0);
+  return { groups, hidden };
+}
+
 export function ratioDef(id: string): RatioDef {
   const d = RATIO_DEFS.get(id);
   if (!d) throw new Error(`unknown ratio ${id}`);

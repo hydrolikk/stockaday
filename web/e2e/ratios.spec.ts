@@ -73,11 +73,13 @@ test.describe("M9: financial ratios", () => {
 
   test("BRK.B: an insurer with several share classes; FRGN: a foreign filer", async ({ page }, info) => {
     await login(page, "/stock/BRK.B");
-    const current = page.getByTestId("ratio-current_ratio").locator("td").first();
-    await expect(current).toHaveText("n/a");
-    await expect(current).toHaveAttribute("title", /does not separate current from long-term/);
-    const bvps = page.getByTestId("ratio-book_value_per_share").locator("td").first();
-    await expect(bvps).toHaveAttribute("title", /several share classes/);
+    // Ratios with no value in any column are left out, and named under the table.
+    await expect(page.getByTestId("ratio-current_ratio")).toHaveCount(0);
+    await expect(page.getByTestId("ratio-book_value_per_share")).toHaveCount(0);
+    await expect(page.getByTestId("ratios-liquidity")).toHaveCount(0);
+    await expect(page.getByTestId("ratios-hidden")).toContainText("Not shown, as BRK.B has no value for them:");
+    await expect(page.getByTestId("ratios-hidden")).toContainText("Current ratio");
+    await expect(page.getByTestId("ratios-hidden")).toContainText("Book value per share");
     await expect(page.getByTestId("ratio-roe").locator("td").first()).toHaveText("13.7%");
     await page.getByTestId("card-ratios").scrollIntoViewIfNeeded();
     await page.getByTestId("card-ratios").screenshot({ path: `e2e/screenshots/m9-brk-b-${info.project.name}.png` });

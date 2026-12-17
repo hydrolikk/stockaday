@@ -700,6 +700,7 @@ The table gives each item's main tags. `jobs/financials/concepts.py` is the auth
   - Rows are ratios.
   - Columns are newest first: "Latest (TTM)" when present, then FY0 back to FY−3, then "Sector median". The sector median cell's tooltip shows the stock's percentile.
   - The five groups share one table, so the columns line up; each group has a heading row.
+  - A ratio that is "n/a" in every period is left out, to keep the table readable, and a group left empty goes too. A line under the table names the ratios left out ("Not shown, as <ticker> has no value for them: …"). A ratio with at least one value, or "n/m" anywhere, stays, with "n/a" in its empty cells.
 - **Formats:**
   - Margins, returns and rates: percent, 1 decimal.
   - Turnovers and coverage: `1.23×`.
