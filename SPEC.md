@@ -529,6 +529,29 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   (checkout and portal apply synthetic events) exist for e2e only and are refused when `VERCEL`
   is set.
 
+### 5.7 Weekly blog
+Weekly articles for readers and search engines, built from data only this site has.
+- **Draft.** `python -m jobs.blog` runs in the `Weekly` workflow (Sunday 03:00 UTC, after
+  `compact`). It gathers the trading week that ended on or before the run date
+  (`jobs/blog/facts.py`): the S&P 500 and each sector over the week, the week's stocks of the day
+  (the change since each pick date, the summary's moves against sector and market, key stats,
+  analytics, the week's filings and headlines), and the five biggest gainers and decliners among
+  companies worth $2 billion or more, with up to three headlines each. Claude writes a 600–900
+  word article from those facts only, through the same single Claude client as the summary
+  (`jobs/summary/service.py`, `ClaudeJson`). Headlines are titles only; no article text (§1); no
+  advice. The reply is cleaned to the site's Markdown subset (links only to the stocks in the
+  facts) and stored in `blog_posts` (migration 0012) as a **draft**: one per week; `--force`
+  writes it again unless it is published. Without `ANTHROPIC_API_KEY` the job does nothing.
+- **Review.** `/admin/articles` lists drafts first; `/admin/articles/<id>` edits the title,
+  address (slug), summary and body (Markdown), with a preview of the saved version, and saves,
+  publishes, unpublishes or deletes. "New article" starts a hand-written one. Writes go through
+  `web_app`; every action checks the admin again.
+- **Read.** `/blog` and `/blog/<slug>` show published articles to everyone, free visitors
+  included (drafts are 404), with page metadata and schema.org `Article` data. The Markdown subset
+  (`web/lib/markdown.tsx`: `##` headings, paragraphs, `-` lists, bold, italic, links to our pages
+  or https) is rendered as React elements, never raw HTML. AI-drafted articles say so under the
+  text, with the disclaimer.
+
 ---
 
 ## 6. Analytics definitions (exact formulas)
@@ -1073,6 +1096,18 @@ Two short paragraphs on the stock page (§5.3), written by Claude for the stock 
      invite → checkout → member → cancel → free; an admin grants free access; `/admin` is 404 for
      others.
   3. Screenshots on desktop and phone: paywall, pricing, account (waiting and member), admin.
+
+### M14 — Weekly blog
+- **Build:** §5.7: migration 0012, `jobs.blog` in the `Weekly` workflow, `/blog`,
+  `/blog/<slug>`, `/admin/articles`.
+- **Acceptance:**
+  1. Tests, without network: the week's facts (sessions, sector and market moves, picks, movers
+     over $2 billion, the week's headlines only); one draft a week, `--force`, never over a
+     published article; a failed reply stores nothing; the reply cleaner; the Markdown renderer
+     never outputs HTML or unsafe links.
+  2. e2e: free visitors read a published article and never a draft; an admin opens the weekly
+     draft; an admin writes, publishes, unpublishes and deletes an article.
+  3. Screenshots on desktop and phone: the blog, an article, the editor.
 
 ---
 

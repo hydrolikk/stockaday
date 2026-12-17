@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isDemo } from "@/lib/demo";
 import { getViewer } from "@/lib/viewer";
 import { SearchBox } from "./SearchBox";
 import styles from "./SiteHeader.module.css";
@@ -17,6 +18,7 @@ export async function SiteHeader() {
           ) : (
             <Link href="/pricing" className={styles.upgrade}>Unlock every stock</Link>
           )}
+          {!isDemo() && <Link href="/blog">Blog</Link>}
           {v.admin && <Link href="/admin">Admin</Link>}
           {v.accounts && (v.user ? (
             <Link href="/account" data-testid="account-link">Account</Link>

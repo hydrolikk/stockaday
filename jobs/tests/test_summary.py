@@ -273,16 +273,18 @@ def fake_response(stop: str, text: str = "") -> SimpleNamespace:
 
 
 def claude_writer(resp: SimpleNamespace, calls: list[dict[str, Any]]) -> service.ClaudeWriter:
-    w = service.ClaudeWriter.__new__(service.ClaudeWriter)
-    w.model = service.MODEL
+    claude = service.ClaudeJson.__new__(service.ClaudeJson)
+    claude.model = service.MODEL
 
     def create(**kw: Any) -> SimpleNamespace:
         calls.append(kw)
         return resp
 
-    w.client = SimpleNamespace(  # type: ignore[assignment]
+    claude.client = SimpleNamespace(  # type: ignore[assignment]
         beta=SimpleNamespace(messages=SimpleNamespace(create=create))
     )
+    w = service.ClaudeWriter.__new__(service.ClaudeWriter)
+    w.claude = claude
     return w
 
 

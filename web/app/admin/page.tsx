@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { isAdminEmail, isPaying, planLabel } from "@/lib/access";
+import { allPosts } from "@/lib/adminBlog";
 import { dataFreshness, jobHealth, listInvites, listUsers, userCounts } from "@/lib/admin";
 import { formatDate } from "@/lib/format";
 import { getViewer, signupsOpen } from "@/lib/viewer";
@@ -38,9 +40,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const v = await getViewer();
   if (!v.admin) notFound();
   const q = ((await searchParams).q ?? "").slice(0, 100);
-  const [counts, open, invites, users, jobs, fresh] = await Promise.all([
-    userCounts(), signupsOpen(), listInvites(), listUsers(q), jobHealth(), dataFreshness(),
+  const [counts, open, invites, users, jobs, fresh, posts] = await Promise.all([
+    userCounts(), signupsOpen(), listInvites(), listUsers(q), jobHealth(), dataFreshness(), allPosts(),
   ]);
+  const drafts = posts.filter((p) => p.status === "draft").length;
   const tiles: [string, number][] = [
     ["Accounts", counts.total], ["Paying members", counts.paying], ["Free access", counts.free_access],
     ["Waiting approval", counts.waiting], ["New this week", counts.new_7d],
@@ -49,8 +52,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <>
       <SiteHeader />
       <main className="container">
-        <h1 className={styles.heading}>Admin</h1>
-        <p className={`muted ${styles.sub}`}>Accounts, invitations and the nightly data.</p>
+        <div className={styles.titleRow}>
+          <h1 className={styles.heading}>Admin</h1>
+          <Link href="/admin/articles" className={styles.primary}>Articles{drafts ? ` (${drafts} draft${drafts > 1 ? "s" : ""})` : ""}</Link>
+        </div>
+        <p className={`muted ${styles.sub}`}>Accounts, invitations, articles and the nightly data.</p>
 
         <div className={styles.tiles} data-testid="admin-counts">
           {tiles.map(([label, n]) => (

@@ -284,3 +284,22 @@ INSERT INTO app_users (user_id, email, name, approved, stripe_customer_id, subsc
   subscription_status, current_period_end, created_at, last_seen_at) VALUES
   ('fake:payer@example.com', 'payer@example.com', 'Payer', true, 'cus_seed_payer', 'sub_seed_payer',
    'active', '2027-01-05 00:00+00', '2026-12-05 12:00+00', '2026-12-11 18:00+00');
+
+-- The blog (SPEC §5.7): one published article and this week's generated draft. Fake text.
+INSERT INTO blog_posts (slug, title, summary, body, status, week_start, week_end, tickers, model,
+  created_at, updated_at, published_at) VALUES
+  ('staples-steady-as-banks-wobble-2026-12-04', 'Staples steady as banks wobble',
+   'Coca-Cola held its ground in a week when financials slipped and the S&P 500 barely moved.',
+   E'A quiet week for the market hid some sharp moves underneath.\n\n'
+   '## The stocks of the day\n'
+   '[The Coca-Cola Company](/stock/KO) rose **2.1%** after its pick, ahead of its sector and the S&P 500. '
+   'Headlines pointed to steady demand.\n\n'
+   '## Sectors\n- Consumer staples led\n- Financials lagged\n\n'
+   '## What to watch\nAn 8-K filed on Thursday names a shareholder meeting next month.',
+   'published', '2026-11-30', '2026-12-04', '{KO}', 'claude-e2e',
+   '2026-12-06 03:10+00', '2026-12-06 09:00+00', '2026-12-06 09:00+00'),
+  ('miners-slide-as-oil-firms-2026-12-11', 'Miners slide as oil firms',
+   'A draft nobody has reviewed yet.',
+   E'Draft opening paragraph.\n\n## The stocks of the day\n[Berkshire Hathaway](/stock/BRK.B) was flat.',
+   'draft', '2026-12-07', '2026-12-11', '{BRK.B}', 'claude-e2e',
+   '2026-12-13 03:10+00', '2026-12-13 03:10+00', NULL);
