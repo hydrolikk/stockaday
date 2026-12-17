@@ -1,13 +1,21 @@
 import { neonAuth } from "@/lib/neonAuth";
+import { authLimit, hit, tooManyResponse } from "@/lib/rateLimit";
 
 // Neon Auth's endpoints (sign-up, sign-in, sessions), proxied through our own origin so its
-// cookies are first-party (SPEC §5.6).
+// cookies are first-party (SPEC §5.6). Every POST that checks a password or sends or checks an
+// emailed code counts against the per-IP auth limit.
+const LIMITED = /\/(sign-in|sign-up|email-otp|forget-password|request-password-reset|reset-password|send-verification-email|verify-email)(\/|$)/;
+
 type Ctx = { params: Promise<{ path: string[] }> };
 
 function handle(method: "GET" | "POST" | "PUT" | "DELETE" | "PATCH") {
-  return (request: Request, ctx: Ctx) => {
+  return async (request: Request, ctx: Ctx) => {
     if (!process.env.NEON_AUTH_BASE_URL) {
       return Response.json({ error: "Accounts are not set up." }, { status: 404 });
+    }
+    if (method === "POST" && LIMITED.test(new URL(request.url).pathname)) {
+      const verdict = await hit(authLimit(), request.headers);
+      if (!verdict.ok) return tooManyResponse(verdict);
     }
     return neonAuth().handler()[method](request, ctx);
   };

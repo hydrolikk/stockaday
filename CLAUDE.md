@@ -50,7 +50,7 @@ uv run --project jobs python -m jobs.demo              # public demo: simulated 
 
 ## Rules
 - Run every command from the repo root (`python -m jobs.x` imports `jobs` from there).
-- The website reads market data only via the read-only role (`web/lib/db.ts`). Its only writes are the account tables (SPEC §5.6), via the `web_app` role (`web/lib/accountsDb.ts`). It never calls Yahoo, SEC, Finnhub or Nasdaq; it calls only Neon Auth and Stripe, for accounts.
+- The website reads market data only via the read-only role (`web/lib/db.ts`). Its only writes are the account tables, blog posts and rate limits (SPEC §5.6), via the `web_app` role (`web/lib/accountsDb.ts`). It never calls Yahoo, SEC, Finnhub or Nasdaq; it calls only Neon Auth and Stripe, for accounts, and Sentry for errors (off without a DSN, never with personal data).
 - Only `jobs/providers/yahoo.py` imports `yfinance`; only `jobs/providers/finnhub.py` talks to Finnhub. Everything else uses the `PriceProvider` / `NewsProvider` interfaces.
 - `yfinance` is pinned to an exact version. Always pass `auto_adjust=False, actions=True`. Upgrade only after `pytest -m live` passes.
 - All SEC requests go through the shared client (≤ 5 req/s, `User-Agent` from `SEC_USER_AGENT`).
@@ -62,5 +62,6 @@ uv run --project jobs python -m jobs.demo              # public demo: simulated 
 - Timestamps are `timestamptz` in UTC. Session dates are America/New_York trading days (SPEC §6.1). Pick dates are UTC dates.
 - The fallback-pick hash exists in Python and TypeScript. Change both together and keep `shared/fallback_vectors.json` passing in both test suites.
 - The repo is public: e2e tests and committed screenshots use fake seeded prices (`web/e2e/seed.sql`), never real market data.
+- The legal pages (SPEC §5.8) must match what the code does: a new service, cookie or data store updates `/privacy` in the same change. Operator details come from env vars, never the repo.
 - Never commit `.env` or any secret. Add new variables to `.env.example`.
 - A milestone is done when all tests pass (show the output), UI work has desktop and phone screenshots, and the work is committed.

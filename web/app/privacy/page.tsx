@@ -1,0 +1,101 @@
+import type { Metadata } from "next";
+import { Contact, LegalPage } from "@/components/LegalPage";
+import { legalInfo } from "@/lib/legal";
+
+export const metadata: Metadata = {
+  title: "Privacy policy",
+  description: "What Ticker of the Day collects, why, who processes it and how long it is kept.",
+  alternates: { canonical: "/privacy" },
+};
+
+// SPEC §5.8. Keep this page true to what the code does: when a new service or cookie is added,
+// update it in the same change.
+export default function Privacy() {
+  const { operator } = legalInfo();
+  return (
+    <LegalPage
+      title="Privacy policy"
+      intro={
+        <p>
+          This policy explains what personal data Ticker of the Day collects, why, and what you can
+          do about it. The site is run by {operator}, who is responsible for this data. We collect as
+          little as we can, we do not sell it, and we do not show ads.
+        </p>
+      }
+    >
+      <h2>What we collect</h2>
+      <ul>
+        <li><strong>Your account:</strong> email address, the name you give (optional), and your
+          password, which is stored only as a secure hash by our login provider. We also keep when
+          the account was created, when you last visited and whether your email is confirmed.</li>
+        <li><strong>Your membership:</strong> plan, status and renewal date, and the customer and
+          subscription IDs that Stripe gives us. Card details go straight to Stripe; we never see
+          or store them.</li>
+        <li><strong>Usage statistics:</strong> pages viewed, referrer, country, browser and device
+          type, counted by Vercel Web Analytics without cookies and without identifying you.</li>
+        <li><strong>Error reports:</strong> when the site breaks, a report of the error with the page
+          address, browser and device type. Reports are set up not to include your IP address,
+          cookies or account details.</li>
+        <li><strong>Abuse protection:</strong> to limit repeated sign-in and search attempts, we keep
+          a one-way hash of your IP address and a counter for a few minutes. The hash cannot be
+          turned back into the address, and it is deleted within a day.</li>
+        <li><strong>Emails you send us</strong>, if you write to us.</li>
+      </ul>
+
+      <h2>Why we use it</h2>
+      <ul>
+        <li>To run your account and membership: signing in, confirming your email, password resets,
+          billing (performing our contract with you).</li>
+        <li>To keep the site working and secure: error reports and rate limits (our legitimate
+          interest in a reliable, safe service).</li>
+        <li>To understand which pages are useful, in aggregate (legitimate interest).</li>
+        <li>To meet legal duties, such as keeping billing records.</li>
+      </ul>
+
+      <h2>Cookies</h2>
+      <p>
+        We use only cookies the site needs: a sign-in cookie that keeps you logged in, and, while
+        the site is in private testing, a cookie for the access password. No advertising or
+        tracking cookies, and no third-party trackers.
+      </p>
+
+      <h2>Who processes it for us</h2>
+      <ul>
+        <li><strong>Neon</strong>: our database and login service (accounts, passwords, sessions,
+          and the emails with sign-in and reset codes).</li>
+        <li><strong>Stripe</strong>: payments and invoices.</li>
+        <li><strong>Vercel</strong>: hosting and page-view statistics.</li>
+        <li><strong>Sentry</strong>: error reports.</li>
+      </ul>
+      <p>
+        They act on our instructions and may process data in the United States and other countries,
+        under safeguards such as standard contractual clauses. We share data with no one else,
+        unless the law requires it.
+      </p>
+
+      <h2>How long we keep it</h2>
+      <ul>
+        <li>Account data: until you ask us to delete the account.</li>
+        <li>Billing records: as long as tax law requires (often 6 to 10 years), at Stripe.</li>
+        <li>Error reports: up to 90 days. Rate-limit hashes: less than a day.</li>
+      </ul>
+
+      <h2>Your rights</h2>
+      <p>
+        Depending on where you live (for example under the GDPR in Europe, the UK GDPR, Canada&rsquo;s
+        privacy laws or California&rsquo;s CCPA), you may ask to see, correct, export or delete your
+        data, object to or restrict its use, and withdraw consent. Write to <Contact /> and we will
+        answer within 30 days. You may also complain to your data protection authority.
+      </p>
+
+      <h2>Children</h2>
+      <p>The site is not meant for anyone under 18, and we do not knowingly collect their data.</p>
+
+      <h2>Changes</h2>
+      <p>
+        If we change this policy, the date at the top changes too. We will email members about any
+        important change.
+      </p>
+    </LegalPage>
+  );
+}

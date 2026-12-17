@@ -8,7 +8,9 @@ import { getViewer } from "@/lib/viewer";
 import styles from "../login/login.module.css";
 import { AuthForm } from "./AuthForm";
 
-export async function AuthPage({ mode, nextParam }: { mode: "sign-in" | "sign-up"; nextParam?: string }) {
+export async function AuthPage({ mode, nextParam, notice }: {
+  mode: "sign-in" | "sign-up"; nextParam?: string; notice?: string;
+}) {
   const v = await getViewer();
   const next = safeNextPath(nextParam ?? "/account");
   if (!v.accounts) redirect("/");
@@ -26,7 +28,15 @@ export async function AuthPage({ mode, nextParam }: { mode: "sign-in" | "sign-up
               ? "Welcome back."
               : "An account is free. A membership unlocks every stock."}
           </p>
+          {notice && <p className={styles.notice} data-testid="flash">{notice}</p>}
           <AuthForm mode={mode} next={next} fake={fakeAuth()} />
+          {mode === "sign-up" && (
+            <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+              By creating an account you agree to the <Link href="/terms">terms</Link> and
+              the <Link href="/privacy">privacy policy</Link>. Nothing here is investment
+              advice: <Link href="/disclaimer">read the disclaimer</Link>.
+            </p>
+          )}
           <p className="muted" style={{ marginBottom: 0 }}>
             {mode === "sign-in" ? "New here? " : "Already have an account? "}
             <Link href={otherHref}>{mode === "sign-in" ? "Create an account" : "Sign in"}</Link>

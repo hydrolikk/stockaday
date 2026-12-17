@@ -1,0 +1,145 @@
+import { type Page, expect, test } from "@playwright/test";
+import { ADMIN_EMAIL, MEMBER_EMAIL } from "./env";
+import { login, signInAs } from "./helpers";
+
+// M15: password reset, email verification, legal pages, rate limits and the sitemap (SPEC §5.6,
+// §5.8, §5.9). The fake email flows accept the code 123456.
+
+/** A documentation-range IP of its own for each run, so rate-limit tests never share a bucket. */
+function testIp(): string {
+  return `203.0.113.${Math.floor(Math.random() * 250) + 1}`;
+}
+
+/** Limits count per clock minute: start a test early in one, so its tries share a window. */
+async function startOfMinute(page: Page) {
+  const s = new Date().getUTCSeconds();
+  if (s > 30) await page.waitForTimeout((61 - s) * 1000);
+}
+
+test.describe("M15: password reset", () => {
+  test("ask for a code, then set a new password", async ({ page }, info) => {
+    await login(page, "/auth/sign-in", { as: null });
+    await page.getByRole("link", { name: "Forgot your password?" }).click();
+    await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
+    await page.getByLabel("Email").fill(MEMBER_EMAIL);
+    await page.getByRole("button", { name: "Email me a code" }).click();
+    await expect(page.getByTestId("flash")).toContainText(`If an account exists for ${MEMBER_EMAIL}`);
+
+    await page.getByLabel("Code").fill("000000");
+    await page.getByLabel("New password").fill("a-new-password");
+    await page.getByRole("button", { name: "Set new password" }).click();
+    await expect(page.locator("#auth-error")).toHaveText(/That code is not right/);
+    await page.screenshot({ path: `e2e/screenshots/m15-reset-${info.project.name}.png`, fullPage: true });
+
+    await page.getByLabel("Code").fill("123456");
+    await page.getByRole("button", { name: "Set new password" }).click();
+    await page.waitForURL("**/auth/sign-in?reset=1");
+    await expect(page.getByTestId("flash")).toHaveText(/Your password has been changed/);
+  });
+});
+
+test.describe("M15: email verification", () => {
+  test("a member confirms their email before paying", async ({ page }, info) => {
+    const email = `unverified-${info.project.name}-${Date.now()}@example.com`;
+    await login(page, "/account", { as: email });
+
+    // Invited, so the only thing between them and the checkout is the unconfirmed address.
+    await signInAs(page, ADMIN_EMAIL);
+    await page.goto("/admin");
+    await page.getByLabel("Email to invite").fill(email);
+    await page.getByRole("button", { name: "Invite", exact: true }).click();
+    await expect(page.getByTestId("invites")).toContainText(email);
+
+    await signInAs(page, email);
+    await page.goto("/account");
+    const box = page.getByTestId("verify-email");
+    await expect(box).toBeVisible();
+    await expect(page.getByText("(not confirmed)")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Become a member" })).toHaveCount(0);
+
+    await box.getByRole("button", { name: "Email me a code" }).click();
+    await box.getByLabel(`Code sent to ${email}`).fill("111111");
+    await box.getByRole("button", { name: "Confirm" }).click();
+    await expect(box.getByRole("alert")).toHaveText(/That code is not right/);
+    await page.screenshot({ path: `e2e/screenshots/m15-verify-${info.project.name}.png`, fullPage: true });
+
+    await box.getByLabel(`Code sent to ${email}`).fill("123456");
+    await box.getByRole("button", { name: "Confirm" }).click();
+    await expect(page.getByTestId("flash")).toHaveText(/your email address is confirmed/);
+    await expect(page.getByTestId("verify-email")).toHaveCount(0);
+    await expect(page.getByText("(confirmed)")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Become a member" })).toBeVisible();
+  });
+});
+
+test.describe("M15: legal pages", () => {
+  test("terms, privacy and the disclaimer are linked from every page", async ({ page }, info) => {
+    await login(page, "/", { as: null });
+    const footer = page.getByRole("contentinfo");
+    await footer.getByRole("link", { name: "Not investment advice" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Not investment advice" })).toBeVisible();
+    await expect(page.getByText("The stock of the day is a random draw")).toBeVisible();
+    await page.screenshot({ path: `e2e/screenshots/m15-disclaimer-${info.project.name}.png`, fullPage: true });
+
+    await footer.getByRole("link", { name: "Terms" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Terms of use" })).toBeVisible();
+    await expect(page.getByText("Membership and billing")).toBeVisible();
+
+    await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
+    await expect(page.getByText("Who processes it for us")).toBeVisible();
+    await page.screenshot({ path: `e2e/screenshots/m15-privacy-${info.project.name}.png`, fullPage: true });
+
+    await page.goto("/auth/sign-up");
+    await expect(page.getByText("By creating an account you agree to the")).toBeVisible();
+  });
+});
+
+test.describe("M15: rate limits", () => {
+  test("search answers 429 after 60 requests a minute from one address", async ({ page }) => {
+    test.setTimeout(90_000);
+    await login(page, "/");
+    await startOfMinute(page);
+    const headers = { "x-forwarded-for": testIp() };
+    for (let i = 0; i < 60; i++) {
+      expect((await page.request.get(`/api/search?q=k${i}`, { headers })).status()).toBe(200);
+    }
+    const blocked = await page.request.get("/api/search?q=ko", { headers });
+    expect(blocked.status()).toBe(429);
+    expect(Number(blocked.headers()["retry-after"])).toBeGreaterThan(0);
+    // Another address is not affected.
+    expect((await page.request.get("/api/search?q=ko", { headers: { "x-forwarded-for": testIp() } })).status())
+      .toBe(200);
+  });
+
+  test("sign-in answers 429 after 10 tries a minute, and the form says so", async ({ page }) => {
+    test.setTimeout(90_000);
+    await login(page, "/auth/sign-in", { as: null });
+    await startOfMinute(page);
+    const ip = testIp();
+    for (let i = 0; i < 10; i++) {
+      const res = await page.request.post("/api/test/sign-in", {
+        data: { email: "someone@example.com" }, headers: { "x-forwarded-for": ip },
+      });
+      expect(res.status()).toBe(200);
+    }
+    await signInAs(page, null); // those tries signed this browser in
+    await page.reload();
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": ip });
+    await page.getByLabel("Email").fill("someone@example.com");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.locator("#auth-error")).toHaveText("Too many tries. Wait a minute and try again.");
+  });
+});
+
+test.describe("M15: sitemap", () => {
+  test("the private site lists nothing and keeps crawlers out", async ({ page }) => {
+    await login(page, "/", { as: null });
+    const sitemap = await page.request.get("/sitemap.xml");
+    expect(sitemap.status()).toBe(200);
+    expect(sitemap.headers()["content-type"]).toContain("xml");
+    expect(await sitemap.text()).not.toContain("<url>");
+    const robots = await (await page.request.get("/robots.txt")).text();
+    expect(robots).toContain("Disallow: /");
+  });
+});

@@ -1,11 +1,15 @@
 import type { MetadataRoute } from "next";
-import { isDemo, siteUrl } from "@/lib/demo";
+import { indexable, siteUrl } from "@/lib/demo";
 
-// Private site (Yahoo data is for personal use): ask every crawler to stay out. The public demo
-// (simulated data, SPEC §5.5) welcomes them and points to its sitemap.
+// The private site (Yahoo data is for personal use) asks every crawler to stay out. The public
+// demo (SPEC §5.5) and the public site (PUBLIC_SITE=1) welcome them and point to the sitemap;
+// account, admin and API paths stay out of search either way.
 export default function robots(): MetadataRoute.Robots {
-  if (isDemo()) {
-    return { rules: { userAgent: "*", allow: "/" }, sitemap: `${siteUrl()}/sitemap.xml` };
+  if (indexable()) {
+    return {
+      rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/admin", "/account", "/auth/", "/login"] },
+      sitemap: `${siteUrl()}/sitemap.xml`,
+    };
   }
   return { rules: { userAgent: "*", disallow: "/" } };
 }

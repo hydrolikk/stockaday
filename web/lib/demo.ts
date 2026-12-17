@@ -7,8 +7,17 @@ export function isDemo(): boolean {
 
 export const REPO_URL = "https://github.com/hydrolikk/stockaday";
 
-/** The demo's public address, for the sitemap and canonical links. */
+/**
+ * Whether search engines may index the site: the demo always, the real site once it opens to
+ * the public (PUBLIC_SITE=1, SPEC §5.6). Until then it asks every crawler to stay out.
+ */
+export function indexable(): boolean {
+  return isDemo() || process.env.PUBLIC_SITE === "1";
+}
+
+/** The site's public address, for the sitemap and canonical links. */
 export function siteUrl(): string {
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return host ? `https://${host}` : "https://demo.stockaday.app";
+  if (host) return `https://${host}`;
+  return isDemo() ? "https://demo.stockaday.app" : "https://stockaday.app";
 }

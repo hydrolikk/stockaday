@@ -1,7 +1,7 @@
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { DemoBanner } from "@/components/DemoBanner";
-import { isDemo, siteUrl } from "@/lib/demo";
+import { indexable, isDemo, siteUrl } from "@/lib/demo";
 import "./globals.css";
 
 const DEMO_DESCRIPTION = "A demo of Ticker of the Day: one stock a day, told through its price, "
@@ -16,8 +16,9 @@ export const metadata: Metadata = isDemo()
     }
   : {
       title: { default: "Ticker of the Day", template: "%s · Ticker of the Day" },
+      metadataBase: new URL(siteUrl()),
       description: "One NYSE stock a day, told through its price, filings and news.",
-      robots: { index: false, follow: false },
+      ...(indexable() ? {} : { robots: { index: false, follow: false } }),
     };
 
 export const viewport: Viewport = {

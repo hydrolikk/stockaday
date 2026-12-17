@@ -408,7 +408,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 ### 5.1 Access control
 - **Middleware** (code that runs before every request) redirects to `/login` unless a valid session cookie is present.
 - **Login:** `/login` checks `SITE_PASSWORD` and sets an HttpOnly cookie, signed with `SESSION_SECRET` and valid for 30 days.
-- **No indexing:** `robots.txt` disallows everything, and every page sends an `X-Robots-Tag: noindex` header.
+- **No indexing:** `robots.txt` disallows everything, and every page sends an `X-Robots-Tag: noindex` header (until `PUBLIC_SITE=1`, §5.8).
 - **Usage analytics:** Vercel Web Analytics (`@vercel/analytics`, the `<Analytics />` component in the root layout) counts page views, visitors, referrers, countries and devices, with no cookies. The numbers are on the Vercel project's Analytics tab, which is turned on there; `/admin` (§5.6) covers accounts and data health, not traffic. The middleware lets `/_vercel/*` through, so the login page is counted too. With one shared password, it counts browsers, not people.
 
 ### 5.2 Routes
@@ -503,8 +503,25 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
 - **Member:** a Stripe subscription in `active`, `trialing` or `past_due`; free access granted
   by an admin (`premium_override`); or an admin (`ADMIN_EMAILS`, comma-separated).
 - **Logins:** Neon Auth (managed Better Auth; `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`),
-  email and password, through `/api/auth/*`. Pages: `/auth/sign-up`, `/auth/sign-in`, `/account`.
-  No password reset or email verification yet (they need custom SMTP in Neon Auth).
+  email and password, through `/api/auth/*`. Pages: `/auth/sign-up`, `/auth/sign-in`,
+  `/auth/forgot-password`, `/account`. The session's user carries `emailVerified`.
+- **Password reset** (`/auth/forgot-password`, M15): by emailed 6-digit code (Neon Auth email
+  OTP, `forget-password`), which works on Neon's shared email service; reset links would need
+  custom SMTP. Step one always answers "if an account exists, we sent a code". Then code and new
+  password; success lands on `/auth/sign-in?reset=1`.
+- **Email verification** (M15): `/account` shows "Confirm your email address" until it is
+  confirmed, by emailed code (`email-verification`). Checkout needs a confirmed email (admins
+  excepted): the button is hidden and `startCheckout` sends the user back to `/account?verify=1`.
+  The session cookie caches the user, so an unconfirmed answer is checked again against Neon Auth
+  (`emailVerifiedNow`). Sign-up says the user accepts the terms and privacy policy (§5.8).
+- **Rate limits** (M15, migration 0013): fixed one-minute windows counted in `rate_limits`, per
+  scope and client, where the client is SHA-256 of the IP (`x-real-ip`, else the first
+  `x-forwarded-for`, set by Vercel) and `SESSION_SECRET`: no address is stored. Scopes: `auth`
+  (`RATE_LIMIT_AUTH`, default 10) for POSTs to Neon Auth's sign-in, sign-up, email-code and
+  reset endpoints and the e2e test routes; `search` (`RATE_LIMIT_SEARCH`, default 60) for
+  `/api/search`. Over the limit: 429 with `Retry-After`, and the forms say "Too many tries".
+  Rows older than a day are deleted as requests go. Without `ACCOUNTS_DATABASE_URL` or on a
+  database error, nothing is limited. In e2e, localhost is not counted.
 - **Our side of a user:** `app_users` (migration 0011), keyed by the Neon Auth user id, created on
   the first visit. `approved` (may subscribe) is set when sign-ups are open
   (`app_settings.signups_open`), the email is in `invites`, or the user is an admin; otherwise the
@@ -521,11 +538,12 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   seen, approve and free-access toggles, and data health (last run of each job, failures in 7 days,
   latest price session and stored pick). Every server action checks the admin again.
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
-  invitations; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
+  invitations, write `blog_posts` (§5.7) and `rate_limits`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
   `/api/test/*` through. At launch, `PUBLIC_SITE=1` removes the password gate.
 - **Off by default.** Without `NEON_AUTH_BASE_URL` (and always in demo mode) accounts are off and
   everyone sees everything, as before.
-- **Tests.** `AUTH_FAKE=1` (a signed test cookie, `/api/test/sign-in`) and `STRIPE_FAKE=1`
+- **Tests.** `AUTH_FAKE=1` (a signed test cookie, `/api/test/sign-in`; `/api/test/otp` stands in
+  for emailed codes and accepts `123456`; addresses starting `unverified` begin unconfirmed) and `STRIPE_FAKE=1`
   (checkout and portal apply synthetic events) exist for e2e only and are refused when `VERCEL`
   is set.
 
@@ -551,6 +569,30 @@ Weekly articles for readers and search engines, built from data only this site h
   (`web/lib/markdown.tsx`: `##` headings, paragraphs, `-` lists, bold, italic, links to our pages
   or https) is rendered as React elements, never raw HTML. AI-drafted articles say so under the
   text, with the disclaimer.
+
+### 5.8 Legal pages and indexing
+- **Pages:** `/disclaimer` ("Not investment advice": picks are a random draw; no adviser
+  relationship; data can be late or wrong; AI-written text; past performance; holdings),
+  `/terms` (accounts, monthly billing and cancellation, acceptable use, no warranty, liability)
+  and `/privacy` (what is collected, why, cookies, processors Neon, Stripe, Vercel and Sentry,
+  retention, rights). Every footer links to all three. They must describe what the code does:
+  a new service, cookie or data store updates `/privacy` in the same change.
+- **Who:** `LEGAL_NAME`, `CONTACT_EMAIL` and `LEGAL_JURISDICTION` (`web/lib/legal.ts`), so no
+  personal details are in the repository. Templates: have them reviewed before launch.
+- **Indexing:** `indexable()` (`web/lib/demo.ts`) is true on the demo and with `PUBLIC_SITE=1`.
+  Then `robots.txt` allows crawling (not `/api/`, `/admin`, `/account`, `/auth/`, `/login`) and
+  names `/sitemap.xml`, and the `noindex` header and meta tag go away. The sitemap lists `/`,
+  `/about`, the legal pages, and on the public site `/pricing`, `/blog` and every published
+  article (with its last change); on the demo, `/past-picks` and every stock. Member-only stock
+  pages are not listed on the public site. The private site's sitemap is empty.
+
+### 5.9 Error tracking
+Sentry (`@sentry/nextjs`): `instrumentation.ts` (server and edge, plus `onRequestError`) and
+`instrumentation-client.ts`, settings in `web/lib/sentryOptions.ts`: errors only
+(`tracesSampleRate: 0`), `sendDefaultPii: false`, environment from `VERCEL_ENV`. Off without a
+DSN (`NEXT_PUBLIC_SENTRY_DSN` for the browser, baked in at build; `SENTRY_DSN` or the same for
+the server), as in development and e2e. With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and
+`SENTRY_PROJECT`, the build uploads source maps and deletes them from the output.
 
 ---
 
@@ -1109,6 +1151,18 @@ Two short paragraphs on the stock page (§5.3), written by Claude for the stock 
      draft; an admin writes, publishes, unpublishes and deletes an article.
   3. Screenshots on desktop and phone: the blog, an article, the editor.
 
+### M15 — Launch basics
+- **Build:** password reset and email verification (§5.6), rate limits (migration 0013), the
+  legal pages and indexing switch with the sitemap (§5.8), Sentry (§5.9).
+- **Acceptance:**
+  1. Unit tests: rate-limit keys (IP choice, windows, hashing), the fake verified user, legal
+     settings, robots for private, demo and public, the sitemap for all three.
+  2. e2e: reset by code (wrong code refused, then success); an invited, unconfirmed user cannot
+     check out until the code is entered; legal pages from the footer and the sign-up consent
+     line; search 429 after 60 a minute from one address and not for another; the sign-in form
+     says "Too many tries" after 10; the private sitemap is empty.
+  3. Screenshots on desktop and phone: reset, verification, disclaimer, privacy.
+
 ---
 
 ## Appendix A — SIC → sector mapping (initial seed; overrides allowed)
@@ -1174,6 +1228,10 @@ STRIPE_WEBHOOK_SECRET=
 STRIPE_PRICE_ID=
 PLAN_PRICE_LABEL=          # e.g. "$9 a month"
 ADMIN_EMAILS=
-PUBLIC_SITE=               # 1 at launch: no shared password
+PUBLIC_SITE=               # 1 at launch: no shared password, indexable
+RATE_LIMIT_AUTH= / RATE_LIMIT_SEARCH=  # per IP a minute (defaults 10 / 60)
+LEGAL_NAME= / CONTACT_EMAIL= / LEGAL_JURISDICTION=  # legal pages (§5.8)
+NEXT_PUBLIC_SENTRY_DSN= / SENTRY_DSN=  # error tracking (§5.9); empty = off
+SENTRY_ORG= / SENTRY_PROJECT= / SENTRY_AUTH_TOKEN=  # optional source-map upload
 AUTH_FAKE= / STRIPE_FAKE=  # e2e only; refused on Vercel
 ```

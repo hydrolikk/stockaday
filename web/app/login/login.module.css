@@ -8,3 +8,9 @@
 .error::before { content: "⚠ "; }
 .button { font: inherit; font-weight: 600; padding: 10px 12px; border: 0; border-radius: 8px; background: var(--text-primary); color: var(--surface-1); cursor: pointer; min-height: 44px; }
 .button:disabled { opacity: 0.6; }
+.small { font-size: 0.85rem; justify-self: start; }
+.linkButton {
+  background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer;
+  font: inherit; font-size: 0.85rem; justify-self: start; text-decoration: underline;
+}
+.notice { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--surface-0); border: 1px solid var(--border); }
