@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { isDemo } from "@/lib/demo";
 import { safeNextPath } from "@/lib/auth";
 import { LoginForm } from "./LoginForm";
 import styles from "./login.module.css";
@@ -9,6 +11,7 @@ export default async function LoginPage({ searchParams }: {
   searchParams: Promise<{ next?: string }>;
 }) {
   const next = safeNextPath((await searchParams).next);
+  if (isDemo()) redirect(next);
   return (
     <main className={styles.page}>
       <div className={`card ${styles.box}`}>

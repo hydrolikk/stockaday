@@ -471,6 +471,27 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - Numbers use tabular figures (all digits equal width) and compact formatting ($312.4B, 12.3M).
 - Charts follow the `dataviz` skill conventions.
 
+### 5.5 Public demo
+The real site stays private (Yahoo's and Finnhub's free data are for personal use, §2.7). A
+public demo shows the product with no licence needed:
+- **Same code, second deployment.** A second Vercel project (`demo.stockaday.app`) builds the same
+  `web/` with `DEMO_MODE=1` and `WEB_DATABASE_URL` pointing at its own database.
+- **Simulated data only.** `python -m jobs.demo` writes 36 fictional companies (six sectors of six,
+  CIKs from 990,000,001) to `DEMO_DATABASE_URL`: prices from a market + sector + company model with
+  earnings-day jumps and a pull towards earnings × P/E, quarterly dividends, 8-K/10-Q/10-K filings
+  (links lead to `/about#demo`), EPS and share facts, FY and TTM statements, a templated "At a
+  glance" text, and one pick a day (every stock once per 36 days). It then runs the real `stats`
+  (no Yahoo fetch) and `analytics` code on it. No news.
+- **Deterministic.** Each day's draws come from that day's date, so each night only adds a day.
+  The `Demo` workflow runs it at 23:17 UTC, then revalidates the demo site (`vars.DEMO_SITE_URL`).
+- **Guarded.** The job refuses `DATABASE_URL` and any database holding a security below the demo
+  CIK range.
+- **Demo mode in the website:** no password (the proxy lets everything through, `/login` redirects
+  home); no `noindex`, `robots.txt` allows all and lists `/sitemap.xml` (home, past picks, about,
+  every stock); a "Demo: simulated data" banner on every page; demo attributions in the footer
+  (with the source code link); no Yahoo sector cell; the summary note says the text is templated;
+  `/about#demo` explains what is simulated.
+
 ---
 
 ## 6. Analytics definitions (exact formulas)
@@ -993,6 +1014,17 @@ Two short paragraphs on the stock page (§5.3), written by Claude for the stock 
   2. The page shows the section only when a summary exists, labelled as AI-written, and still loads before the migration has run.
   3. Screenshots of the section on desktop and phone (fake seeded text).
 
+### M12 — Public demo
+- **Build:** §5.5: `jobs.demo`, the `Demo` workflow, demo mode in the website.
+- **See:** `python -m jobs.demo` with `DEMO_DATABASE_URL`, then the site with `DEMO_MODE=1` and
+  `WEB_DATABASE_URL` on that database.
+- **Acceptance:**
+  1. Tests, without network: later builds only add days; six sectors of six; sane prices; a full
+     build gives every stock key stats, analytics and a summary, and picks for today and
+     tomorrow; a database with a real stock and the real URL are refused.
+  2. The website's demo switches are unit-tested (robots.txt, the site address).
+  3. Screenshots of the demo's home on desktop and phone, a stock page and `/about#demo`.
+
 ---
 
 ## Appendix A — SIC → sector mapping (initial seed; overrides allowed)
@@ -1048,4 +1080,6 @@ REVALIDATE_SECRET=
 SEC_USER_AGENT="TickerOfTheDay your-email@example.com"
 FINNHUB_API_KEY=
 ANTHROPIC_API_KEY=         # jobs only (M10); empty locally
+DEMO_DATABASE_URL=         # the public demo's own database (§5.5)
+DEMO_MODE=                 # 1 only on the demo's Vercel project
 ```

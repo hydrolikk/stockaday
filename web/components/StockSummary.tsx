@@ -1,3 +1,4 @@
+import { isDemo } from "@/lib/demo";
 import { formatDate } from "@/lib/format";
 import type { StockSummary as Summary } from "@/lib/stocks";
 import styles from "./StockSummary.module.css";
@@ -23,9 +24,13 @@ export function StockSummary({ summary }: { summary: Summary }) {
         </div>
       </div>
       <p className={styles.note} data-testid="summary-note">
-        Written by AI (Claude) on {formatDate(summary.writtenOn)} from the annual report, SEC
-        filings and headlines, with prices to {formatDate(summary.asOf)}. May contain mistakes;
-        not investment advice.
+        {isDemo()
+          ? <>Demo text, filled in from the simulated figures on {formatDate(summary.writtenOn)}
+              . On the real site, Claude writes this from the annual report, SEC filings and
+              headlines.</>
+          : <>Written by AI (Claude) on {formatDate(summary.writtenOn)} from the annual report, SEC
+              filings and headlines, with prices to {formatDate(summary.asOf)}. May contain
+              mistakes; not investment advice.</>}
       </p>
     </section>
   );

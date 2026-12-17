@@ -1,0 +1,32 @@
+# The public demo's nightly update (SPEC §5.5): adds a day of simulated data for the fictional
+# companies, recomputes stats and analytics, stores the picks, then asks the demo site to rebuild
+# its pages. Writes only to the demo database (the job refuses any database with real stocks).
+name: Demo
+
+on:
+  schedule:
+    - cron: "17 23 * * *" # 23:17 UTC, after the 16:00 New York close
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEMO_DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }} # only to check the demo never writes there
+      REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --project jobs --locked
+      - name: Apply new migrations to the demo database
+        run: DATABASE_URL="$DEMO_DATABASE_URL" uv run --project jobs python -m jobs.migrate
+      - name: Simulated data, key stats, analytics and picks
+        run: uv run --project jobs python -m jobs.demo
+      - name: Rebuild the demo's pages
+        if: vars.DEMO_SITE_URL != ''
+        run: SITE_URL="${{ vars.DEMO_SITE_URL }}" uv run --project jobs python -m jobs.revalidate

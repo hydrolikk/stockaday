@@ -1,0 +1,5 @@
+.banner {
+  background: var(--event-filing); color: #191919; font-size: 0.875rem; padding: 8px 0;
+  line-height: 1.4;
+}
+.banner a { color: inherit; text-decoration: underline; }

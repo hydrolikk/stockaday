@@ -1,3 +1,4 @@
+import { isDemo } from "@/lib/demo";
 import { formatCompact, formatPrice } from "@/lib/format";
 import { type Fundamentals, fundamentalsCells } from "@/lib/fundamentals";
 import { sectorCells } from "@/lib/sectors";
@@ -23,7 +24,7 @@ export function KeyStats({ stats, fundamentals, sector, classification }: {
     { label: "52-week low", value: formatPrice(stats.low52w), testId: "stat-52w-low" },
     { label: "Sector (SEC)", ...s.sec, testId: "stat-sector" },
     { label: "Sector (Yahoo)", ...s.yahoo, testId: "stat-sector-yahoo" },
-  ];
+  ].filter((it) => !(isDemo() && it.testId === "stat-sector-yahoo"));
   return (
     <section className="card section" aria-labelledby="stats-title">
       <h2 id="stats-title" className="section-title">Key stats</h2>
