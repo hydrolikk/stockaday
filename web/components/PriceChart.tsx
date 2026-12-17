@@ -14,7 +14,6 @@ import { formatDate, formatPercent, formatPrice } from "@/lib/format";
 import { DEFAULT_RANGE, RANGES, RANGE_LABELS, sliceRange, type Point, type Range } from "@/lib/ranges";
 import styles from "./PriceChart.module.css";
 
-const TABLE_ROWS = 60;
 
 function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -43,10 +42,9 @@ function themeOptions() {
   };
 }
 
-export function PriceChart({ ticker, daily, weekly, events, spikes = [], newsFrom = null }: {
+export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   ticker: string; daily: Point[]; weekly: Point[]; events: ChartEvent[];
   spikes?: string[]; // volume-spike sessions (SPEC §6.3 metric 5)
-  newsFrom?: string | null; // the earliest headline's session (SPEC §5.3)
 }) {
   const [range, setRange] = useState<Range>(DEFAULT_RANGE);
   const [hover, setHover] = useState<Point | null>(null);
@@ -173,7 +171,6 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [], newsFro
   }, [slice, groups, ticks, publishDots]);
 
   const shown = hover ?? slice.points[slice.points.length - 1] ?? null;
-  const tableRows = slice.points.slice(-TABLE_ROWS).reverse();
 
   return (
     <section className="card section" aria-labelledby="chart-title">
@@ -253,10 +250,6 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [], newsFro
               <span className={styles.legendNews} aria-hidden="true" /> News
             </span>
           )}
-          {groups.length > 0 && (
-            <span className="muted"> · a number counts events on the same
-              {slice.granularity === "weekly" ? " week" : " day"}; click a dot for details</span>
-          )}
           {ticks.length > 0 && (
             <span className={styles.legendSpikeItem} data-testid="spike-legend">
               <span className={styles.legendSpike} aria-hidden="true" /> Volume spike
@@ -264,33 +257,6 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [], newsFro
           )}
         </p>
       )}
-      {newsFrom && (
-        <p className={styles.note} data-testid="news-from">
-          News available from {formatDate(newsFrom)}.
-        </p>
-      )}
-      {slice.granularity === "weekly" && (
-        <p className={styles.note}>Weekly closes. Prices are adjusted for splits, not dividends.</p>
-      )}
-      {slice.granularity === "daily" && (
-        <p className={styles.note}>Daily closes. Prices are adjusted for splits, not dividends.</p>
-      )}
-
-      <details className={styles.table}>
-        <summary>Data table</summary>
-        <table className="num">
-          <caption className="visually-hidden">{ticker} closing prices, newest first</caption>
-          <thead><tr><th scope="col">{slice.granularity === "weekly" ? "Week ending" : "Date"}</th><th scope="col">Close</th></tr></thead>
-          <tbody>
-            {tableRows.map(([d, c]) => (
-              <tr key={d}><td>{formatDate(d)}</td><td>{formatPrice(c)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-        {slice.points.length > TABLE_ROWS && (
-          <p className={styles.note}>The {TABLE_ROWS} most recent of {slice.points.length} rows.</p>
-        )}
-      </details>
     </section>
   );
 }

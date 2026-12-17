@@ -5,7 +5,7 @@ import { dots, login, selectRange } from "./helpers";
 test.describe("M7: news", () => {
   test.beforeEach(async ({ page }) => login(page, "/stock/KO"));
 
-  test("red dots across the last year, with the news window noted", async ({ page }) => {
+  test("red dots across the last year, with the legend", async ({ page }) => {
     const news = (await dots(page)).filter((d) => d.kind === "news");
     expect(news.flatMap((d) => d.times).sort()).toEqual([
       "2025-12-15", "2026-01-20", "2026-02-18", "2026-03-18", "2026-04-20", "2026-05-19",
@@ -13,8 +13,6 @@ test.describe("M7: news", () => {
     ]);
     const sep = news.find((d) => d.times.includes("2026-09-16"))!;
     expect(sep.count).toBe(5); // the daily cap
-    // The earliest headline's session, not the date the job asked from (12 Dec in the seed).
-    await expect(page.getByTestId("news-from")).toHaveText("News available from 15 Dec 2025.");
     await expect(page.getByTestId("news-legend")).toBeVisible();
     await expect(page.getByTestId("chart-legend")).toContainText("SEC filing");
   });

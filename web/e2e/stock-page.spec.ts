@@ -75,10 +75,12 @@ test.describe("KO page", () => {
     await expect(page.getByTestId("range-change")).toContainText("since 5 Jan 1962");
   });
 
-  test("chart draws and the data table matches", async ({ page }) => {
+  test("chart draws, with only the legend below it", async ({ page }) => {
     await expect(page.locator("[data-testid=price-chart] canvas").first()).toBeVisible();
-    await page.getByRole("region", { name: "Price history of KO" }).getByText("Data table", { exact: true }).click();
-    await expect(page.getByRole("table", { name: /KO closing prices/ }).getByRole("row").nth(1)).toContainText("94.18");
+    const chart = page.getByRole("region", { name: "Price history of KO" });
+    await expect(chart.getByTestId("chart-legend")).toBeVisible();
+    await expect(chart.getByText("Data table")).toHaveCount(0);
+    await expect(chart.getByText(/adjusted for splits|News available from|a number counts/)).toHaveCount(0);
   });
 
   test("screenshot", async ({ page }, info) => {

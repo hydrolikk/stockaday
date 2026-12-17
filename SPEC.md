@@ -431,7 +431,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
    - **`EventPopover`:**
      - Lists each event's title, date and time (in New York time, labelled "ET"), source and an external link that opens in a new tab.
      - On screens narrower than 640 px it becomes a bottom sheet, a panel that slides up from the bottom.
-   - Red dots exist only within the news history window, about 1 year back plus forward accumulation. The chart notes "News available from <date>": the session of the stock's earliest stored headline. This is not the date the job asked from, since Finnhub's free history (about 360 days, moving forward daily) can start later. If the stock has no headline yet, the date the job asked from is shown.
+   - Red dots exist only within the news history window, about 1 year back plus forward accumulation (Finnhub's free history is about 360 days, moving forward daily).
+   - Below the chart there is only the legend (SEC filing, News, Volume spike), to keep the page simple: no notes on the news window or the price adjustment, and no data table.
 4. **`StockSummary`** (M10, §6.5): "At a glance", in two columns on desktop and stacked on phones: "What it does" (one or two sentences) and "Lately" (two or three bullet points, one per stored line). Text at 0.9rem, like the rest of the page's secondary text.
    - A note under them says it was written by AI (Claude), on which date, from what, with prices to which session, and that it may contain mistakes and is not investment advice.
    - Shown only when a summary was written within 30 days of the stock's latest price; in practice the stocks that were picked recently. Otherwise the section is absent.
@@ -909,7 +910,7 @@ Two short paragraphs on the stock page (§5.3), written by Claude for the stock 
   - The `news` job, nightly plus rolling backfill.
   - Red dots, combined grouping, and news in `EventLinks`.
 - **Acceptance:**
-  1. KO shows red dots across the last year, with "News available from …" shown.
+  1. KO shows red dots across the last year.
   2. The cap of 5 articles per day and the de-duplication work.
   3. The schema test shows no article text is stored.
   4. Throttling stays at 50 requests/minute or less, and a 429 response is retried.
