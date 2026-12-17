@@ -113,6 +113,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   const volume = useRef<ISeriesApi<"Histogram"> | null>(null);
   const groupsRef = useRef(groups);
   const weeklyRef = useRef(slice.granularity === "weekly");
+  const viewRef = useRef(""); // the range and chart type the drawn dots belong to
   const closePopover = useCallback(() => {
     setPopover(null);
     container.current?.focus();
@@ -122,6 +123,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   const publishDots = useCallback(() => {
     requestAnimationFrame(() => {
       if (!container.current || !dots.current) return;
+      container.current.dataset.dotsView = viewRef.current;
       container.current.dataset.dots = JSON.stringify(
         dots.current.positions().map((p) => ({
           times: p.times, count: p.count, x: Math.round(p.x), y: Math.round(p.y), kind: p.kind,
@@ -237,10 +239,11 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
     })));
     groupsRef.current = groups;
     weeklyRef.current = slice.granularity === "weekly";
+    viewRef.current = `${range}|${chartType}`;
     setPopover(null);
     c.timeScale().fitContent();
     publishDots();
-  }, [slice, groups, ticks, publishDots, themeTick, chartType]);
+  }, [slice, groups, ticks, publishDots, themeTick, chartType, range]);
 
   const shown = hover ?? slice.points[slice.points.length - 1] ?? null;
 
@@ -316,6 +319,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
           data-testid="price-chart"
           data-range={range}
           data-chart-type={chartType}
+          data-view={`${range}|${chartType}`}
           data-points={slice.points.length}
           data-granularity={slice.granularity}
           data-dot-count={groups.length}

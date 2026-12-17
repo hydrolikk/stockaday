@@ -24,10 +24,22 @@ export async function login(page: Page, next = "/stock/KO", { as = MEMBER_EMAIL 
 
 export interface Dot { times: string[]; count: number; x: number; y: number; kind: string }
 
+/**
+ * Where the chart drew its dots. Waits until they belong to the range and chart type on screen
+ * (after a range button, the old view's positions linger for a frame) and have stopped moving.
+ */
 export async function dots(page: Page): Promise<Dot[]> {
   const chart = page.getByTestId("price-chart");
   await expect(chart).toHaveAttribute("data-dots", /times/);
-  return JSON.parse((await chart.getAttribute("data-dots"))!) as Dot[];
+  let last = "";
+  await expect.poll(async () => {
+    const [view, drawn, now] = await chart.evaluate((el) =>
+      [el.dataset.view, el.dataset.dotsView, el.dataset.dots ?? ""]);
+    const settled = view === drawn && now === last;
+    last = now;
+    return settled;
+  }, { intervals: [100] }).toBe(true);
+  return JSON.parse(last) as Dot[];
 }
 
 export async function openDot(page: Page, time: string): Promise<Dot> {
