@@ -44,6 +44,7 @@ uv run --project jobs python -m jobs.revalidate         # asks SITE_URL to rebui
 uv run --project jobs python -m jobs.health             # coverage, sanity, picks, web_ro is read-only
 uv run --project jobs python -m jobs.nightly            # all nightly steps in order; --skip STEP ...
 uv run --project jobs python -m jobs.inspect KO         # debug view of one stock
+uv run --project jobs python -m jobs.demo              # public demo: simulated data into DEMO_DATABASE_URL (SPEC §5.5)
 ```
 
 ## Rules

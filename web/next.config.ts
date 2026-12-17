@@ -10,7 +10,8 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv); // never overrides variab
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    // Private site: no indexing anywhere (SPEC §5.1).
+    // Private site: no indexing anywhere (SPEC §5.1). The public demo is indexable (§5.5).
+    if (process.env.DEMO_MODE === "1") return [];
     return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
   },
 };
