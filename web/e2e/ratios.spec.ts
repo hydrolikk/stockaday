@@ -4,6 +4,21 @@ import { login } from "./helpers";
 // M9: the financial ratios subsection (seeded fake statement items; the card from the real
 // analytics job) and /about#ratios.
 test.describe("M9: financial ratios", () => {
+  test("scrolling sideways keeps the ratio names and group titles in place", async ({ page }, info) => {
+    test.skip(info.project.name !== "phone", "the table only scrolls sideways on a phone");
+    await login(page, "/stock/KO");
+    const table = page.getByTestId("ratios-table");
+    await table.scrollIntoViewIfNeeded();
+    const title = page.getByTestId("ratios-profitability").locator("th").first();
+    const name = page.getByTestId("ratio-roe").locator("th");
+    await expect(title).toHaveText("Profitability");
+    const before = [(await title.boundingBox())!.x, (await name.boundingBox())!.x];
+    await table.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    expect(await table.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    expect([(await title.boundingBox())!.x, (await name.boundingBox())!.x]).toEqual(before);
+    await table.screenshot({ path: `e2e/screenshots/m9-ratios-scrolled-${info.project.name}.png` });
+  });
+
   test("KO: five groups, newest column first, statements behind them", async ({ page }, info) => {
     await login(page, "/stock/KO");
     const card = page.getByTestId("card-ratios");

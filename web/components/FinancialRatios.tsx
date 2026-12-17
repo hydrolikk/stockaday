@@ -58,7 +58,10 @@ function RatioTable({ m, ticker, sectorName }: { m: RatiosMetrics; ticker: strin
         {groups.map((g) => (
           <tbody key={g.id} data-testid={`ratios-${g.id}`}>
             <tr className={styles.group}>
-              <th scope="colgroup" colSpan={periods.length + 2} className={styles.name}>{g.label}</th>
+              {/* The title sits in the pinned name column, so it stays put when the table
+                  scrolls sideways on a phone; the rest of the row is an empty filler. */}
+              <th scope="rowgroup" className={styles.name}>{g.label}</th>
+              <td colSpan={periods.length + 1} aria-hidden="true" />
             </tr>
             {g.ratios.map((r) => {
               const cells: Cell[] = m.values?.[r.id] ?? [];
