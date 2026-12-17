@@ -1,16 +1,16 @@
 {
-  "_comment": "Financial ratios (SPEC §6.4): display order, labels, formats and formulas. jobs/financials/ratios.py computes exactly these ids; both test suites check that the lists match.",
+  "_comment": "Financial ratios (SPEC §6.4): display order, labels, formats and formulas. jobs/financials/ratios.py computes exactly these ids; both test suites check that the lists match. \"better\": which way is better when comparing with the sector (none: no judgement, as for book value per share, price-to-book and days payable).",
   "groups": [
     {
       "id": "profitability",
       "label": "Profitability",
       "ratios": [
-        {"id": "gross_margin", "label": "Gross margin", "format": "pct", "formula": "Gross profit / Revenue"},
-        {"id": "operating_margin", "label": "Operating margin (EBIT)", "format": "pct", "formula": "Operating income (EBIT) / Revenue"},
-        {"id": "ebitda_margin", "label": "EBITDA margin", "format": "pct", "formula": "(Operating income + Depreciation and amortization) / Revenue"},
-        {"id": "net_margin", "label": "Net margin", "format": "pct", "formula": "Net income / Revenue"},
-        {"id": "roa", "label": "Return on assets (ROA)", "format": "pct", "formula": "Net income / Total assets"},
-        {"id": "roe", "label": "Return on equity (ROE)", "format": "pct", "formula": "Net income / Shareholders' equity"},
+        {"id": "gross_margin", "label": "Gross margin", "format": "pct", "formula": "Gross profit / Revenue", "better": "higher"},
+        {"id": "operating_margin", "label": "Operating margin (EBIT)", "format": "pct", "formula": "Operating income (EBIT) / Revenue", "better": "higher"},
+        {"id": "ebitda_margin", "label": "EBITDA margin", "format": "pct", "formula": "(Operating income + Depreciation and amortization) / Revenue", "better": "higher"},
+        {"id": "net_margin", "label": "Net margin", "format": "pct", "formula": "Net income / Revenue", "better": "higher"},
+        {"id": "roa", "label": "Return on assets (ROA)", "format": "pct", "formula": "Net income / Total assets", "better": "higher"},
+        {"id": "roe", "label": "Return on equity (ROE)", "format": "pct", "formula": "Net income / Shareholders' equity", "better": "higher"},
         {"id": "book_value_per_share", "label": "Book value per share", "format": "usd", "formula": "Shareholders' equity / Shares outstanding (split-adjusted)"},
         {"id": "price_to_book", "label": "Price-to-book", "format": "times", "formula": "Last close / Book value per share (latest column only)"}
       ]
@@ -19,43 +19,43 @@
       "id": "activity",
       "label": "Activity",
       "ratios": [
-        {"id": "asset_turnover", "label": "Asset turnover", "format": "times", "formula": "Revenue / Total assets"},
-        {"id": "inventory_turnover", "label": "Inventory turnover", "format": "times", "formula": "Cost of revenue / Inventory"},
-        {"id": "days_inventory", "label": "Days inventory outstanding", "format": "days", "formula": "Inventory / Cost of revenue × 365"},
-        {"id": "receivables_turnover", "label": "Receivables turnover", "format": "times", "formula": "Revenue / Accounts receivable"},
-        {"id": "days_sales", "label": "Days sales outstanding", "format": "days", "formula": "Accounts receivable / Revenue × 365"},
+        {"id": "asset_turnover", "label": "Asset turnover", "format": "times", "formula": "Revenue / Total assets", "better": "higher"},
+        {"id": "inventory_turnover", "label": "Inventory turnover", "format": "times", "formula": "Cost of revenue / Inventory", "better": "higher"},
+        {"id": "days_inventory", "label": "Days inventory outstanding", "format": "days", "formula": "Inventory / Cost of revenue × 365", "better": "lower"},
+        {"id": "receivables_turnover", "label": "Receivables turnover", "format": "times", "formula": "Revenue / Accounts receivable", "better": "higher"},
+        {"id": "days_sales", "label": "Days sales outstanding", "format": "days", "formula": "Accounts receivable / Revenue × 365", "better": "lower"},
         {"id": "days_payable", "label": "Days payable outstanding", "format": "days", "formula": "Accounts payable / Purchases × 365, where Purchases = Cost of revenue − Opening inventory + Closing inventory"},
-        {"id": "cash_conversion_cycle", "label": "Cash conversion cycle", "format": "days", "formula": "Days inventory + Days sales − Days payable"}
+        {"id": "cash_conversion_cycle", "label": "Cash conversion cycle", "format": "days", "formula": "Days inventory + Days sales − Days payable", "better": "lower"}
       ]
     },
     {
       "id": "financing",
       "label": "Financing",
       "ratios": [
-        {"id": "debt_ratio", "label": "Debt ratio", "format": "pct", "formula": "Total liabilities / Total assets"},
-        {"id": "interest_bearing_debt_ratio", "label": "Interest-bearing debt ratio", "format": "pct", "formula": "Interest-bearing debt / Total assets"},
-        {"id": "lt_liabilities_to_equity", "label": "Long-term liabilities to equity", "format": "times", "formula": "Long-term liabilities / Shareholders' equity"},
-        {"id": "lt_debt_to_equity", "label": "Long-term debt to equity", "format": "times", "formula": "Long-term debt / Shareholders' equity"},
-        {"id": "average_interest_rate", "label": "Average interest rate", "format": "pct", "formula": "Interest expense / Interest-bearing debt"},
-        {"id": "interest_coverage", "label": "Interest coverage", "format": "times", "formula": "Operating income (EBIT) / Interest expense"},
-        {"id": "financial_leverage", "label": "Financial leverage", "format": "times", "formula": "Total assets / Shareholders' equity"}
+        {"id": "debt_ratio", "label": "Debt ratio", "format": "pct", "formula": "Total liabilities / Total assets", "better": "lower"},
+        {"id": "interest_bearing_debt_ratio", "label": "Interest-bearing debt ratio", "format": "pct", "formula": "Interest-bearing debt / Total assets", "better": "lower"},
+        {"id": "lt_liabilities_to_equity", "label": "Long-term liabilities to equity", "format": "times", "formula": "Long-term liabilities / Shareholders' equity", "better": "lower"},
+        {"id": "lt_debt_to_equity", "label": "Long-term debt to equity", "format": "times", "formula": "Long-term debt / Shareholders' equity", "better": "lower"},
+        {"id": "average_interest_rate", "label": "Average interest rate", "format": "pct", "formula": "Interest expense / Interest-bearing debt", "better": "lower"},
+        {"id": "interest_coverage", "label": "Interest coverage", "format": "times", "formula": "Operating income (EBIT) / Interest expense", "better": "higher"},
+        {"id": "financial_leverage", "label": "Financial leverage", "format": "times", "formula": "Total assets / Shareholders' equity", "better": "lower"}
       ]
     },
     {
       "id": "liquidity",
       "label": "Liquidity",
       "ratios": [
-        {"id": "current_ratio", "label": "Current ratio", "format": "times", "formula": "Current assets / Current liabilities"},
-        {"id": "quick_ratio", "label": "Quick ratio", "format": "times", "formula": "(Current assets − Inventory) / Current liabilities"},
-        {"id": "cash_ratio", "label": "Cash ratio", "format": "times", "formula": "(Cash + Short-term investments) / Current liabilities"},
-        {"id": "cfo_to_current_liabilities", "label": "Operating cash flow to current liabilities", "format": "times", "formula": "Cash from operations / Current liabilities"}
+        {"id": "current_ratio", "label": "Current ratio", "format": "times", "formula": "Current assets / Current liabilities", "better": "higher"},
+        {"id": "quick_ratio", "label": "Quick ratio", "format": "times", "formula": "(Current assets − Inventory) / Current liabilities", "better": "higher"},
+        {"id": "cash_ratio", "label": "Cash ratio", "format": "times", "formula": "(Cash + Short-term investments) / Current liabilities", "better": "higher"},
+        {"id": "cfo_to_current_liabilities", "label": "Operating cash flow to current liabilities", "format": "times", "formula": "Cash from operations / Current liabilities", "better": "higher"}
       ]
     },
     {
       "id": "solvency",
       "label": "Solvency",
       "ratios": [
-        {"id": "cfo_to_total_liabilities", "label": "Operating cash flow to total liabilities", "format": "times", "formula": "Cash from operations / Total liabilities"}
+        {"id": "cfo_to_total_liabilities", "label": "Operating cash flow to total liabilities", "format": "times", "formula": "Cash from operations / Total liabilities", "better": "higher"}
       ]
     }
   ],

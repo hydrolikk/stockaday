@@ -35,3 +35,16 @@
 @media (max-width: 760px) {
   .name { min-width: 8.5rem; }
 }
+
+/* Sector standing next to each ratio (SPEC §6.4): green better, grey about the same, red worse. */
+.label { display: flex; align-items: flex-start; gap: 0.45rem; }
+.dot {
+  display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%;
+  vertical-align: 0.05em; flex: none;
+}
+.label .dot { margin-top: 0.45em; }
+.dot[data-standing="good"] { background: var(--gain); }
+.dot[data-standing="same"] { background: var(--text-muted); }
+.dot[data-standing="bad"] { background: var(--loss); }
+.dot[data-standing="none"] { background: transparent; }
+.legend .dot { margin: 0 0.2rem 0 0.1rem; }

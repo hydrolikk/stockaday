@@ -4,6 +4,7 @@
 //
 // lib/ratio-definitions.json is a copy of shared/ratios.json (the site never reads outside
 // web/); tests/ratios.test.ts checks the two are identical.
+import { formatPercentile } from "@/lib/analytics";
 import definitions from "@/lib/ratio-definitions.json";
 
 type Num = number | null;
@@ -12,7 +13,11 @@ export type Status = "ok" | "na" | "nm";
 /** [value, status, reason] */
 export type Cell = [Num, Status, string | null];
 
-export interface RatioDef { id: string; label: string; format: RatioFormat; formula: string }
+export interface RatioDef {
+  id: string; label: string; format: RatioFormat; formula: string;
+  /** Which way is better next to the sector; absent: no judgement (book value per share…). */
+  better?: "higher" | "lower";
+}
 export interface RatioGroup { id: string; label: string; ratios: RatioDef[] }
 export interface ItemDef { id: string; label: string }
 
@@ -65,6 +70,30 @@ export interface RatiosSeries {
   dupont: [string, number, Cell, Cell, Cell, Cell][];
   // [period end, fiscal year, ROE, return without debt, tax rate, statutory rate used]
   leverage: [string, number, Cell, Cell, Num, boolean][];
+}
+
+export type Standing = "good" | "same" | "bad";
+
+/**
+ * How the stock's latest fiscal year compares with its sector, from its percentile among the
+ * sector's companies (SPEC §6.4): the better third is "good", the worse third "bad", the middle
+ * "same". Null when the ratio has no better side or there is no percentile.
+ */
+export function sectorStanding(
+  def: RatioDef, sector: [Num, number, Num] | undefined, sectorName: string | null,
+): { standing: Standing; text: string } | null {
+  const pct = sector?.[2];
+  if (!def.better || pct == null || !Number.isFinite(pct)) return null;
+  const favourable = def.better === "higher" ? pct : 100 - pct;
+  const standing: Standing = favourable >= 200 / 3 ? "good" : favourable <= 100 / 3 ? "bad" : "same";
+  const peers = sectorName ? `${sectorName} companies` : "companies in its sector";
+  const head = standing === "good" ? `Better than most ${peers}`
+    : standing === "bad" ? `Worse than most ${peers}` : `About the same as most ${peers}`;
+  return {
+    standing,
+    text: `${head}: ${formatPercentile(pct)} percentile in the latest fiscal year, `
+      + `where ${def.better} is better.`,
+  };
 }
 
 export interface ItemSource {

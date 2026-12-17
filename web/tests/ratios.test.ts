@@ -3,8 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import copy from "@/lib/ratio-definitions.json";
 import {
-  type Cell, RATIO_IDS, STATEMENT_ITEMS, cellText, filingUrl, formatItem, formatRatioValue, noteText,
-  periodLabel, ratioDef, sourceText, shownGroups,
+  type Cell, RATIO_GROUPS, RATIO_IDS, STATEMENT_ITEMS, cellText, filingUrl, formatItem, formatRatioValue, noteText,
+  periodLabel, ratioDef, sectorStanding, sourceText, shownGroups,
 } from "@/lib/ratios";
 
 // The file the Python job reads (jobs/financials/ratios.py checks its ids against it).
@@ -83,5 +83,38 @@ describe("shown ratios", () => {
     ]);
     expect(hidden).toHaveLength(RATIO_IDS.length - 2);
     expect(hidden).toContain("Current ratio");
+  });
+});
+
+describe("sectorStanding", () => {
+  const def = (id: string) => RATIO_GROUPS.flatMap((g) => g.ratios).find((r) => r.id === id)!;
+
+  it("judges by the better side: higher margins, fewer days", () => {
+    expect(sectorStanding(def("net_margin"), [0.05, 40, 92], "Industrials")).toEqual({
+      standing: "good",
+      text: "Better than most Industrials companies: 92nd percentile in the latest fiscal year, "
+        + "where higher is better.",
+    });
+    expect(sectorStanding(def("days_sales"), [52, 40, 92], "Industrials")?.standing).toBe("bad");
+    expect(sectorStanding(def("days_sales"), [52, 40, 10], null)?.text)
+      .toMatch(/^Better than most companies in its sector: 10th percentile/);
+  });
+
+  it("splits the sector in thirds", () => {
+    const st = (p: number) => sectorStanding(def("roe"), [0.1, 40, p], "X")?.standing;
+    expect([st(0), st(33.3), st(33.4), st(50), st(66.6), st(66.7), st(100)])
+      .toEqual(["bad", "bad", "same", "same", "same", "good", "good"]);
+  });
+
+  it("no dot without a better side or a percentile", () => {
+    expect(sectorStanding(def("book_value_per_share"), [10, 40, 90], "X")).toBeNull();
+    expect(sectorStanding(def("price_to_book"), [2, 40, 90], "X")).toBeNull();
+    expect(sectorStanding(def("roe"), [null, 3, null], "X")).toBeNull();
+    expect(sectorStanding(def("roe"), undefined, "X")).toBeNull();
+  });
+
+  it("every ratio but three has a better side", () => {
+    const none = RATIO_GROUPS.flatMap((g) => g.ratios).filter((r) => !r.better).map((r) => r.id);
+    expect(none).toEqual(["book_value_per_share", "price_to_book", "days_payable"]);
   });
 });
