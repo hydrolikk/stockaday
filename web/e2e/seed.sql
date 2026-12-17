@@ -61,7 +61,13 @@ UPDATE daily_prices SET
                              - n / 4000))::numeric, 2)
 FROM (SELECT session_date AS sd, (session_date - '2021-11-08')::float AS n FROM benchmark_prices) k
 WHERE security_id = 7 AND session_date = k.sd;
-UPDATE daily_prices SET open = close, high = close + 1, low = close - 1 WHERE security_id IN (1, 7);
+UPDATE daily_prices SET open = close, high = close + 1, low = close - 1 WHERE security_id = 7;
+-- KO opens at the previous close, so the candlestick view has bodies; wicks 0.4 beyond them.
+UPDATE daily_prices d SET open = p.prev, high = greatest(p.prev, d.close) + 0.4,
+                          low = least(p.prev, d.close) - 0.4
+FROM (SELECT session_date, coalesce(lag(close) OVER (ORDER BY session_date), close) AS prev
+      FROM daily_prices WHERE security_id = 1) p
+WHERE d.security_id = 1 AND d.session_date = p.session_date;
 -- Volume spikes: KO trades 30M shares on each earnings day of the last year (explained by the
 -- 8-K) and 28M on 15 Jun 2026, a day without a filing (unexplained).
 UPDATE daily_prices SET volume = 30000000

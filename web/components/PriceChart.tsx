@@ -2,12 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ColorType, CrosshairMode, HistogramSeries, LineSeries, createChart,
+  BaselineSeries, CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries,
+  createChart, type SeriesType,
   type IChartApi, type ISeriesApi, type MouseEventParams, type Time,
 } from "lightweight-charts";
 import { EventDots, type DotColors } from "@/components/chart/eventDots";
 import { EventPopover, type PopoverState } from "@/components/EventPopover";
 import { spikeTimes } from "@/lib/analytics";
+import {
+  CHART_TYPES, CHART_TYPE_HELP, CHART_TYPE_LABELS, type ChartType, DEFAULT_CHART_TYPE, candles,
+  dotAnchors, isChartType,
+} from "@/lib/chartTypes";
 import { type ChartEvent, eventsAt, groupEvents, nearestDot } from "@/lib/events";
 import { formatCompact, formatDate, formatPercent, formatPrice } from "@/lib/format";
 import { DEFAULT_RANGE, RANGES, RANGE_LABELS, sliceRange, type Point, type Range } from "@/lib/ranges";
@@ -26,6 +31,34 @@ function dotColors(): DotColors {
 }
 
 const POPOVER_WIDTH = 320;
+const CHART_TYPE_KEY = "stockaday.chartType"; // the last view picked, kept in this browser
+
+/** The price series for a view, with its theme colors (SPEC §5.3). */
+function addPriceSeries(c: IChartApi, type: ChartType): ISeriesApi<SeriesType> {
+  const common = {
+    priceLineVisible: false, lastValueVisible: true,
+    priceFormat: { type: "price" as const, precision: 2, minMove: 0.01 },
+  };
+  if (type === "candles") {
+    return c.addSeries(CandlestickSeries, {
+      ...common, borderVisible: false,
+      upColor: cssVar("--gain"), downColor: cssVar("--loss"),
+      wickUpColor: cssVar("--gain"), wickDownColor: cssVar("--loss"),
+    });
+  }
+  if (type === "gainloss") {
+    return c.addSeries(BaselineSeries, {
+      ...common, lineWidth: 2, crosshairMarkerRadius: 4,
+      topLineColor: cssVar("--gain"), topFillColor1: cssVar("--gain-fill"),
+      topFillColor2: "rgba(0, 0, 0, 0)",
+      bottomLineColor: cssVar("--loss"), bottomFillColor1: "rgba(0, 0, 0, 0)",
+      bottomFillColor2: cssVar("--loss-fill"),
+    });
+  }
+  return c.addSeries(LineSeries, {
+    ...common, color: cssVar("--series-1"), lineWidth: 2, crosshairMarkerRadius: 4,
+  });
+}
 
 function themeOptions() {
   return {
@@ -46,6 +79,20 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   spikes?: string[]; // volume-spike sessions (SPEC §6.3 metric 5)
 }) {
   const [range, setRange] = useState<Range>(DEFAULT_RANGE);
+  const [chartType, setChartTypeState] = useState<ChartType>(DEFAULT_CHART_TYPE);
+  const setChartType = useCallback((t: ChartType) => {
+    setChartTypeState(t);
+    try { localStorage.setItem(CHART_TYPE_KEY, t); } catch { /* storage off: still switches */ }
+  }, []);
+  // The view picked last time, after hydration (the server renders the default, so reading
+  // storage during render would not match its HTML).
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(CHART_TYPE_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one sync from storage
+      if (isChartType(saved)) setChartTypeState(saved);
+    } catch { /* storage off */ }
+  }, []);
   const [hover, setHover] = useState<Point | null>(null);
   const [popover, setPopover] = useState<PopoverState | null>(null);
   const [themeTick, setThemeTick] = useState(0); // redraws the volume colors on a theme change
@@ -60,7 +107,8 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   );
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
-  const series = useRef<ISeriesApi<"Line"> | null>(null);
+  const series = useRef<ISeriesApi<SeriesType> | null>(null);
+  const seriesKey = useRef<string>(""); // the view and theme the price series was made for
   const dots = useRef<EventDots | null>(null);
   const volume = useRef<ISeriesApi<"Histogram"> | null>(null);
   const groupsRef = useRef(groups);
@@ -95,13 +143,6 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
       handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: false },
       handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
     });
-    const s = c.addSeries(LineSeries, {
-      color: cssVar("--series-1"), lineWidth: 2, priceLineVisible: false,
-      lastValueVisible: true, crosshairMarkerRadius: 4,
-      priceFormat: { type: "price", precision: 2, minMove: 0.01 },
-    });
-    const d = new EventDots(dotColors());
-    s.attachPrimitive(d);
     // Volume bars along the bottom fifth, on their own hidden scale (SPEC §5.3).
     const v = c.addSeries(HistogramSeries, {
       priceScaleId: "", priceFormat: { type: "volume" },
@@ -110,7 +151,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
     v.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     const onClick = (p: MouseEventParams<Time>) => {
       if (!p.point || !container.current) return;
-      const positions = d.positions();
+      const positions = dots.current?.positions() ?? [];
       const hit = typeof p.hoveredObjectId === "string" ? p.hoveredObjectId : null;
       const dot = (hit && positions.find((q) => q.id === hit)) || nearestDot(positions, p.point.x, 14);
       if (!dot) return;
@@ -126,25 +167,25 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
     const onRangeChange = () => publishDots();
     c.timeScale().subscribeVisibleLogicalRangeChange(onRangeChange);
     const onMove = (p: MouseEventParams<Time>) => {
-      const d = p.time ? p.seriesData.get(s) : undefined;
+      const d = p.time && series.current ? p.seriesData.get(series.current) : undefined;
       const b = p.time ? p.seriesData.get(v) : undefined;
-      setHover(d && "value" in d
-        ? [String(p.time), d.value as number, b && "value" in b ? b.value as number : undefined]
-        : null);
+      const vol = b && "value" in b ? b.value as number : undefined;
+      if (d && "close" in d) {
+        const k = d as unknown as { close: number; open: number; high: number; low: number };
+        setHover([String(p.time), k.close, vol, k.open, k.high, k.low]);
+      }
+      else if (d && "value" in d) setHover([String(p.time), d.value as number, vol]);
+      else setHover(null);
     };
     c.subscribeCrosshairMove(onMove);
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const onTheme = () => {
       c.applyOptions(themeOptions());
-      s.applyOptions({ color: cssVar("--series-1") });
-      d.setColors(dotColors());
       volumeColors.current = { bar: cssVar("--volume-bar"), spike: cssVar("--volume-spike") };
       setThemeTick((n) => n + 1);
     };
     media.addEventListener("change", onTheme);
     chart.current = c;
-    series.current = s;
-    dots.current = d;
     volume.current = v;
     return () => {
       media.removeEventListener("change", onTheme);
@@ -159,15 +200,35 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
     };
   }, [publishDots]);
 
-  // Show the selected range.
+  // Show the selected range in the selected view. The price series is made again when the
+  // view or the theme changes; it is added after the volume bars, so it draws above them.
   useEffect(() => {
-    if (!series.current || !chart.current) return;
-    series.current.setData(slice.points.map(([time, value]) => ({ time, value })));
+    const c = chart.current;
+    if (!c) return;
+    const key = `${chartType}:${themeTick}`;
+    if (!series.current || seriesKey.current !== key) {
+      if (series.current) c.removeSeries(series.current);
+      const s = addPriceSeries(c, chartType);
+      const d = new EventDots(dotColors());
+      s.attachPrimitive(d);
+      series.current = s;
+      dots.current = d;
+      seriesKey.current = key;
+    }
+    const s = series.current;
+    if (chartType === "candles") {
+      s.setData(candles(slice.points));
+    } else {
+      s.setData(slice.points.map(([time, value]) => ({ time, value })));
+    }
+    if (chartType === "gainloss" && slice.points.length) {
+      s.applyOptions({ baseValue: { type: "price", price: slice.points[0][1] } });
+    }
     // Headroom above the line for the dots.
-    series.current.priceScale().applyOptions({
+    s.priceScale().applyOptions({
       scaleMargins: { top: groups.length ? 0.16 : 0.1, bottom: 0.1 },
     });
-    dots.current?.setData(groups, slice.points);
+    dots.current?.setData(groups, dotAnchors(chartType, slice.points));
     volumeColors.current ??= { bar: cssVar("--volume-bar"), spike: cssVar("--volume-spike") };
     const { bar, spike } = volumeColors.current;
     const spikeSet = new Set(ticks);
@@ -177,9 +238,9 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
     groupsRef.current = groups;
     weeklyRef.current = slice.granularity === "weekly";
     setPopover(null);
-    chart.current.timeScale().fitContent();
+    c.timeScale().fitContent();
     publishDots();
-  }, [slice, groups, ticks, publishDots, themeTick]);
+  }, [slice, groups, ticks, publishDots, themeTick, chartType]);
 
   const shown = hover ?? slice.points[slice.points.length - 1] ?? null;
 
@@ -189,18 +250,34 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
         <h2 id="chart-title" className="section-title" style={{ margin: 0 }}>
           Price <span className="visually-hidden">history of {ticker}</span>
         </h2>
-        <div role="group" aria-label="Time range" className={styles.ranges}>
-          {RANGES.map((r) => (
-            <button
-              key={r}
-              type="button"
-              className={styles.range}
-              aria-pressed={r === range}
-              onClick={() => setRange(r)}
-            >
-              {RANGE_LABELS[r]}
-            </button>
-          ))}
+        <div className={styles.controls}>
+          <div role="group" aria-label="Chart type" className={styles.ranges} data-testid="chart-types">
+            {CHART_TYPES.map((t) => (
+              <button
+                key={t}
+                type="button"
+                className={styles.range}
+                aria-pressed={t === chartType}
+                title={CHART_TYPE_HELP[t]}
+                onClick={() => setChartType(t)}
+              >
+                {CHART_TYPE_LABELS[t]}
+              </button>
+            ))}
+          </div>
+          <div role="group" aria-label="Time range" className={styles.ranges}>
+            {RANGES.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={styles.range}
+                aria-pressed={r === range}
+                onClick={() => setRange(r)}
+              >
+                {RANGE_LABELS[r]}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -211,6 +288,11 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
             <span className={styles.date}>
               {slice.granularity === "weekly" ? "Week ending " : ""}{formatDate(shown[0])}
             </span>
+            {chartType === "candles" && shown[3] != null && (
+              <span className={`num ${styles.date}`} data-testid="readout-ohlc">
+                O {formatPrice(shown[3])} · H {formatPrice(shown[4])} · L {formatPrice(shown[5])}
+              </span>
+            )}
             {shown[2] != null && (
               <span className={styles.date} data-testid="readout-volume">
                 Vol <span className="num">{formatCompact(shown[2])}</span>
@@ -233,6 +315,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
           className={styles.chart}
           data-testid="price-chart"
           data-range={range}
+          data-chart-type={chartType}
           data-points={slice.points.length}
           data-granularity={slice.granularity}
           data-dot-count={groups.length}

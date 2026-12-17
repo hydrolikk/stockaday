@@ -1,6 +1,9 @@
 // Chart time ranges (SPEC §5.3). Pure functions, unit-tested.
 
-export type Point = [date: string, close: number, volume?: number]; // ISO session date, close, shares traded
+/** ISO session date, close, shares traded, then open, high and low (for the candlestick view). */
+export type Point = [
+  date: string, close: number, volume?: number, open?: number, high?: number, low?: number,
+];
 
 export const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "5Y", "MAX"] as const;
 export type Range = (typeof RANGES)[number];

@@ -423,6 +423,11 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 3. **`PriceChart`:**
    - A line chart of split-adjusted close.
    - Ranges: 1M, 3M, 6M, YTD, 1Y, 5Y (daily) and Max (weekly: `weekly_prices` plus daily data rolled up to weeks in SQL).
+   - **Views**, picked with a button group next to the ranges; the last pick is kept in the browser (`localStorage`):
+     - **Line** (default): the close.
+     - **Gain/loss**: a baseline chart, green above the first close of the range and red below it, so the "since" change reads at a glance.
+     - **Candles**: open, high, low and close per session (per week on Max). Green when the close is above the open, red otherwise. The readout adds O, H and L. Event dots sit above the wick.
+     - Green and red only show price moves here; they are not a judgement (§1).
    - Markers:
      - **Yellow** for filings and **red** for news, grouped per session date and color. A count is shown when more than one event shares a dot.
      - On the Max range, events are grouped per week.
