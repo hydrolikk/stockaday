@@ -1,5 +1,6 @@
 # Sunday maintenance (SPEC §4): roll old daily bars into weekly bars, prune news older than
-# 3 years and filings older than 10 years.
+# 3 years and filings older than 10 years. Then the week's blog draft (SPEC §5.7), which an
+# admin publishes from /admin/articles. One Claude request; a no-op without ANTHROPIC_API_KEY.
 name: Weekly
 
 on:
@@ -20,8 +21,11 @@ jobs:
     timeout-minutes: 60
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --project jobs --locked
+      - run: uv run --project jobs python -m jobs.migrate
       - run: uv run --project jobs python -m jobs.compact
+      - run: uv run --project jobs python -m jobs.blog

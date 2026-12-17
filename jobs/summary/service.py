@@ -81,8 +81,18 @@ class SummaryRefused(RuntimeError):
     pass
 
 
-class ClaudeWriter:
-    """Writes with the Claude API. Reads ANTHROPIC_API_KEY from the environment."""
+@dataclass
+class JsonReply:
+    data: dict[str, Any]
+    model: str
+    input_tokens: int
+    output_tokens: int
+
+
+class ClaudeJson:
+    """One Claude API request answered in a JSON schema. The only code that talks to the Claude
+    API (CLAUDE.md): the summary and the weekly blog draft (jobs.blog) both go through it.
+    Reads ANTHROPIC_API_KEY from the environment."""
 
     def __init__(self, model: str = MODEL) -> None:
         import anthropic  # only this module needs it
@@ -90,15 +100,17 @@ class ClaudeWriter:
         self.model = model
         self.client = anthropic.Anthropic()
 
-    def write(self, system: str, prompt: str) -> Written:
+    def ask(
+        self, system: str, prompt: str, schema: dict[str, Any], max_tokens: int = 16000
+    ) -> JsonReply:
         resp = self.client.beta.messages.create(
             model=self.model,
-            max_tokens=16000,
+            max_tokens=max_tokens,
             system=system,
             messages=[{"role": "user", "content": prompt}],
             output_config={
                 "effort": "medium",
-                "format": {"type": "json_schema", "schema": SCHEMA},
+                "format": {"type": "json_schema", "schema": schema},
             },
             # On a policy decline the API retries on its default fallback model.
             betas=["server-side-fallback-2026-07-01"],
@@ -110,7 +122,23 @@ class ClaudeWriter:
         if resp.stop_reason == "max_tokens":
             raise RuntimeError("the reply was cut off at max_tokens")
         text = next(b.text for b in resp.content if b.type == "text")
-        data = json.loads(text)
+        return JsonReply(
+            data=json.loads(text),
+            model=resp.model,
+            input_tokens=resp.usage.input_tokens,
+            output_tokens=resp.usage.output_tokens,
+        )
+
+
+class ClaudeWriter:
+    """Writes the company summary with the Claude API."""
+
+    def __init__(self, model: str = MODEL) -> None:
+        self.claude = ClaudeJson(model)
+
+    def write(self, system: str, prompt: str) -> Written:
+        reply = self.claude.ask(system, prompt, SCHEMA)
+        data = reply.data
         business = data["business"].strip()
         points = [p.strip() for p in data["recent"] if p.strip()]
         recent = "\n".join(points[:MAX_POINTS])
@@ -119,9 +147,9 @@ class ClaudeWriter:
         return Written(
             business=business,
             recent=recent,
-            model=resp.model,
-            input_tokens=resp.usage.input_tokens,
-            output_tokens=resp.usage.output_tokens,
+            model=reply.model,
+            input_tokens=reply.input_tokens,
+            output_tokens=reply.output_tokens,
         )
 
 

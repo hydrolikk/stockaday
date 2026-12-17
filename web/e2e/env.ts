@@ -15,3 +15,10 @@ export const adminUrl = () =>
   process.env.TEST_DATABASE_ADMIN_URL ?? "postgresql://postgres:postgres_dev@localhost:5432/postgres";
 export const ownerUrl = () => withDb(adminUrl(), E2E_DB).replace("postgres:postgres_dev@", "jobs_rw:jobs_rw_dev@");
 export const readOnlyUrl = () => withDb(adminUrl(), E2E_DB).replace("postgres:postgres_dev@", "web_ro:web_ro_dev@");
+export const accountsUrl = () =>
+  withDb(adminUrl(), E2E_DB).replace("postgres:postgres_dev@", "web_app:web_app_dev@");
+
+// Accounts (SPEC §5.6) run on the fake sign-in and fake Stripe in e2e.
+export const ADMIN_EMAIL = "admin@example.com";
+export const MEMBER_EMAIL = "member@example.com"; // seeded with free access (seed.sql)
+export const PLAN_PRICE_LABEL = "$9 a month";

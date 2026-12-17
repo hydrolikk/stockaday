@@ -6,6 +6,7 @@ import { StockView } from "@/components/StockView";
 import { formatDate } from "@/lib/format";
 import { getPick, todayUtc } from "@/lib/picks";
 import { getStockById } from "@/lib/stocks";
+import { getViewer } from "@/lib/viewer";
 import styles from "./home.module.css";
 
 // The pick changes at midnight UTC, so the homepage is rendered per request (it is two small
@@ -18,6 +19,7 @@ export default async function Home() {
   const date = todayUtc();
   const pick = await getPick(date);
   const stock = pick && (await getStockById(pick.stockId));
+  const { premium } = await getViewer();
   return (
     <>
       <SiteHeader />
@@ -39,7 +41,9 @@ export default async function Home() {
                 {stock.ticker} page
               </Link>
             )}
-            <Link href="/past-picks">Past picks</Link>
+            {premium
+              ? <Link href="/past-picks">Past picks</Link>
+              : <Link href="/pricing">Unlock every stock</Link>}
           </p>
         </div>
         {stock ? (
@@ -48,8 +52,8 @@ export default async function Home() {
           <section className="card section">
             <h1 className="section-title">No stock today</h1>
             <p className="muted" style={{ margin: 0 }}>
-              No stock is eligible yet: a stock needs a year of prices first. Use the search
-              above to open any stock.
+              No stock is eligible yet: a stock needs a year of prices first.
+              {premium && " Use the search above to open any stock."}
             </p>
           </section>
         )}

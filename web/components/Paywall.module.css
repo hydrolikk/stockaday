@@ -1,0 +1,8 @@
+.wall { text-align: center; padding: 32px 20px; }
+.title { margin: 0 0 8px; font-size: 1.4rem; }
+.text { max-width: 520px; margin: 12px auto; color: var(--text-secondary); }
+.actions { display: flex; gap: 12px 20px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 20px 0 0; }
+.primary {
+  font-weight: 600; padding: 10px 16px; border-radius: 8px; text-decoration: none;
+  background: var(--text-primary); color: var(--surface-1); min-height: 44px; display: inline-flex; align-items: center;
+}

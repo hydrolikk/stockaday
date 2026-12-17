@@ -402,13 +402,14 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - A fallback timer also refreshes cached pages every hour.
 - `/stock/[ticker]` declares an empty `generateStaticParams`. Nothing is built ahead, but without it Next.js renders the dynamic route on every request and ignores `revalidate`.
 - **Revalidation endpoint:** `POST /api/revalidate` with `Authorization: Bearer <REVALIDATE_SECRET>`. It is not behind the password, since it has its own secret, and it refuses any secret shorter than 16 characters. It calls `revalidatePath("/", "layout")`. `python -m jobs.revalidate` calls it, using `SITE_URL`.
-- The website reaches the database only through `web/lib/db.ts`, using Neon's serverless driver and the read-only role.
+- The website reads market data only through `web/lib/db.ts`, with the read-only role. Its one write path is the account tables (§5.6), through `web/lib/accountsDb.ts` and the `web_app` role.
+- With accounts on, `/stock/[ticker]` is rendered per request (who may see it depends on the visitor), so the page cache and revalidation no longer apply to it.
 
 ### 5.1 Access control
 - **Middleware** (code that runs before every request) redirects to `/login` unless a valid session cookie is present.
 - **Login:** `/login` checks `SITE_PASSWORD` and sets an HttpOnly cookie, signed with `SESSION_SECRET` and valid for 30 days.
 - **No indexing:** `robots.txt` disallows everything, and every page sends an `X-Robots-Tag: noindex` header.
-- **Usage analytics:** Vercel Web Analytics (`@vercel/analytics`, the `<Analytics />` component in the root layout) counts page views, visitors, referrers, countries and devices, with no cookies. The numbers are on the Vercel project's Analytics tab, which is turned on there; the site has no admin page. The middleware lets `/_vercel/*` through, so the login page is counted too. With one shared password, it counts browsers, not people.
+- **Usage analytics:** Vercel Web Analytics (`@vercel/analytics`, the `<Analytics />` component in the root layout) counts page views, visitors, referrers, countries and devices, with no cookies. The numbers are on the Vercel project's Analytics tab, which is turned on there; `/admin` (§5.6) covers accounts and data health, not traffic. The middleware lets `/_vercel/*` through, so the login page is counted too. With one shared password, it counts browsers, not people.
 
 ### 5.2 Routes
 
@@ -491,6 +492,65 @@ public demo shows the product with no licence needed:
   every stock); a "Demo: simulated data" banner on every page; demo attributions in the footer
   (with the source code link); no Yahoo sector cell; the summary note says the text is templated;
   `/about#demo` explains what is simulated.
+
+### 5.6 Accounts and paid access
+Prepared for the public launch; the shared password (§5.1) stays in front until then.
+- **Who sees what.** Free visitors, signed in or not, see `/` (the stock of the day), that stock's
+  `/stock/<ticker>` page, `/about`, `/pricing` and the sign-in pages. Members see every stock page,
+  the search (`/api/search` answers 401 otherwise, and the header hides the box) and `/past-picks`.
+  Other pages show a paywall with the stock's name and a link to `/pricing`. The rules are pure
+  functions in `web/lib/access.ts`.
+- **Member:** a Stripe subscription in `active`, `trialing` or `past_due`; free access granted
+  by an admin (`premium_override`); or an admin (`ADMIN_EMAILS`, comma-separated).
+- **Logins:** Neon Auth (managed Better Auth; `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`),
+  email and password, through `/api/auth/*`. Pages: `/auth/sign-up`, `/auth/sign-in`, `/account`.
+  No password reset or email verification yet (they need custom SMTP in Neon Auth).
+- **Our side of a user:** `app_users` (migration 0011), keyed by the Neon Auth user id, created on
+  the first visit. `approved` (may subscribe) is set when sign-ups are open
+  (`app_settings.signups_open`), the email is in `invites`, or the user is an admin; otherwise the
+  account waits on the list. `last_seen_at` is written at most every ten minutes.
+- **Billing:** one monthly Stripe price (`STRIPE_PRICE_ID`, label `PLAN_PRICE_LABEL`). "Become a
+  member" starts Stripe Checkout (`client_reference_id` and `subscription_data.metadata.user_id`
+  = the user id); "Manage billing" opens Stripe's customer portal. `POST /api/stripe/webhook`
+  checks the signature (`STRIPE_WEBHOOK_SECRET`), records each event id in `stripe_events` (applied
+  once), and maps `checkout.session.completed` and `customer.subscription.created/updated/deleted`
+  onto `app_users` (`web/lib/billing.ts`, pure). An event for an older subscription never ends
+  access a newer one gives.
+- **Admin dashboard** (`/admin`, admins only, 404 for anyone else): counts, the sign-up switch,
+  invitations (inviting an existing account approves it), users with search, plan, renewal, last
+  seen, approve and free-access toggles, and data health (last run of each job, failures in 7 days,
+  latest price session and stored pick). Every server action checks the admin again.
+- **Roles.** `web_app` may select, insert and update the four account tables and delete
+  invitations; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
+  `/api/test/*` through. At launch, `PUBLIC_SITE=1` removes the password gate.
+- **Off by default.** Without `NEON_AUTH_BASE_URL` (and always in demo mode) accounts are off and
+  everyone sees everything, as before.
+- **Tests.** `AUTH_FAKE=1` (a signed test cookie, `/api/test/sign-in`) and `STRIPE_FAKE=1`
+  (checkout and portal apply synthetic events) exist for e2e only and are refused when `VERCEL`
+  is set.
+
+### 5.7 Weekly blog
+Weekly articles for readers and search engines, built from data only this site has.
+- **Draft.** `python -m jobs.blog` runs in the `Weekly` workflow (Sunday 03:00 UTC, after
+  `compact`). It gathers the trading week that ended on or before the run date
+  (`jobs/blog/facts.py`): the S&P 500 and each sector over the week, the week's stocks of the day
+  (the change since each pick date, the summary's moves against sector and market, key stats,
+  analytics, the week's filings and headlines), and the five biggest gainers and decliners among
+  companies worth $2 billion or more, with up to three headlines each. Claude writes a 600–900
+  word article from those facts only, through the same single Claude client as the summary
+  (`jobs/summary/service.py`, `ClaudeJson`). Headlines are titles only; no article text (§1); no
+  advice. The reply is cleaned to the site's Markdown subset (links only to the stocks in the
+  facts) and stored in `blog_posts` (migration 0012) as a **draft**: one per week; `--force`
+  writes it again unless it is published. Without `ANTHROPIC_API_KEY` the job does nothing.
+- **Review.** `/admin/articles` lists drafts first; `/admin/articles/<id>` edits the title,
+  address (slug), summary and body (Markdown), with a preview of the saved version, and saves,
+  publishes, unpublishes or deletes. "New article" starts a hand-written one. Writes go through
+  `web_app`; every action checks the admin again.
+- **Read.** `/blog` and `/blog/<slug>` show published articles to everyone, free visitors
+  included (drafts are 404), with page metadata and schema.org `Article` data. The Markdown subset
+  (`web/lib/markdown.tsx`: `##` headings, paragraphs, `-` lists, bold, italic, links to our pages
+  or https) is rendered as React elements, never raw HTML. AI-drafted articles say so under the
+  text, with the disclaimer.
 
 ---
 
@@ -1025,6 +1085,30 @@ Two short paragraphs on the stock page (§5.3), written by Claude for the stock 
   2. The website's demo switches are unit-tested (robots.txt, the site address).
   3. Screenshots of the demo's home on desktop and phone, a stock page and `/about#demo`.
 
+### M13 — Accounts and paid access
+- **Build:** §5.6: migration 0011, the `web_app` role, Neon Auth sign-in, the paywall, Stripe
+  checkout, portal and webhook, `/account`, `/pricing`, `/admin`.
+- **Acceptance:**
+  1. Unit tests: the access rules, the Stripe event mapping, offline webhook signatures, the signed
+     test cookie.
+  2. e2e (fake sign-in and Stripe): a free visitor sees today's stock and a paywall elsewhere, no
+     search, no past picks; a member sees everything; sign up while closed → waiting list → admin
+     invite → checkout → member → cancel → free; an admin grants free access; `/admin` is 404 for
+     others.
+  3. Screenshots on desktop and phone: paywall, pricing, account (waiting and member), admin.
+
+### M14 — Weekly blog
+- **Build:** §5.7: migration 0012, `jobs.blog` in the `Weekly` workflow, `/blog`,
+  `/blog/<slug>`, `/admin/articles`.
+- **Acceptance:**
+  1. Tests, without network: the week's facts (sessions, sector and market moves, picks, movers
+     over $2 billion, the week's headlines only); one draft a week, `--force`, never over a
+     published article; a failed reply stores nothing; the reply cleaner; the Markdown renderer
+     never outputs HTML or unsafe links.
+  2. e2e: free visitors read a published article and never a draft; an admin opens the weekly
+     draft; an admin writes, publishes, unpublishes and deletes an article.
+  3. Screenshots on desktop and phone: the blog, an article, the editor.
+
 ---
 
 ## Appendix A — SIC → sector mapping (initial seed; overrides allowed)
@@ -1082,4 +1166,14 @@ FINNHUB_API_KEY=
 ANTHROPIC_API_KEY=         # jobs only (M10); empty locally
 DEMO_DATABASE_URL=         # the public demo's own database (§5.5)
 DEMO_MODE=                 # 1 only on the demo's Vercel project
+ACCOUNTS_DATABASE_URL=     # website, account tables only (web_app, §5.6)
+NEON_AUTH_BASE_URL=        # Neon Auth; empty = accounts off
+NEON_AUTH_COOKIE_SECRET=
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_PRICE_ID=
+PLAN_PRICE_LABEL=          # e.g. "$9 a month"
+ADMIN_EMAILS=
+PUBLIC_SITE=               # 1 at launch: no shared password
+AUTH_FAKE= / STRIPE_FAKE=  # e2e only; refused on Vercel
 ```

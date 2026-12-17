@@ -5,10 +5,16 @@ import { isDemo } from "@/lib/demo";
 // Every page needs the shared password, except the login page itself (SPEC §5.1), and the
 // revalidation endpoint, which checks its own secret instead (app/api/revalidate/route.ts).
 // Vercel's own paths (/_vercel/insights for Web Analytics) skip it, so the login page is
-// counted too. The public demo (DEMO_MODE=1, SPEC §5.5) has no password at all.
+// counted too. The public demo (DEMO_MODE=1, SPEC §5.5) has no password at all, and neither
+// has the site once it opens to the public (PUBLIC_SITE=1, SPEC §5.6).
+// Accounts' own endpoints skip it too: Neon Auth's, Stripe's webhook (which checks its signature)
+// and the e2e-only test sign-in (which answers 404 unless AUTH_FAKE=1 off Vercel).
+const OPEN_PREFIXES = ["/api/revalidate", "/api/auth/", "/api/stripe/webhook", "/api/test/"];
+
 export async function proxy(request: NextRequest) {
-  if (isDemo()) return NextResponse.next();
-  if (request.nextUrl.pathname === "/api/revalidate") return NextResponse.next();
+  if (isDemo() || process.env.PUBLIC_SITE === "1") return NextResponse.next();
+  const path = request.nextUrl.pathname;
+  if (OPEN_PREFIXES.some((p) => path === p || path.startsWith(p))) return NextResponse.next();
   const ok = await verifyToken(
     request.cookies.get(SESSION_COOKIE)?.value, process.env.SESSION_SECRET ?? "",
   );

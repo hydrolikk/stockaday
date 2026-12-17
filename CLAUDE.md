@@ -37,6 +37,7 @@ uv run --project jobs python -m jobs.stats              # also asks Yahoo for se
 uv run --project jobs python -m jobs.financials         # statement items per FY + TTM; prints tag coverage
 uv run --project jobs python -m jobs.analytics
 uv run --project jobs python -m jobs.summary            # AI summary for today's/tomorrow's pick; --tickers KO --dry-run
+uv run --project jobs python -m jobs.blog               # weekly blog draft (Sundays); --dry-run, --force, --date
 uv run --project jobs python -m jobs.pick              # today's row if missing, then tomorrow's
 uv run --project jobs python -m jobs.pick --guard      # pick-guard: today's row only
 uv run --project jobs python -m jobs.compact
@@ -49,7 +50,7 @@ uv run --project jobs python -m jobs.demo              # public demo: simulated 
 
 ## Rules
 - Run every command from the repo root (`python -m jobs.x` imports `jobs` from there).
-- The website only reads from our database, via the read-only role. It never calls Yahoo, SEC, Finnhub or Nasdaq.
+- The website reads market data only via the read-only role (`web/lib/db.ts`). Its only writes are the account tables (SPEC §5.6), via the `web_app` role (`web/lib/accountsDb.ts`). It never calls Yahoo, SEC, Finnhub or Nasdaq; it calls only Neon Auth and Stripe, for accounts.
 - Only `jobs/providers/yahoo.py` imports `yfinance`; only `jobs/providers/finnhub.py` talks to Finnhub. Everything else uses the `PriceProvider` / `NewsProvider` interfaces.
 - `yfinance` is pinned to an exact version. Always pass `auto_adjust=False, actions=True`. Upgrade only after `pytest -m live` passes.
 - All SEC requests go through the shared client (≤ 5 req/s, `User-Agent` from `SEC_USER_AGENT`).
@@ -57,7 +58,7 @@ uv run --project jobs python -m jobs.demo              # public demo: simulated 
 - Schema changes go in a new numbered file in `db/migrations/`. Never edit a migration that has already been applied.
 - Never delete rows from `securities`. Delisted stocks get `is_active = false` and keep their history.
 - Never store article text or summaries of articles. Store only headline, source, timestamp and URL. The company summary (SPEC §6.5) is our own text from headlines, filings and prices: never send it article text.
-- Only `jobs/summary/service.py` talks to the Claude API. Tests use a fake writer.
+- Only `jobs/summary/service.py` talks to the Claude API (`ClaudeJson`; the weekly blog uses it too). Tests use a fake writer.
 - Timestamps are `timestamptz` in UTC. Session dates are America/New_York trading days (SPEC §6.1). Pick dates are UTC dates.
 - The fallback-pick hash exists in Python and TypeScript. Change both together and keep `shared/fallback_vectors.json` passing in both test suites.
 - The repo is public: e2e tests and committed screenshots use fake seeded prices (`web/e2e/seed.sql`), never real market data.

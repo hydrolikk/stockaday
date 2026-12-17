@@ -1,0 +1,77 @@
+import "server-only";
+import { cache } from "react";
+import { type Account, hasPremium, isAdminEmail } from "./access";
+import { accountsSql } from "./accountsDb";
+import { type SessionUser, accountsEnabled, getSessionUser } from "./session";
+
+// The visitor as one page render sees them (SPEC §5.6). With accounts off (the demo, or before
+// Neon Auth is set up) everyone sees everything, exactly as before accounts existed.
+export interface Viewer {
+  accounts: boolean;
+  user: SessionUser | null;
+  account: Account | null;
+  admin: boolean;
+  premium: boolean;
+}
+
+const OPEN: Viewer = { accounts: false, user: null, account: null, admin: false, premium: true };
+
+type Row = {
+  user_id: string; email: string; name: string | null; approved: boolean; premium_override: boolean;
+  stripe_customer_id: string | null; subscription_status: string | null;
+  current_period_end: Date | null; created_at: Date; last_seen_at: Date;
+};
+
+export function toAccount(r: Row): Account {
+  return {
+    userId: r.user_id, email: r.email, name: r.name, approved: r.approved,
+    premiumOverride: r.premium_override, stripeCustomerId: r.stripe_customer_id,
+    subscriptionStatus: r.subscription_status,
+    currentPeriodEnd: r.current_period_end?.toISOString() ?? null,
+    createdAt: r.created_at.toISOString(), lastSeenAt: r.last_seen_at.toISOString(),
+  };
+}
+
+/**
+ * The account row for a signed-in user, created on their first visit. A new account is
+ * approved (may subscribe) when sign-ups are open, its email was invited, or it is an admin;
+ * otherwise it waits for an admin. last_seen_at is written at most every ten minutes.
+ */
+async function ensureAccount(u: SessionUser, admin: boolean): Promise<Account> {
+  const sql = accountsSql();
+  const found = await sql<Row[]>`SELECT * FROM app_users WHERE user_id = ${u.id}`;
+  if (found.length) {
+    const r = found[0];
+    if (Date.now() - r.last_seen_at.getTime() > 10 * 60_000 || r.email !== u.email) {
+      const [n] = await sql<Row[]>`
+        UPDATE app_users SET last_seen_at = now(), email = ${u.email},
+          approved = approved OR ${admin}, updated_at = now()
+        WHERE user_id = ${u.id} RETURNING *`;
+      return toAccount(n ?? r);
+    }
+    return toAccount(r);
+  }
+  const [r] = await sql<Row[]>`
+    INSERT INTO app_users (user_id, email, name, approved)
+    VALUES (${u.id}, ${u.email}, ${u.name}, ${admin}
+      OR EXISTS (SELECT 1 FROM invites WHERE lower(email) = lower(${u.email}))
+      OR coalesce((SELECT value = 'true'::jsonb FROM app_settings WHERE key = 'signups_open'), false))
+    ON CONFLICT (user_id) DO UPDATE SET last_seen_at = now()
+    RETURNING *`;
+  return toAccount(r);
+}
+
+export const getViewer = cache(async (): Promise<Viewer> => {
+  if (!accountsEnabled()) return OPEN;
+  const user = await getSessionUser();
+  if (!user) return { accounts: true, user: null, account: null, admin: false, premium: false };
+  const admin = isAdminEmail(user.email, process.env.ADMIN_EMAILS);
+  const account = await ensureAccount(user, admin);
+  return { accounts: true, user, account, admin, premium: hasPremium(account, admin) };
+});
+
+export async function signupsOpen(): Promise<boolean> {
+  const rows = await accountsSql()<{ open: boolean }[]>`
+    SELECT value = 'true'::jsonb AS open FROM app_settings WHERE key = 'signups_open'`;
+  return rows[0]?.open ?? false;
+}

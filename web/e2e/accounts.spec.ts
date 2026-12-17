@@ -1,0 +1,140 @@
+import { type Page, expect, test } from "@playwright/test";
+import { ADMIN_EMAIL, PLAN_PRICE_LABEL } from "./env";
+import { login, signInAs } from "./helpers";
+
+// M13: accounts and paid access (SPEC §5.6), on the fake sign-in and fake Stripe. Each project
+// uses its own new accounts, so the desktop and phone runs never share one.
+
+async function todaysTicker(page: Page): Promise<string> {
+  await page.goto("/");
+  const t = await page.getByTestId("pick-banner").getAttribute("data-ticker");
+  expect(t).toBeTruthy();
+  return t!;
+}
+
+test.describe("M13: free visitors", () => {
+  test.beforeEach(async ({ page }) => login(page, "/", { as: null }));
+
+  test("see the stock of the day and nothing else", async ({ page }, info) => {
+    const header = page.getByRole("banner");
+    await expect(header.getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Sign up" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Unlock every stock" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Past picks" })).toHaveCount(0);
+    await expect(page.getByRole("combobox")).toHaveCount(0);
+
+    const today = await todaysTicker(page);
+    await page.goto(`/stock/${today}`);
+    await expect(page.getByTestId("paywall")).toHaveCount(0);
+    await expect(page.getByTestId("price-chart")).toBeVisible();
+
+    const other = today === "KO" ? "BRK.B" : "KO";
+    await page.goto(`/stock/${other}`);
+    await expect(page.getByTestId("paywall")).toBeVisible();
+    await expect(page.getByTestId("price-chart")).toHaveCount(0);
+    await expect(page.getByText(`${PLAN_PRICE_LABEL}, cancel any time.`)).toBeVisible();
+    await page.screenshot({ path: `e2e/screenshots/m13-paywall-${info.project.name}.png`, fullPage: true });
+
+    await page.goto("/past-picks");
+    await expect(page.getByTestId("paywall")).toBeVisible();
+    await expect(page.getByTestId("past-picks")).toHaveCount(0);
+
+    const search = await page.request.get("/api/search?q=coca");
+    expect(search.status()).toBe(401);
+  });
+
+  test("the pricing page asks for an account first", async ({ page }, info) => {
+    await page.goto("/pricing");
+    await expect(page.getByTestId("price")).toHaveText(PLAN_PRICE_LABEL);
+    await expect(page.getByRole("link", { name: "Create an account" })).toBeVisible();
+    await page.screenshot({ path: `e2e/screenshots/m13-pricing-${info.project.name}.png`, fullPage: true });
+  });
+
+  test("the admin dashboard is not found", async ({ page }) => {
+    const res = await page.goto("/admin");
+    expect(res?.status()).toBe(404);
+  });
+});
+
+test.describe("M13: members", () => {
+  test("a member sees every stock, the search and the past picks", async ({ page }) => {
+    await login(page, "/stock/KO");
+    await expect(page.getByTestId("paywall")).toHaveCount(0);
+    await expect(page.getByRole("banner").getByRole("link", { name: "Past picks" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Admin" })).toHaveCount(0);
+    expect((await page.request.get("/api/search?q=coca")).status()).toBe(200);
+    await page.goto("/account");
+    await expect(page.getByTestId("plan")).toHaveText("Member (free access)");
+  });
+
+  test("a paying member's account shows the renewal and billing", async ({ page }) => {
+    await login(page, "/account", { as: "payer@example.com" });
+    await expect(page.getByTestId("plan")).toHaveText("Member");
+    await expect(page.getByText("5 Jan 2027")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Manage billing" })).toBeVisible();
+  });
+});
+
+test.describe("M13: sign up, approval and subscription", () => {
+  test("sign up, wait for an invitation, subscribe, then cancel", async ({ page }, info) => {
+    const email = `newbie-${info.project.name}-${Date.now()}@example.com`;
+
+    // 1. Sign up while sign-ups are closed: a free account on the waiting list.
+    await login(page, "/", { as: null });
+    await page.getByRole("banner").getByRole("link", { name: "Sign up" }).click();
+    await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+    await page.getByLabel("Email").fill(email);
+    await page.getByRole("button", { name: "Create account" }).click();
+    await page.waitForURL("**/account");
+    await expect(page.getByTestId("plan")).toHaveText("Free");
+    await expect(page.getByTestId("waitlist")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Become a member" })).toHaveCount(0);
+    await page.screenshot({ path: `e2e/screenshots/m13-account-waiting-${info.project.name}.png`, fullPage: true });
+
+    // 2. The admin invites that address, which approves the account at once.
+    await signInAs(page, ADMIN_EMAIL);
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
+    await page.getByLabel("Email to invite").fill(email);
+    await page.getByRole("button", { name: "Invite", exact: true }).click();
+    await expect(page.getByTestId("invites")).toContainText(email);
+    const row = page.locator(`tr[data-email="${email}"]`);
+    await expect(row.getByRole("button", { name: `Revoke approval for ${email}` })).toBeVisible();
+    await expect(page.getByTestId("job-health")).toBeVisible();
+    await page.getByLabel("Search users").fill("example.com");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByTestId("users")).toContainText("payer@example.com");
+    await page.screenshot({ path: `e2e/screenshots/m13-admin-${info.project.name}.png`, fullPage: true });
+
+    // 3. Back as the new user: subscribe through the (fake) checkout.
+    await signInAs(page, email);
+    await page.goto("/pricing");
+    await page.getByRole("button", { name: "Become a member" }).click();
+    await page.waitForURL("**/account?checkout=success");
+    await expect(page.getByTestId("plan")).toHaveText("Member");
+    await expect(page.getByText("every stock is now open to you")).toBeVisible();
+    await page.screenshot({ path: `e2e/screenshots/m13-account-member-${info.project.name}.png`, fullPage: true });
+    await page.goto("/stock/BRK.B");
+    await expect(page.getByTestId("paywall")).toHaveCount(0);
+
+    // 4. Cancel through the (fake) billing portal: back to free.
+    await page.goto("/account");
+    await page.getByRole("button", { name: "Manage billing" }).click();
+    await expect(page.getByTestId("plan")).toHaveText("Free (subscription ended)");
+  });
+
+  test("an admin can grant free access", async ({ page }, info) => {
+    const email = `friend-${info.project.name}-${Date.now()}@example.com`;
+    await login(page, "/account", { as: email });
+    await expect(page.getByTestId("plan")).toHaveText("Free");
+
+    await signInAs(page, ADMIN_EMAIL);
+    await page.goto(`/admin?q=${encodeURIComponent(email)}`);
+    await page.getByRole("button", { name: `Grant free access to ${email}` }).click();
+    await expect(page.getByRole("button", { name: `Remove free access for ${email}` })).toBeVisible();
+
+    await signInAs(page, email);
+    await page.goto("/account");
+    await expect(page.getByTestId("plan")).toHaveText("Member (free access)");
+  });
+});

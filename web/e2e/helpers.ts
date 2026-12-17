@@ -1,8 +1,20 @@
 import { type Page, expect } from "@playwright/test";
-import { SITE_PASSWORD } from "./env";
+import { MEMBER_EMAIL, SITE_PASSWORD } from "./env";
 
-/** Signs in through the password page, landing on `next`. */
-export async function login(page: Page, next = "/stock/KO") {
+/** Signs in with the fake test sign-in (AUTH_FAKE=1), or signs out with null. */
+export async function signInAs(page: Page, email: string | null) {
+  const res = email
+    ? await page.request.post("/api/test/sign-in", { data: { email } })
+    : await page.request.post("/api/test/sign-out");
+  expect(res.ok()).toBe(true);
+}
+
+/**
+ * Passes the password page, landing on `next`. Signed in as a member by default, so every
+ * stock is open; `as: null` stays a free visitor, or pass another email.
+ */
+export async function login(page: Page, next = "/stock/KO", { as = MEMBER_EMAIL }: { as?: string | null } = {}) {
+  if (as) await signInAs(page, as);
   await page.goto(next);
   await expect(page).toHaveURL(/\/login(\?next=|$)/);
   await page.getByLabel("Password").fill(SITE_PASSWORD);

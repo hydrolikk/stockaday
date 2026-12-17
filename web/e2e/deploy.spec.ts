@@ -22,7 +22,7 @@ test.describe("M8: revalidation", () => {
     expect((await request.get("/api/search?q=ko")).status()).toBe(401);
   });
 
-  test("jobs.revalidate makes a cached page show new data", async ({ page }, info) => {
+  test("stock pages show new data at once, and jobs.revalidate still succeeds", async ({ page }, info) => {
     test.skip(info.project.name !== "desktop", "writes to the database: run once");
     const db = postgres(ownerUrl(), { max: 1, onnotice: () => {} });
     const headline = `Revalidation check ${Date.now()}`;
@@ -36,8 +36,9 @@ test.describe("M8: revalidation", () => {
         VALUES (7, 'finnhub', 'e2e-revalidate', '2026-12-10 14:00+00', ${headline},
                 ${headline.toLowerCase()}, 'Example Wire', 'https://news.example.com/kof/r',
                 '2026-12-10')`;
+      // Stock pages render per request since accounts (SPEC §5.6): no cache to wait for.
       await page.reload();
-      await expect(events).not.toContainText(headline); // served from the page cache
+      await expect(events).toContainText(headline);
 
       execFileSync("uv", ["run", "--project", "jobs", "python", "-m", "jobs.revalidate"], {
         cwd: root, stdio: "pipe",
