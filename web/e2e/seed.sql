@@ -256,3 +256,10 @@ INSERT INTO stock_summaries (security_id, written_on, as_of_session, business, r
    || E'\nA management change followed in November.',
    'claude-opus-5-5', '{}', 3000, 300);
 
+
+-- Yahoo fallback (SPEC §6.2): fake provider figures for BRK.B, fetched the day before the last
+-- session at that day's close: 2.00B B-share equivalents and a P/E of 15. BRK.A and FRGN have
+-- none, so they stay n/a.
+INSERT INTO provider_fundamentals (security_id, provider, fetched_at, price, market_cap, eps_ttm)
+SELECT 5, 'yahoo', '2026-12-10 22:00+00', close, close * 2e9, close / 15
+FROM daily_prices WHERE security_id = 5 AND session_date = '2026-12-11';

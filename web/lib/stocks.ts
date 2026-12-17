@@ -126,18 +126,20 @@ export async function getFundamentals(id: number): Promise<Fundamentals | null> 
     as_of: string | null; status: FundamentalsStatus; market_cap: number | null;
     pe_ttm: number | null; eps_ttm: number | null; eps_basis: "diluted" | "basic" | null;
     shares: string | null; shares_as_of: string | null; report_form: string | null;
-    report_filed: string | null;
+    report_filed: string | null; source: string | null;
   }[]>`
     SELECT as_of_session::text AS as_of, fundamentals_status AS status, market_cap, pe_ttm,
            eps_ttm, eps_basis, shares_outstanding AS shares, shares_as_of::text,
-           latest_report_form AS report_form, latest_report_filed::text AS report_filed
-    FROM key_stats WHERE security_id = ${id}`;
+           latest_report_form AS report_form, latest_report_filed::text AS report_filed,
+           to_jsonb(k)->>'fundamentals_source' AS source  -- null before migration 0009
+    FROM key_stats k WHERE security_id = ${id}`;
   if (!rows.length) return null;
   const r = rows[0];
   return {
     asOf: r.as_of, status: r.status, marketCap: r.market_cap, peTtm: r.pe_ttm,
     epsTtm: r.eps_ttm, epsBasis: r.eps_basis, shares: r.shares == null ? null : Number(r.shares),
     sharesAsOf: r.shares_as_of, reportForm: r.report_form, reportFiled: r.report_filed,
+    source: r.source === "yahoo" ? "yahoo" : "sec",
   };
 }
 

@@ -16,6 +16,9 @@ export interface Fundamentals {
   sharesAsOf: string | null;
   reportForm: string | null;
   reportFiled: string | null;
+  /** Where market cap and P/E came from: SEC filings, or Yahoo Finance when SEC data
+   *  can't give them (foreign issuers, several share classes, missing data). */
+  source?: "sec" | "yahoo";
 }
 
 export interface StatCell {
@@ -30,11 +33,41 @@ const FOREIGN = "Not available for foreign issuers. They file 20-F or 40-F annua
 const MULTI = "Not available for companies with several share classes. SEC data gives one "
   + "share count per class, and the market cap would need every class priced.";
 
+const YAHOO = "Yahoo Finance";
+const YAHOO_WHY = "SEC data has no usable share count or 12-month EPS for this company.";
+
+/** Market cap and P/E from Yahoo Finance's figures, brought to our last close. */
+function yahooCells(f: Fundamentals): { marketCap: StatCell; pe: StatCell } {
+  const asOf = f.sharesAsOf ? ` (Yahoo figures of ${formatDate(f.sharesAsOf)})` : "";
+  const marketCap: StatCell = f.marketCap != null
+    ? {
+        value: `$${formatCompact(f.marketCap)}`, reason: YAHOO,
+        note: `From Yahoo Finance: last close × ${formatShares(f.shares)} shares, every share `
+          + `class counted in shares of this ticker${asOf}. ${YAHOO_WHY}`,
+      }
+    : { value: "n/a", reason: "No share count", note: "Neither SEC data nor Yahoo Finance "
+        + "has a share count for this company." };
+  const eps = f.epsTtm != null ? `$${f.epsTtm.toFixed(2)}` : null;
+  let pe: StatCell;
+  if (f.epsTtm == null) {
+    pe = { value: "n/a", reason: "No 12-month EPS", note: "Neither SEC data nor Yahoo Finance "
+      + "has earnings per share over the last 12 months for this company." };
+  } else if (f.epsTtm <= 0 || f.peTtm == null) {
+    pe = { value: "n/m", reason: "Losses", note: "Not meaningful: earnings per share over the "
+      + `last 12 months are zero or negative (${eps}, from Yahoo Finance${asOf}).` };
+  } else {
+    pe = { value: f.peTtm.toFixed(1), reason: YAHOO, note: "From Yahoo Finance: last close ÷ "
+      + `earnings per share over the last 12 months (${eps}${asOf}). ${YAHOO_WHY}` };
+  }
+  return { marketCap, pe };
+}
+
 export function fundamentalsCells(f: Fundamentals | null): { marketCap: StatCell; pe: StatCell } {
   if (f == null) {
     const pending = { value: "—", note: "Not computed yet: runs nightly from SEC filings." };
     return { marketCap: pending, pe: pending };
   }
+  if (f.source === "yahoo") return yahooCells(f);
   if (f.status === "foreign_filer") {
     const cell = { value: "n/a", reason: "Foreign issuer", note: FOREIGN };
     return { marketCap: cell, pe: cell };

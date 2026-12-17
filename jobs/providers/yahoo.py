@@ -14,7 +14,7 @@ from typing import Any, cast
 import pandas as pd
 import yfinance as yf  # type: ignore[import-untyped]
 
-from jobs.providers import ACTION_COLUMNS, BAR_COLUMNS, PriceBatch
+from jobs.providers import ACTION_COLUMNS, BAR_COLUMNS, PriceBatch, ProviderFundamentals
 
 log = logging.getLogger(__name__)
 
@@ -108,3 +108,43 @@ class YahooPriceProvider:
             if ours in batch.errors and ysym in shared_errors:
                 batch.errors[ours] = str(shared_errors[ysym])[:300]
         return batch
+
+
+def _positive(v: Any) -> float | None:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if x > 0 and x == x else None  # x == x: not NaN
+
+
+def fundamentals_from_info(info: dict[str, Any]) -> ProviderFundamentals:
+    """Market cap and 12-month EPS from yfinance's Ticker.info (SPEC §6.2).
+
+    EPS is price / trailing P/E when Yahoo gives a P/E: that keeps it per share of this
+    ticker and in its currency, also for ADRs, whose trailingEps may be in the home currency
+    (financialCurrency). Without a P/E (losses), trailingEps is used only when both
+    currencies match. Only USD quotes are used.
+    """
+    if info.get("currency") != "USD":
+        return ProviderFundamentals(None, None, None)
+    price = _positive(info.get("regularMarketPrice")) or _positive(info.get("currentPrice"))
+    pe = _positive(info.get("trailingPE"))
+    eps: float | None = None
+    if pe is not None and price is not None:
+        eps = price / pe
+    elif info.get("financialCurrency") in (None, "USD"):
+        try:
+            raw = info.get("trailingEps")
+            eps = float(raw) if raw is not None else None
+        except (TypeError, ValueError):
+            eps = None
+    return ProviderFundamentals(price, _positive(info.get("marketCap")), eps)
+
+
+class YahooFundamentalsProvider:
+    name = "yahoo"
+
+    def fetch(self, symbol: str) -> ProviderFundamentals:
+        info = yf.Ticker(to_yahoo_symbol(symbol)).info or {}
+        return fundamentals_from_info(dict(info))

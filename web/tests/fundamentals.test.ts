@@ -54,4 +54,28 @@ describe("fundamentalsCells", () => {
   it("flags basic EPS", () => {
     expect(fundamentalsCells({ ...base, epsBasis: "basic" }).pe.reason).toBe("Basic EPS");
   });
+
+  it("Yahoo Finance figures say where they come from", () => {
+    const y: Fundamentals = {
+      ...base, status: "ok", source: "yahoo", marketCap: 1.2e12, peTtm: 15.04, epsTtm: 35.7,
+      epsBasis: null, shares: 2_158_000_000, sharesAsOf: "2026-12-10",
+    };
+    const c = fundamentalsCells(y);
+    expect([c.marketCap.value, c.pe.value]).toEqual(["$1.2T", "15.0"]);
+    expect([c.marketCap.reason, c.pe.reason]).toEqual(["Yahoo Finance", "Yahoo Finance"]);
+    expect(c.marketCap.note).toContain("last close × 2.16B shares, every share class");
+    expect(c.marketCap.note).toContain("(Yahoo figures of 10 Dec 2026)");
+    expect(c.pe.note).toContain("($35.70 (Yahoo figures of 10 Dec 2026))");
+    const loss = fundamentalsCells({ ...y, status: "negative_eps", epsTtm: -2.26, peTtm: null });
+    expect([loss.pe.value, loss.pe.reason]).toEqual(["n/m", "Losses"]);
+    expect(loss.pe.note).toContain("from Yahoo Finance");
+    const noEps = fundamentalsCells({ ...y, status: "missing", epsTtm: null, peTtm: null });
+    expect(noEps.pe.value).toBe("n/a");
+    expect(noEps.pe.note).toMatch(/Neither SEC data nor Yahoo Finance/);
+  });
+
+  it("rows written before the Yahoo fallback read as SEC", () => {
+    expect(base.source).toBeUndefined();
+    expect(fundamentalsCells(base).marketCap.reason).toBeUndefined();
+  });
 });

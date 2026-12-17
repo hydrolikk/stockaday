@@ -33,7 +33,7 @@ uv run --project jobs python -m jobs.prices nightly
 uv run --project jobs python -m jobs.sec
 uv run --project jobs python -m jobs.sec --refetch-facts   # download every companyfacts again (--tickers to limit)
 uv run --project jobs python -m jobs.news
-uv run --project jobs python -m jobs.stats
+uv run --project jobs python -m jobs.stats              # also asks Yahoo where SEC data has no market cap/EPS; --no-fetch
 uv run --project jobs python -m jobs.financials         # statement items per FY + TTM; prints tag coverage
 uv run --project jobs python -m jobs.analytics
 uv run --project jobs python -m jobs.summary            # AI summary for today's/tomorrow's pick; --tickers KO --dry-run
