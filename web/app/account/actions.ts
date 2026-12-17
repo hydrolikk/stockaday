@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { maySubscribe } from "@/lib/access";
 import { requestOrigin } from "@/lib/origin";
+import { emailVerifiedNow } from "@/lib/session";
 import { applyEvent, billingConfigured, fakeStripe, stripe } from "@/lib/stripe";
 import { getViewer, signupsOpen } from "@/lib/viewer";
 
@@ -17,6 +18,7 @@ export async function startCheckout(): Promise<void> {
   if (!billingConfigured() || !maySubscribe(v.account, await signupsOpen(), v.admin)) {
     redirect("/pricing");
   }
+  if (!v.admin && !(await emailVerifiedNow(v.user))) redirect("/account?verify=1");
   if (fakeStripe()) {
     const now = Math.floor(Date.now() / 1000);
     await applyEvent({

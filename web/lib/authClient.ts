@@ -1,0 +1,34 @@
+"use client";
+
+import { createAuthClient } from "@neon/auth/next";
+
+// The browser side of Neon Auth (SPEC §5.6), created once. Only client components import it.
+let client: ReturnType<typeof createAuthClient> | undefined;
+export const authClient = () => (client ??= createAuthClient());
+
+export type AuthFailure = { code?: string; message?: string } | null;
+
+const MESSAGES: Record<string, string> = {
+  USER_ALREADY_EXISTS: "An account with this email already exists. Sign in instead.",
+  INVALID_EMAIL_OR_PASSWORD: "Wrong email or password.",
+  PASSWORD_TOO_SHORT: "Use at least 8 characters for the password.",
+  INVALID_OTP: "That code is not right. Check the email and try again.",
+  OTP_EXPIRED: "That code has expired. Ask for a new one.",
+  TOO_MANY_ATTEMPTS: "Too many tries. Ask for a new code.",
+  TOO_MANY_REQUESTS: "Too many tries. Wait a minute and try again.",
+};
+
+export function failureText(f: AuthFailure, status?: number): string {
+  if (status === 429) return MESSAGES.TOO_MANY_REQUESTS;
+  return (f?.code && MESSAGES[f.code]) || f?.message || "Something went wrong.";
+}
+
+/** POST to an e2e-only test route (AUTH_FAKE=1); returns the failure, if any. */
+export async function fakePost(path: string, body: unknown): Promise<{ failure: AuthFailure; status: number }> {
+  const res = await fetch(path, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (res.ok) return { failure: null, status: res.status };
+  const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+  return { failure: { code: data.code, message: data.error }, status: res.status };
+}

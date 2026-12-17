@@ -8,10 +8,16 @@ export function SiteFooter() {
     <footer className={styles.footer}>
       <div className="container">
         <p className={styles.disclaimer}>
-          For informational and educational purposes only. Not investment advice. Data may be
-          delayed, incomplete or inaccurate.{" "}
+          For informational and educational purposes only.{" "}
+          <Link href="/disclaimer">Not investment advice</Link>. Data may be delayed, incomplete
+          or inaccurate.{" "}
           <Link href="/about">How the analytics are calculated</Link>
         </p>
+        <ul className={styles.sources} aria-label="Legal">
+          <li><Link href="/terms">Terms</Link></li>
+          <li><Link href="/privacy">Privacy</Link></li>
+          <li><Link href="/disclaimer">Disclaimer</Link></li>
+        </ul>
         <ul className={styles.sources}>
           {isDemo() ? (
             <>

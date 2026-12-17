@@ -14,3 +14,8 @@
 .notice { border-left: 3px solid var(--text-primary); padding: 8px 12px; margin: 0 0 16px; background: var(--surface-0); }
 .price { font-size: 2rem; font-weight: 700; margin: 8px 0 4px; }
 .features { margin: 16px 0; padding-left: 20px; display: grid; gap: 6px; }
+.verify { display: grid; gap: 12px; justify-items: start; border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin: 0 0 16px; background: var(--surface-0); }
+.verifyForm { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.verifyForm label { flex-basis: 100%; color: var(--text-secondary); }
+.input { font: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); width: 9ch; letter-spacing: 0.15em; min-height: 44px; box-sizing: border-box; }
+.linkButton { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }

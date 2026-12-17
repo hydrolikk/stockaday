@@ -1,8 +1,8 @@
 "use client";
 
-import { createAuthClient } from "@neon/auth/next";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { authClient } from "@/lib/authClient";
 
 export function SignOutButton({ fake, className }: { fake: boolean; className?: string }) {
   const router = useRouter();
@@ -10,7 +10,7 @@ export function SignOutButton({ fake, className }: { fake: boolean; className?: 
   async function signOut() {
     setPending(true);
     if (fake) await fetch("/api/test/sign-out", { method: "POST" });
-    else await createAuthClient().signOut();
+    else await authClient().signOut();
     router.replace("/");
     router.refresh();
   }

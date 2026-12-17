@@ -1,22 +1,46 @@
 import type { MetadataRoute } from "next";
+import { publishedPosts } from "@/lib/blog";
 import { sql } from "@/lib/db";
-import { isDemo, siteUrl } from "@/lib/demo";
+import { indexable, isDemo, siteUrl } from "@/lib/demo";
 
 // Read at request time: the build never needs the database.
 export const dynamic = "force-dynamic";
 
-// Only the public demo (SPEC §5.5) is meant to be found: the private site lists nothing.
+// /sitemap.xml (SPEC §5.5, §5.6). The private site lists nothing. The demo lists every stock
+// page. The public site lists what a visitor can read without paying: the home page, the blog,
+// pricing and the legal pages (stock pages are for members, so search engines would only see
+// the paywall).
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  if (!isDemo()) return [];
+  if (!indexable()) return [];
   const base = siteUrl();
-  const rows = await sql<{ ticker: string }[]>`
-    SELECT ticker FROM securities WHERE is_active ORDER BY ticker`;
-  return [
+  const pages: MetadataRoute.Sitemap = [
     { url: `${base}/`, changeFrequency: "daily", priority: 1 },
-    { url: `${base}/past-picks`, changeFrequency: "daily" },
     { url: `${base}/about`, changeFrequency: "monthly" },
-    ...rows.map((r) => ({
-      url: `${base}/stock/${encodeURIComponent(r.ticker)}`, changeFrequency: "daily" as const,
+    { url: `${base}/disclaimer`, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${base}/terms`, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.2 },
+  ];
+  if (isDemo()) {
+    const rows = await sql<{ ticker: string }[]>`
+      SELECT ticker FROM securities WHERE is_active ORDER BY ticker`;
+    return [
+      ...pages,
+      { url: `${base}/past-picks`, changeFrequency: "daily" },
+      ...rows.map((r) => ({
+        url: `${base}/stock/${encodeURIComponent(r.ticker)}`, changeFrequency: "daily" as const,
+      })),
+    ];
+  }
+  const posts = await publishedPosts(1000);
+  return [
+    ...pages,
+    { url: `${base}/pricing`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${base}/blog`, changeFrequency: "weekly", priority: 0.8 },
+    ...posts.map((p) => ({
+      url: `${base}/blog/${p.slug}`,
+      lastModified: p.updatedAt ?? p.publishedAt ?? undefined,
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
     })),
   ];
 }

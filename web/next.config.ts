@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 // Locally, secrets live in the repo-root .env (shared with the Python jobs).
@@ -10,10 +11,22 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv); // never overrides variab
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    // Private site: no indexing anywhere (SPEC §5.1). The public demo is indexable (§5.5).
-    if (process.env.DEMO_MODE === "1") return [];
+    // Private site: no indexing anywhere (SPEC §5.1). The public demo (§5.5) and the public
+    // site (PUBLIC_SITE=1, §5.6) are indexable.
+    if (process.env.DEMO_MODE === "1" || process.env.PUBLIC_SITE === "1") return [];
     return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
   },
 };
 
-export default nextConfig;
+// Error tracking (SPEC §5.9). Source maps are uploaded only when SENTRY_AUTH_TOKEN is set (on
+// Vercel), so stack traces show the original code; otherwise the build makes no Sentry calls.
+const uploadMaps = !!process.env.SENTRY_AUTH_TOKEN;
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI || !uploadMaps,
+  telemetry: false,
+  sourcemaps: { disable: !uploadMaps, deleteSourcemapsAfterUpload: true },
+  widenClientFileUpload: uploadMaps,
+});

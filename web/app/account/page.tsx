@@ -5,23 +5,26 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { isPaying, maySubscribe, planLabel } from "@/lib/access";
 import { formatDate } from "@/lib/format";
-import { fakeAuth } from "@/lib/session";
+import { emailVerifiedNow, fakeAuth } from "@/lib/session";
 import { billingConfigured } from "@/lib/stripe";
 import { getViewer, signupsOpen } from "@/lib/viewer";
 import { openBillingPortal, startCheckout } from "./actions";
 import styles from "./account.module.css";
 import { SignOutButton } from "./SignOutButton";
+import { VerifyEmail } from "./VerifyEmail";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your account" };
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ checkout?: string; verified?: string; verify?: string }> }) {
   const v = await getViewer();
   if (!v.accounts) redirect("/");
   if (!v.user || !v.account) redirect("/auth/sign-in?next=/account");
   const a = v.account;
-  const { checkout } = await searchParams;
-  const canSubscribe = !v.premium && billingConfigured() && maySubscribe(a, await signupsOpen(), v.admin);
+  const { checkout, verified: justVerified, verify } = await searchParams;
+  const verified = await emailVerifiedNow(v.user);
+  const canSubscribe = !v.premium && billingConfigured() && maySubscribe(a, await signupsOpen(), v.admin)
+    && (verified || v.admin);
   const renews = isPaying(a) && a.currentPeriodEnd ? formatDate(a.currentPeriodEnd.slice(0, 10)) : null;
   return (
     <>
@@ -34,6 +37,13 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               {v.premium ? "Welcome aboard: every stock is now open to you." : "Thanks! Your payment is being confirmed; refresh in a moment."}
             </p>
           )}
+          {justVerified && verified && (
+            <p className={styles.notice} data-testid="flash">Thanks, your email address is confirmed.</p>
+          )}
+          {verify && !verified && (
+            <p className={styles.notice} data-testid="flash">Confirm your email address first, then you can become a member.</p>
+          )}
+          {!verified && <VerifyEmail email={a.email} fake={fakeAuth()} />}
           {!v.premium && !maySubscribe(a, await signupsOpen(), v.admin) && (
             <p className={styles.notice} data-testid="waitlist">
               Memberships are invitation-only for now. You are on the list, and we will email you
@@ -41,7 +51,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             </p>
           )}
           <dl className={styles.rows}>
-            <dt>Email</dt><dd>{a.email}</dd>
+            <dt>Email</dt><dd>{a.email} <span className="muted" style={{ fontWeight: 400 }}>{verified ? "(confirmed)" : "(not confirmed)"}</span></dd>
             <dt>Plan</dt><dd data-testid="plan">{planLabel(a, v.admin)}</dd>
             {renews && (<><dt>Renews</dt><dd>{renews}</dd></>)}
             <dt>Member since</dt><dd>{formatDate(a.createdAt.slice(0, 10))}</dd>
