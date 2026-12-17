@@ -22,9 +22,9 @@ test("dark by default; Miami and light are picked in the header and remembered",
   await menu.getByRole("button", { name: "Miami" }).click();
 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "miami");
-  expect(await bodyColor(page)).toBe("rgb(43, 0, 4)");
+  expect(await bodyColor(page)).toBe("rgb(26, 25, 24)");
   await expect(button).toHaveAccessibleName("Color theme: Miami");
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#430107");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#262624");
   await expect(menu).toBeHidden();
   await expect(page.getByTestId("price-chart")).toBeVisible();
   await page.screenshot({ path: `e2e/screenshots/theme-miami-${info.project.name}.png`, fullPage: true });
@@ -32,7 +32,7 @@ test("dark by default; Miami and light are picked in the header and remembered",
   // Remembered: the next page starts in Miami, with no dark flash (set before React loads).
   await page.goto("/about");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "miami");
-  expect(await bodyColor(page)).toBe("rgb(43, 0, 4)");
+  expect(await bodyColor(page)).toBe("rgb(26, 25, 24)");
 
   await button.click();
   await page.getByRole("group", { name: "Color theme" }).getByRole("button", { name: "Light" }).click();
