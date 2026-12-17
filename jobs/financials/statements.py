@@ -243,7 +243,18 @@ def build_items(
     if gross is None and revenue is not None and cost is not None:
         gross = _derived(revenue.value - cost.value, "revenue − cost_of_revenue", revenue, cost)
     put("gross_profit", gross)
-    put("operating_income", flow("operating_income"))
+    operating = flow("operating_income")
+    if operating is None and revenue is not None:
+        costs = flow("costs_and_expenses")
+        if costs is not None:
+            operating = _derived(
+                revenue.value - costs.value,
+                "revenue − CostsAndExpenses",
+                revenue,
+                costs,
+                note="revenue minus total costs and expenses",
+            )
+    put("operating_income", operating)
 
     dna = flow("d_and_a")
     if dna is None:

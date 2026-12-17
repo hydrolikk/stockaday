@@ -35,10 +35,10 @@ NM_REASON = {
     "book_value_per_share": "negative_equity",
 }
 
-# Ratios that need a classified balance sheet (current vs non-current items).
+# Ratios that need a classified balance sheet (current vs non-current items). Days sales
+# outstanding is not one: receivables are reported, or not, either way.
 NEEDS_CLASSIFIED = {
     "days_inventory",
-    "days_sales",
     "days_payable",
     "cash_conversion_cycle",
     "current_ratio",

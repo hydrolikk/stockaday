@@ -137,6 +137,7 @@ def test_unclassified_balance_sheet() -> None:
     for rid in rt.NEEDS_CLASSIFIED:
         assert out[rid] == rt.Value(None, "na", "unclassified"), rid
     assert out["inventory_turnover"].status == "ok"  # not a liquidity measure
+    assert out["days_sales"].status == "ok"  # receivables are reported either way
 
 
 def test_quick_ratio_without_inventory_on_a_classified_sheet() -> None:

@@ -29,6 +29,8 @@ CONCEPTS: dict[str, tuple[Kind, list[str]]] = {
     ]),
     "gross_profit": ("flow", ["GrossProfit"]),
     "operating_income": ("flow", ["OperatingIncomeLoss"]),
+    # Building block: operating income = revenue − total costs and expenses when not tagged.
+    "costs_and_expenses": ("flow", ["CostsAndExpenses"]),
     "interest_expense": ("flow", [
         "InterestExpense",
         "InterestExpenseNonoperating",
@@ -74,6 +76,7 @@ CONCEPTS: dict[str, tuple[Kind, list[str]]] = {
         "ReceivablesNetCurrent",
         "AccountsNotesAndLoansReceivableNetCurrent",
         "AccountsAndOtherReceivablesNetCurrent",
+        "AccountsReceivableNet",  # unclassified balance sheets (advisory firms, brokers)
     ]),
     "inventory": ("balance", ["InventoryNet", "InventoryFinishedGoodsNetOfReserves"]),
     "total_liabilities": ("balance", ["Liabilities"]),

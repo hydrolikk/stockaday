@@ -3,8 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import copy from "@/lib/ratio-definitions.json";
 import {
-  RATIO_IDS, STATEMENT_ITEMS, cellText, filingUrl, formatItem, formatRatioValue, noteText,
-  periodLabel, ratioDef, sourceText,
+  type Cell, RATIO_IDS, STATEMENT_ITEMS, cellText, filingUrl, formatItem, formatRatioValue, noteText,
+  periodLabel, ratioDef, sourceText, shownGroups,
 } from "@/lib/ratios";
 
 // The file the Python job reads (jobs/financials/ratios.py checks its ids against it).
@@ -67,5 +67,21 @@ describe("cells and labels", () => {
       + "2026-03-31; 1 derived from year-to-date figures. Note: includes minority interests");
     expect(filingUrl(1001250, "0001001250-25-000099"))
       .toBe("https://www.sec.gov/Archives/edgar/data/1001250/000100125025000099/");
+  });
+});
+
+describe("shown ratios", () => {
+  it("leaves out ratios with no value in any period, and empty groups", () => {
+    const na: Cell = [null, "na", "unclassified"];
+    const values: Record<string, Cell[]> = Object.fromEntries(RATIO_IDS.map((id) => [id, [na, na]]));
+    values.roe = [[0.43, "ok", null], na];
+    values.financial_leverage = [na, [null, "nm", "negative_equity"]]; // n/m is a value
+    const { groups, hidden } = shownGroups(values);
+    expect(groups.map((g) => [g.id, g.ratios.map((r) => r.id)])).toEqual([
+      ["profitability", ["roe"]],
+      ["financing", ["financial_leverage"]],
+    ]);
+    expect(hidden).toHaveLength(RATIO_IDS.length - 2);
+    expect(hidden).toContain("Current ratio");
   });
 });

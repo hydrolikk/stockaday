@@ -3,9 +3,9 @@ import { LeverageChart, SmallBars } from "@/components/AnalyticsCharts";
 import { formatDate } from "@/lib/format";
 import { formatPercentile } from "@/lib/analytics";
 import {
-  type Cell, type RatiosMetrics, type RatiosSeries, RATIO_GROUPS, STATEMENT_ITEMS,
+  type Cell, type RatiosMetrics, type RatiosSeries, STATEMENT_ITEMS,
   type StatementRow, cellText, filingUrl, formatItem, formatRatioValue, noteText, periodLabel,
-  sourceText,
+  shownGroups, sourceText,
 } from "@/lib/ratios";
 import base from "./AnalyticsSection.module.css";
 import styles from "./FinancialRatios.module.css";
@@ -40,7 +40,9 @@ function sectorCell(
 
 function RatioTable({ m, ticker, sectorName }: { m: RatiosMetrics; ticker: string; sectorName: string | null }) {
   const periods = m.periods ?? [];
+  const { groups, hidden } = shownGroups(m.values);
   return (
+    <>
     <div className={styles.scroll} data-testid="ratios-table">
       <table className={`${styles.table} num`}>
         <thead>
@@ -53,7 +55,7 @@ function RatioTable({ m, ticker, sectorName }: { m: RatiosMetrics; ticker: strin
             <th scope="col">Sector median<span className={styles.sub}>{sectorName ?? "No sector"}</span></th>
           </tr>
         </thead>
-        {RATIO_GROUPS.map((g) => (
+        {groups.map((g) => (
           <tbody key={g.id} data-testid={`ratios-${g.id}`}>
             <tr className={styles.group}>
               <th scope="colgroup" colSpan={periods.length + 2} className={styles.name}>{g.label}</th>
@@ -83,6 +85,13 @@ function RatioTable({ m, ticker, sectorName }: { m: RatiosMetrics; ticker: strin
         ))}
       </table>
     </div>
+    {hidden.length > 0 && (
+      <p className={base.fine} data-testid="ratios-hidden">
+        Not shown, as {ticker} has no value for {hidden.length === 1 ? "it" : "them"}:{" "}
+        {hidden.join(", ")}.
+      </p>
+    )}
+    </>
   );
 }
 
