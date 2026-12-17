@@ -13,6 +13,12 @@ test.describe("password gate", () => {
     });
   }
 
+  test("Vercel's analytics paths are not behind the password", async ({ page }) => {
+    // On Vercel they serve the Web Analytics script and collect page views; locally, 404.
+    const res = await page.request.get("/_vercel/insights/script.js", { maxRedirects: 0 });
+    expect(res.status()).not.toBe(307);
+  });
+
   test("a forged cookie is rejected", async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: "sotd_session", value: "9999999999999.forged", url: baseURL! }]);
     await page.goto("/stock/KO");

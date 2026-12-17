@@ -12,6 +12,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "lightweight-charts": "5.4.0",
     "next": "16.5.1",
     "postgres": "4.3.0",

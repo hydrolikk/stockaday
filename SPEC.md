@@ -408,6 +408,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - **Middleware** (code that runs before every request) redirects to `/login` unless a valid session cookie is present.
 - **Login:** `/login` checks `SITE_PASSWORD` and sets an HttpOnly cookie, signed with `SESSION_SECRET` and valid for 30 days.
 - **No indexing:** `robots.txt` disallows everything, and every page sends an `X-Robots-Tag: noindex` header.
+- **Usage analytics:** Vercel Web Analytics (`@vercel/analytics`, the `<Analytics />` component in the root layout) counts page views, visitors, referrers, countries and devices, with no cookies. The numbers are on the Vercel project's Analytics tab, which is turned on there; the site has no admin page. The middleware lets `/_vercel/*` through, so the login page is counted too. With one shared password, it counts browsers, not people.
 
 ### 5.2 Routes
 
