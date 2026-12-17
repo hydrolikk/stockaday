@@ -60,20 +60,22 @@ export interface PriceHistory {
 }
 
 export async function getPriceHistory(id: number): Promise<PriceHistory> {
-  const daily = await sql<{ d: string; c: number }[]>`
-    SELECT session_date::text AS d, close AS c FROM daily_prices
+  const daily = await sql<{ d: string; c: number; v: number }[]>`
+    SELECT session_date::text AS d, close AS c, volume::float8 AS v FROM daily_prices
     WHERE security_id = ${id} ORDER BY session_date`;
-  const weekly = await sql<{ d: string; c: number }[]>`
-    SELECT week_end::text AS d, close AS c FROM weekly_prices WHERE security_id = ${id}
+  const weekly = await sql<{ d: string; c: number; v: number }[]>`
+    SELECT week_end::text AS d, close AS c, volume::float8 AS v FROM weekly_prices
+    WHERE security_id = ${id}
     UNION ALL
-    SELECT max(session_date)::text, (array_agg(close ORDER BY session_date DESC))[1]
+    SELECT max(session_date)::text, (array_agg(close ORDER BY session_date DESC))[1],
+           sum(volume)::float8
     FROM daily_prices WHERE security_id = ${id}
     GROUP BY date_trunc('week', session_date)
     ORDER BY 1`;
   const round = (v: number) => Math.round(v * 10000) / 10000; // float4 noise
   return {
-    daily: daily.map((r) => [r.d, round(r.c)]),
-    weekly: weekly.map((r) => [r.d, round(r.c)]),
+    daily: daily.map((r) => [r.d, round(r.c), r.v]),
+    weekly: weekly.map((r) => [r.d, round(r.c), r.v]),
   };
 }
 

@@ -20,8 +20,7 @@
   .range { min-width: 40px; padding: 4px 6px; }
   .rangeChange { margin-left: 0; }
 }
-.legendSpikeItem { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; }
-.legendSpikeItem:first-child { margin-left: 0; }
-.legendSpike { display: inline-block; width: 2px; height: 10px; border-radius: 1px; background: var(--spike-tick); }
+.legendVolume, .legendSpike { display: inline-block; width: 6px; height: 12px; border-radius: 1px; background: var(--volume-bar); }
+.legendSpike { background: var(--volume-spike); }
 .legendItem { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
 .legendNews { width: 10px; height: 10px; border-radius: 50%; background: var(--event-news); box-shadow: 0 0 0 2px var(--surface-1); }

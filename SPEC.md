@@ -432,7 +432,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
      - Lists each event's title, date and time (in New York time, labelled "ET"), source and an external link that opens in a new tab.
      - On screens narrower than 640 px it becomes a bottom sheet, a panel that slides up from the bottom.
    - Red dots exist only within the news history window, about 1 year back plus forward accumulation (Finnhub's free history is about 360 days, moving forward daily).
-   - Below the chart there is only the legend (SEC filing, News, Volume spike), to keep the page simple: no notes on the news window or the price adjustment, and no data table.
+   - **Volume:** grey semi-transparent bars along the bottom of the chart, on their own hidden scale; volume spikes (§6.3 metric 5) are orange and less transparent. The readout above the chart adds the volume of the hovered session.
+   - Below the chart there is only the legend (SEC filing, News, Volume, Volume spike), to keep the page simple: no notes on the news window or the price adjustment, and no data table.
 4. **`StockSummary`** (M10, §6.5): "At a glance", in two columns on desktop and stacked on phones: "What it does" (one or two sentences) and "Lately" (two or three bullet points, one per stored line). Text at 0.9rem, like the rest of the page's secondary text.
    - A note under them says it was written by AI (Claude), on which date, from what, with prices to which session, and that it may contain mistakes and is not investment advice.
    - Shown only when a summary was written within 30 days of the stock's latest price; in practice the stocks that were picked recently. Otherwise the section is absent.
@@ -557,7 +558,7 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
   - Share explained
   - A list of spike days with their events
 
-  Spikes are also drawn as small grey ticks under the chart.
+  The price chart shows the daily volume (weekly on Max) as semi-transparent grey bars along its bottom fifth; spike sessions are drawn as less transparent orange bars.
 
 **Implementation choices (M6)**, where the definitions above leave room:
 - A dividend whose ex-date has no price for the stock is counted on its next priced session.

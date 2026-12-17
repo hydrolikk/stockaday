@@ -2,15 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ColorType, CrosshairMode, LineSeries, createChart,
+  ColorType, CrosshairMode, HistogramSeries, LineSeries, createChart,
   type IChartApi, type ISeriesApi, type MouseEventParams, type Time,
 } from "lightweight-charts";
 import { EventDots, type DotColors } from "@/components/chart/eventDots";
-import { SpikeTicks } from "@/components/chart/spikeTicks";
 import { EventPopover, type PopoverState } from "@/components/EventPopover";
 import { spikeTimes } from "@/lib/analytics";
 import { type ChartEvent, eventsAt, groupEvents, nearestDot } from "@/lib/events";
-import { formatDate, formatPercent, formatPrice } from "@/lib/format";
+import { formatCompact, formatDate, formatPercent, formatPrice } from "@/lib/format";
 import { DEFAULT_RANGE, RANGES, RANGE_LABELS, sliceRange, type Point, type Range } from "@/lib/ranges";
 import styles from "./PriceChart.module.css";
 
@@ -49,6 +48,8 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   const [range, setRange] = useState<Range>(DEFAULT_RANGE);
   const [hover, setHover] = useState<Point | null>(null);
   const [popover, setPopover] = useState<PopoverState | null>(null);
+  const [themeTick, setThemeTick] = useState(0); // redraws the volume colors on a theme change
+  const volumeColors = useRef<{ bar: string; spike: string } | null>(null);
   const slice = useMemo(() => sliceRange(daily, weekly, range), [daily, weekly, range]);
   const groups = useMemo(
     () => groupEvents(events, slice.points, slice.granularity), [events, slice],
@@ -61,7 +62,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   const chart = useRef<IChartApi | null>(null);
   const series = useRef<ISeriesApi<"Line"> | null>(null);
   const dots = useRef<EventDots | null>(null);
-  const spikeLayer = useRef<SpikeTicks | null>(null);
+  const volume = useRef<ISeriesApi<"Histogram"> | null>(null);
   const groupsRef = useRef(groups);
   const weeklyRef = useRef(slice.granularity === "weekly");
   const closePopover = useCallback(() => {
@@ -77,9 +78,6 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
         dots.current.positions().map((p) => ({
           times: p.times, count: p.count, x: Math.round(p.x), y: Math.round(p.y), kind: p.kind,
         })),
-      );
-      container.current.dataset.spikes = JSON.stringify(
-        spikeLayer.current?.positions().map((p) => ({ time: p.time, x: Math.round(p.x) })) ?? [],
       );
     });
   }, []);
@@ -104,8 +102,12 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
     });
     const d = new EventDots(dotColors());
     s.attachPrimitive(d);
-    const k = new SpikeTicks(cssVar("--spike-tick"));
-    s.attachPrimitive(k);
+    // Volume bars along the bottom fifth, on their own hidden scale (SPEC §5.3).
+    const v = c.addSeries(HistogramSeries, {
+      priceScaleId: "", priceFormat: { type: "volume" },
+      lastValueVisible: false, priceLineVisible: false,
+    });
+    v.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     const onClick = (p: MouseEventParams<Time>) => {
       if (!p.point || !container.current) return;
       const positions = d.positions();
@@ -125,7 +127,10 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
     c.timeScale().subscribeVisibleLogicalRangeChange(onRangeChange);
     const onMove = (p: MouseEventParams<Time>) => {
       const d = p.time ? p.seriesData.get(s) : undefined;
-      setHover(d && "value" in d ? [String(p.time), d.value as number] : null);
+      const b = p.time ? p.seriesData.get(v) : undefined;
+      setHover(d && "value" in d
+        ? [String(p.time), d.value as number, b && "value" in b ? b.value as number : undefined]
+        : null);
     };
     c.subscribeCrosshairMove(onMove);
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -133,13 +138,14 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
       c.applyOptions(themeOptions());
       s.applyOptions({ color: cssVar("--series-1") });
       d.setColors(dotColors());
-      k.setColor(cssVar("--spike-tick"));
+      volumeColors.current = { bar: cssVar("--volume-bar"), spike: cssVar("--volume-spike") };
+      setThemeTick((n) => n + 1);
     };
     media.addEventListener("change", onTheme);
     chart.current = c;
     series.current = s;
     dots.current = d;
-    spikeLayer.current = k;
+    volume.current = v;
     return () => {
       media.removeEventListener("change", onTheme);
       c.unsubscribeCrosshairMove(onMove);
@@ -149,7 +155,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
       chart.current = null;
       series.current = null;
       dots.current = null;
-      spikeLayer.current = null;
+      volume.current = null;
     };
   }, [publishDots]);
 
@@ -162,13 +168,18 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
       scaleMargins: { top: groups.length ? 0.16 : 0.1, bottom: 0.1 },
     });
     dots.current?.setData(groups, slice.points);
-    spikeLayer.current?.setData(ticks);
+    volumeColors.current ??= { bar: cssVar("--volume-bar"), spike: cssVar("--volume-spike") };
+    const { bar, spike } = volumeColors.current;
+    const spikeSet = new Set(ticks);
+    volume.current?.setData(slice.points.filter((q) => q[2] != null).map(([time, , vol]) => ({
+      time, value: vol!, color: spikeSet.has(time) ? spike : bar,
+    })));
     groupsRef.current = groups;
     weeklyRef.current = slice.granularity === "weekly";
     setPopover(null);
     chart.current.timeScale().fitContent();
     publishDots();
-  }, [slice, groups, ticks, publishDots]);
+  }, [slice, groups, ticks, publishDots, themeTick]);
 
   const shown = hover ?? slice.points[slice.points.length - 1] ?? null;
 
@@ -200,6 +211,11 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
             <span className={styles.date}>
               {slice.granularity === "weekly" ? "Week ending " : ""}{formatDate(shown[0])}
             </span>
+            {shown[2] != null && (
+              <span className={styles.date} data-testid="readout-volume">
+                Vol <span className="num">{formatCompact(shown[2])}</span>
+              </span>
+            )}
           </>
         ) : (
           <span className="muted">No price data</span>
@@ -222,6 +238,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
           data-dot-count={groups.length}
           data-news-dot-count={newsDots}
           data-spike-count={ticks.length}
+          data-volume-bars={slice.points.filter((q) => q[2] != null).length}
           tabIndex={-1}
           role="img"
           aria-label={
@@ -233,30 +250,32 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
               ? `. ${groups.length - newsDots} yellow dots mark SEC filings and ${newsDots} red dots` +
                 " mark news; they are listed under News and filings."
               : "") +
-            (ticks.length ? `. ${ticks.length} grey ticks mark volume spikes, listed under Analytics.` : "")
+            ". Grey bars along the bottom show the volume traded" +
+            (ticks.length ? `; ${ticks.length} orange bars mark volume spikes, listed under Analytics.` : ".")
           }
         />
         {popover && <EventPopover state={popover} onClose={closePopover} />}
       </div>
-      {(groups.length > 0 || ticks.length > 0) && (
-        <p className={styles.legend} data-testid="chart-legend">
-          {groups.length > newsDots && (
-            <span className={styles.legendItem}>
-              <span className={styles.legendDot} aria-hidden="true" /> SEC filing
-            </span>
-          )}
-          {newsDots > 0 && (
-            <span className={styles.legendItem} data-testid="news-legend">
-              <span className={styles.legendNews} aria-hidden="true" /> News
-            </span>
-          )}
-          {ticks.length > 0 && (
-            <span className={styles.legendSpikeItem} data-testid="spike-legend">
-              <span className={styles.legendSpike} aria-hidden="true" /> Volume spike
-            </span>
-          )}
-        </p>
-      )}
+      <p className={styles.legend} data-testid="chart-legend">
+        {groups.length > newsDots && (
+          <span className={styles.legendItem}>
+            <span className={styles.legendDot} aria-hidden="true" /> SEC filing
+          </span>
+        )}
+        {newsDots > 0 && (
+          <span className={styles.legendItem} data-testid="news-legend">
+            <span className={styles.legendNews} aria-hidden="true" /> News
+          </span>
+        )}
+        <span className={styles.legendItem}>
+          <span className={styles.legendVolume} aria-hidden="true" /> Volume
+        </span>
+        {ticks.length > 0 && (
+          <span className={styles.legendItem} data-testid="spike-legend">
+            <span className={styles.legendSpike} aria-hidden="true" /> Volume spike
+          </span>
+        )}
+      </p>
     </section>
   );
 }
