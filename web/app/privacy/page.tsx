@@ -57,7 +57,7 @@ export default function Privacy() {
         We use only cookies the site needs: a sign-in cookie that keeps you logged in, and, while
         the site is in private testing, a cookie for the access password. No advertising or
         tracking cookies, and no third-party trackers. Your display preferences (colour theme and
-        chart type) are kept in your browser's local storage and are never sent to us.
+        chart type) are kept in your browser&rsquo;s local storage and are never sent to us.
       </p>
 
       <h2>Who processes it for us</h2>
