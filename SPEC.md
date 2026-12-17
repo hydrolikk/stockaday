@@ -261,7 +261,9 @@ key_stats (
 
 provider_fundamentals (       -- the price provider's market cap and EPS, for the §6.2 fallback
   security_id PK, provider text, fetched_at timestamptz,
-  price real, market_cap double precision, eps_ttm real, error text
+  price real, market_cap double precision, eps_ttm real,
+  sector text, industry text,  -- the provider's own classification (§5.3)
+  error text
 )
 
 analytics_latest (security_id PK, as_of_session date, metrics jsonb, series jsonb)
@@ -448,7 +450,9 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 4. **`StockSummary`** (M10, §6.5): "At a glance", in two columns on desktop and stacked on phones: "What it does" (one or two sentences) and "Lately" (two or three bullet points, one per stored line). Text at 0.9rem, like the rest of the page's secondary text.
    - A note under them says it was written by AI (Claude), on which date, from what, with prices to which session, and that it may contain mistakes and is not investment advice.
    - Shown only when a summary was written within 30 days of the stock's latest price; in practice the stocks that were picked recently. Otherwise the section is absent.
-5. **`KeyStats`:** a grid of market cap, P/E (TTM), latest volume, average volume (3 months), 52-week high and low, and sector.
+5. **`KeyStats`:** a grid of market cap, P/E (TTM), latest volume, average volume (3 months), 52-week high and low, and two sector cells side by side:
+   - "Sector (SEC)": our sector, from the SEC industry code, with "SIC 7389 · Services-Business Services, NEC" under it. The sector index and the sector medians use this one.
+   - "Sector (Yahoo)": Yahoo Finance's sector, with its industry under it (V: "Financial Services · Credit Services"). Yahoo's classification is Morningstar's: close to GICS, which is licensed and in none of our sources, but not GICS. Shown for comparison only.
    - "n/a", "n/m" or "stale" values carry a tooltip explaining why.
 6. **`AnalyticsSection`:** cards for metrics 1–5 (§6.3), each with its number, a small chart where useful, and a "How is this calculated?" link to `/about#<metric>`.
    - From M9 it ends with the **`FinancialRatios`** subsection (§6.4): ratio tables over 4 fiscal years with the sector median, the DuPont and leverage cards, and "Show the numbers".
@@ -511,7 +515,7 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
   4. Latest 10-K/10-Q filed more than 200 days ago → values shown with a "stale" badge.
   5. `EPS_TTM ≤ 0` → P/E "n/m".
 - **Yahoo fallback** for stocks whose status is foreign filer, multi-class or `missing`:
-  - The stats job asks Yahoo (`Ticker.info`, through `providers/yahoo.py`) for the stocks that have no answer younger than 7 days, at most 200 a run, never-asked first, and stores the answer or the error in `provider_fundamentals`. It stops asking after 10 failures in a row. `jobs.stats --no-fetch` uses only stored answers.
+  - The stats job asks Yahoo (`Ticker.info`, through `providers/yahoo.py`) about every stock with prices, for its sector and industry (§5.3): those that need this fallback when their answer is older than 7 days, the others when it is older than 30. At most 400 a run: fallback stocks first, then never-asked ones, then the oldest. It stores the answer or the error in `provider_fundamentals` (a failed fetch clears the figures and keeps the sector). It stops asking after 10 failures in a row. `jobs.stats --no-fetch` uses only stored answers.
   - Only USD quotes. `market_cap` is Yahoo's, which counts every share class (BRK.B: in B-share equivalents). EPS is `price / trailingPE` when Yahoo gives a P/E, which keeps it per share of this ticker and in dollars, also for ADRs whose `trailingEps` is in the home currency. Without a P/E (losses), `trailingEps` is used only when the financial currency is USD.
   - Each night: `S = market_cap / price at fetch`, times splits since the fetch; market cap `= P_latest · S`; P/E `= P_latest / EPS` (EPS divided by those splits), or "n/m" when `EPS ≤ 0`. An answer more than 30 days older than the latest session is not used.
   - Status becomes `ok`, `negative_eps` or (no EPS) `missing`, with `fundamentals_source = 'yahoo'`. The page shows "Yahoo Finance" under both values, and the tooltip explains the figures and why SEC data couldn't give them.

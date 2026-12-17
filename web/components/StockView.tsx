@@ -5,18 +5,20 @@ import { PriceChart } from "@/components/PriceChart";
 import { StockHeader } from "@/components/StockHeader";
 import { StockSummary } from "@/components/StockSummary";
 import {
-  type Stock, getAnalytics, getFilingEvents, getFundamentals, getKeyStats, getNewsEvents,
-  getPriceHistory, getStatements, getSummary,
+  type Stock, getAnalytics, getClassification, getFilingEvents, getFundamentals, getKeyStats,
+  getNewsEvents, getPriceHistory, getStatements, getSummary,
 } from "@/lib/stocks";
 
 /** The StockPage layout (SPEC §5.3), shared by /stock/[ticker] and the homepage. */
 export async function StockView({ stock }: { stock: Stock }) {
-  const [stats, history, fundamentals, filings, news, analytics, statements, summary] =
-    await Promise.all([
-      getKeyStats(stock.id), getPriceHistory(stock.id), getFundamentals(stock.id),
-      getFilingEvents(stock.cik), getNewsEvents(stock.id),
-      getAnalytics(stock.id), getStatements(stock.cik), getSummary(stock.id),
-    ]);
+  const [
+    stats, history, fundamentals, filings, news, analytics, statements, summary, classification,
+  ] = await Promise.all([
+    getKeyStats(stock.id), getPriceHistory(stock.id), getFundamentals(stock.id),
+    getFilingEvents(stock.cik), getNewsEvents(stock.id),
+    getAnalytics(stock.id), getStatements(stock.cik), getSummary(stock.id),
+    getClassification(stock.id, stock.cik),
+  ]);
   const events = [...filings, ...news];
   const spikes = (analytics?.series.spikes ?? []).map(([d]) => d);
   return (
@@ -27,7 +29,10 @@ export async function StockView({ stock }: { stock: Stock }) {
         spikes={spikes}
       />
       {summary && <StockSummary summary={summary} />}
-      <KeyStats stats={stats} fundamentals={fundamentals} sector={stock.sector} />
+      <KeyStats
+        stats={stats} fundamentals={fundamentals} sector={stock.sector}
+        classification={classification}
+      />
       <AnalyticsSection
         analytics={analytics} ticker={stock.ticker} events={events} daily={history.daily}
         statements={statements} cik={stock.cik} sector={stock.sector}

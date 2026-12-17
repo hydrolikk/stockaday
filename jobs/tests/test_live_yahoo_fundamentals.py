@@ -15,3 +15,4 @@ def test_market_cap_and_eps(ticker: str) -> None:
     assert f.price and f.price > 0
     assert f.market_cap and f.market_cap > 1e10
     assert f.eps_ttm and 0 < f.eps_ttm < f.price
+    assert f.sector and f.industry

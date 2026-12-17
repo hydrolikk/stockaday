@@ -72,48 +72,74 @@ FROM ranked GROUP BY security_id
 def refresh_provider(
     conn: psycopg.Connection[Any],
     provider: FundamentalsProvider,
-    wanted: dict[int, str],
+    tickers: dict[int, str],
+    needs_fallback: set[int],
     result: StatsResult,
     now: datetime,
     max_fetches: int = fallback.MAX_FETCHES,
 ) -> None:
-    """Fetch provider fundamentals for `wanted` stocks (id -> ticker) with no recent row."""
+    """Ask the provider about stocks (id -> ticker) whose stored answer is due.
+
+    Due: never asked; older than 7 days for a stock that needs the market-cap fallback;
+    older than 30 days for any other (its sector and industry). Fallback stocks go first,
+    then never-asked ones, then the oldest answers.
+    """
     have = dict(
         conn.execute(
             "SELECT security_id, fetched_at FROM provider_fundamentals WHERE provider = %s",
             (provider.name,),
         ).fetchall()
     )
-    due = [
-        sid
-        for sid in wanted
-        if sid not in have or have[sid] < now - timedelta(days=fallback.REFRESH_AFTER_DAYS)
-    ]
-    due.sort(key=lambda sid: (sid in have, have.get(sid) or now, sid))  # never fetched first
+
+    def is_due(sid: int) -> bool:
+        if sid not in have:
+            return True
+        days = (
+            fallback.REFRESH_AFTER_DAYS if sid in needs_fallback else fallback.PROFILE_REFRESH_DAYS
+        )
+        return bool(have[sid] < now - timedelta(days=days))
+
+    due = [sid for sid in tickers if is_due(sid)]
+    due.sort(key=lambda sid: (sid not in needs_fallback, sid in have, have.get(sid) or now, sid))
     failures = 0
     for sid in due[:max_fetches]:
-        values: tuple[float | None, float | None, float | None] = (None, None, None)
-        error: str | None = None
+        result.fetched += 1
         try:
-            pf = provider.fetch(wanted[sid])
-            values = (pf.price, pf.market_cap, pf.eps_ttm)
-            if pf.market_cap is None:
-                error = "no USD market cap"
-            failures = 0
+            pf = provider.fetch(tickers[sid])
         except Exception as e:  # noqa: BLE001 - one stock's failure must not stop the job
-            error = f"{type(e).__name__}: {e}"[:300]
             failures += 1
             result.fetch_errors += 1
-        result.fetched += 1
-        conn.execute(
-            "INSERT INTO provider_fundamentals (security_id, provider, fetched_at, price,"
-            " market_cap, eps_ttm, error) VALUES (%s, %s, %s, %s, %s, %s, %s)"
-            " ON CONFLICT (security_id) DO UPDATE SET provider = EXCLUDED.provider,"
-            " fetched_at = EXCLUDED.fetched_at, price = EXCLUDED.price,"
-            " market_cap = EXCLUDED.market_cap, eps_ttm = EXCLUDED.eps_ttm,"
-            " error = EXCLUDED.error",
-            (sid, provider.name, now, *values, error),
-        )
+            # Figures go (they would age unseen); sector and industry change rarely: kept.
+            conn.execute(
+                "INSERT INTO provider_fundamentals (security_id, provider, fetched_at, error)"
+                " VALUES (%s, %s, %s, %s) ON CONFLICT (security_id) DO UPDATE SET"
+                " provider = EXCLUDED.provider, fetched_at = EXCLUDED.fetched_at,"
+                " price = NULL, market_cap = NULL, eps_ttm = NULL, error = EXCLUDED.error",
+                (sid, provider.name, now, f"{type(e).__name__}: {e}"[:300]),
+            )
+        else:
+            failures = 0
+            conn.execute(
+                "INSERT INTO provider_fundamentals (security_id, provider, fetched_at, price,"
+                " market_cap, eps_ttm, sector, industry, error)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
+                " ON CONFLICT (security_id) DO UPDATE SET provider = EXCLUDED.provider,"
+                " fetched_at = EXCLUDED.fetched_at, price = EXCLUDED.price,"
+                " market_cap = EXCLUDED.market_cap, eps_ttm = EXCLUDED.eps_ttm,"
+                " sector = EXCLUDED.sector, industry = EXCLUDED.industry,"
+                " error = EXCLUDED.error",
+                (
+                    sid,
+                    provider.name,
+                    now,
+                    pf.price,
+                    pf.market_cap,
+                    pf.eps_ttm,
+                    pf.sector,
+                    pf.industry,
+                    None if pf.market_cap is not None else "no USD market cap",
+                ),
+            )
         conn.commit()
         if failures >= MAX_FAILURES_IN_A_ROW:
             log.warning("provider %s: %d failures in a row, stopping", provider.name, failures)
@@ -125,7 +151,7 @@ def run(
     provider: FundamentalsProvider | None = None,
     now: datetime | None = None,
 ) -> StatsResult:
-    """Recompute key_stats. With a provider, first fetch what the fallback needs."""
+    """Recompute key_stats. With a provider, first fetch what is due (refresh_provider)."""
     result = StatsResult()
     securities = conn.execute(
         # Multi-class: the universe job's flag, or one CIK behind several active tickers.
@@ -182,8 +208,9 @@ def run(
         tickers = dict(
             conn.execute("SELECT security_id, ticker FROM securities WHERE is_active").fetchall()
         )
-        wanted = {sid: tickers[sid] for sid, f in computed.items() if f.status in FALLBACK_STATUSES}
-        refresh_provider(conn, provider, wanted, result, now or datetime.now(UTC))
+        needs = {sid for sid, f in computed.items() if f.status in FALLBACK_STATUSES}
+        with_prices = {sid: tickers[sid] for sid in computed}
+        refresh_provider(conn, provider, with_prices, needs, result, now or datetime.now(UTC))
     provided = {
         sid: ProviderRow(fetched.date(), price, mc, eps)
         for sid, fetched, price, mc, eps in conn.execute(

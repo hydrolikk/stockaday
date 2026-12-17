@@ -71,6 +71,8 @@ class ProviderFundamentals:
     price: float | None
     market_cap: float | None
     eps_ttm: float | None
+    sector: str | None = None  # the provider's own classification (Yahoo: Morningstar's)
+    industry: str | None = None
 
 
 class FundamentalsProvider(Protocol):
