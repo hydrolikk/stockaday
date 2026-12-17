@@ -30,6 +30,8 @@
   --event-filing: #d28e05;
   --event-news: #e8445a;  /* snapped from #eb6263: too close to the dark yellow (ΔE 14.4) */
   --focus: #6aabf1;
+  --logo-red: #ff4d66;
+  --logo-yellow: #ffd400;
 }
 [data-theme="light"] {
   color-scheme: light;
@@ -59,6 +61,8 @@
   --event-filing: #f2a600;
   --event-news: #ec4647;
   --focus: #1b64be;
+  --logo-red: #e02848;
+  --logo-yellow: #f5b400;
 }
 /* Miami: anthracite surfaces with neon red (headings, price line) and neon yellow (links,
    accents, filing dots): brighter cousins of midnight cherry #430107 and amber yellow #FECD00.
@@ -88,6 +92,9 @@
   --event-filing: #ffd400;
   --event-news: #ff5fd2;
   --focus: #ffd400;
+  --logo-red: #ff4d66;
+  --logo-yellow: #ffd400;
+  --logo-glow: drop-shadow(0 0 5px rgba(255, 77, 102, 0.55));
 }
 
 * { box-sizing: border-box; }

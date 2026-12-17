@@ -5,7 +5,7 @@ import { legalInfo } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Terms of use",
-  description: "The terms for using Ticker of the Day and its membership.",
+  description: "The terms for using Stock A Day and its membership.",
   alternates: { canonical: "/terms" },
 };
 
@@ -17,7 +17,7 @@ export default function Terms() {
       title="Terms of use"
       intro={
         <p>
-          These terms apply when you use Ticker of the Day (&ldquo;the site&rdquo;), run by {operator}{" "}
+          These terms apply when you use Stock A Day (&ldquo;the site&rdquo;), run by {operator}{" "}
           (&ldquo;we&rdquo;). By using the site or creating an account, you agree to them. If you do
           not agree, please do not use the site.
         </p>

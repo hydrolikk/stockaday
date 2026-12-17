@@ -14,3 +14,5 @@
   font: inherit; font-size: 0.85rem; justify-self: start; text-decoration: underline;
 }
 .notice { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--surface-0); border: 1px solid var(--border); }
+
+.logo { display: inline-flex; align-items: center; gap: 10px; }

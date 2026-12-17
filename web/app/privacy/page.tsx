@@ -4,7 +4,7 @@ import { legalInfo } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "What Ticker of the Day collects, why, who processes it and how long it is kept.",
+  description: "What Stock A Day collects, why, who processes it and how long it is kept.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -17,7 +17,7 @@ export default function Privacy() {
       title="Privacy policy"
       intro={
         <p>
-          This policy explains what personal data Ticker of the Day collects, why, and what you can
+          This policy explains what personal data Stock A Day collects, why, and what you can
           do about it. The site is run by {operator}, who is responsible for this data. We collect as
           little as we can, we do not sell it, and we do not show ads.
         </p>

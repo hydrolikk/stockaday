@@ -1,4 +1,4 @@
-# SPEC — "Ticker of the Day" (working title)
+# SPEC — "Stock A Day" (stockaday.app)
 
 A private, password-protected website that features one randomly chosen NYSE stock per day and tells its story through a price chart annotated with news and SEC filings, key stats, a set of analytics and financial ratios. Built as a data-analytics portfolio piece.
 
@@ -467,6 +467,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 8. **`SiteFooter`:** the attributions and disclaimer from §2.6.
 
 ### 5.4 Design
+- **Logo** ("candle sunrise"): red candlesticks rising toward a yellow sun on the horizon, next to the name "Stock A Day" with a red A. It replaces the text name at the top left and links to today's stock (`/`). Its colours follow the theme (`--logo-red`, `--logo-yellow`; deeper on Light, with a soft glow on Miami). The browser-tab icon (`app/icon.svg`, `favicon.ico`) and the home-screen icon (`apple-icon.png`, on anthracite) use the same drawing.
 - A clean, neutral layout with three colour themes, picked from a button in the header and kept in the browser (`localStorage`): **Dark** (the default for everyone), **Light**, and **Miami** (anthracite surfaces with neon red headings and price line and neon yellow links and accents, brighter cousins of midnight cherry #430107 and amber yellow #FECD00). Every text and chart colour keeps at least 4.5:1 contrast on its theme's surfaces.
 - Readable at a 360 px width.
 - Numbers use tabular figures (all digits equal width) and compact formatting ($312.4B, 12.3M).

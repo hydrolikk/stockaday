@@ -6,7 +6,7 @@ import { legalInfo } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Not investment advice",
-  description: "Ticker of the Day is for information and education only. Nothing on it is investment advice.",
+  description: "Stock A Day is for information and education only. Nothing on it is investment advice.",
   alternates: { canonical: "/disclaimer" },
 };
 
@@ -18,7 +18,7 @@ export default function Disclaimer() {
       title="Not investment advice"
       intro={
         <p className={styles.callout}>
-          <strong>Everything on Ticker of the Day is for information and education only.</strong>{" "}
+          <strong>Everything on Stock A Day is for information and education only.</strong>{" "}
           Nothing here is a recommendation to buy, sell or hold any security, and nothing here
           takes your situation, goals or risk tolerance into account.
         </p>
