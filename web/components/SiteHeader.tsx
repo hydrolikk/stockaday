@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { isDemo } from "@/lib/demo";
 import { getViewer } from "@/lib/viewer";
+import { Logo } from "./LogoMark";
 import { SearchBox } from "./SearchBox";
 import styles from "./SiteHeader.module.css";
 import { ThemePicker } from "./ThemePicker";
@@ -12,7 +13,9 @@ export async function SiteHeader() {
   return (
     <header className={styles.header}>
       <div className={`container ${styles.inner}`}>
-        <Link href="/" className={styles.brand}>Ticker of the Day</Link>
+        <Link href="/" className={styles.brand} aria-label="Stock A Day: today's stock" data-testid="logo">
+          <Logo className={styles.logo} markClassName={styles.mark} />
+        </Link>
         <nav aria-label="Site" className={styles.nav}>
           {v.premium ? (
             <Link href="/past-picks">Past picks</Link>

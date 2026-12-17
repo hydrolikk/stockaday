@@ -5,18 +5,18 @@ import { indexable, isDemo, siteUrl } from "@/lib/demo";
 import { DEFAULT_THEME, THEME_COLORS, THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
-const DEMO_DESCRIPTION = "A demo of Ticker of the Day: one stock a day, told through its price, "
+const DEMO_DESCRIPTION = "A demo of Stock A Day: one stock a day, told through its price, "
   + "filings, financial ratios and analytics. The companies and prices are simulated.";
 
 export const metadata: Metadata = isDemo()
   ? {
       metadataBase: new URL(siteUrl()),
-      title: { default: "Ticker of the Day (demo)", template: "%s · Ticker of the Day (demo)" },
+      title: { default: "Stock A Day (demo)", template: "%s · Stock A Day (demo)" },
       description: DEMO_DESCRIPTION,
-      openGraph: { title: "Ticker of the Day (demo)", description: DEMO_DESCRIPTION, type: "website" },
+      openGraph: { title: "Stock A Day (demo)", description: DEMO_DESCRIPTION, type: "website" },
     }
   : {
-      title: { default: "Ticker of the Day", template: "%s · Ticker of the Day" },
+      title: { default: "Stock A Day", template: "%s · Stock A Day" },
       metadataBase: new URL(siteUrl()),
       description: "One NYSE stock a day, told through its price, filings and news.",
       ...(indexable() ? {} : { robots: { index: false, follow: false } }),

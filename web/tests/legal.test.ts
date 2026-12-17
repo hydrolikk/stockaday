@@ -9,7 +9,7 @@ describe("legal info", () => {
     vi.stubEnv("CONTACT_EMAIL", "");
     vi.stubEnv("LEGAL_JURISDICTION", "");
     expect(legalInfo()).toEqual({
-      operator: "the operator of Ticker of the Day", contact: null, jurisdiction: null,
+      operator: "the operator of Stock A Day", contact: null, jurisdiction: null,
     });
   });
 

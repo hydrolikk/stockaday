@@ -32,7 +32,7 @@ export default async function BlogPost({ params }: Props) {
   const jsonLd = {
     "@context": "https://schema.org", "@type": "Article", headline: post.title,
     description: post.summary, datePublished: post.publishedAt, dateModified: post.updatedAt,
-    author: { "@type": "Organization", name: "Ticker of the Day" },
+    author: { "@type": "Organization", name: "Stock A Day" },
   };
   return (
     <>

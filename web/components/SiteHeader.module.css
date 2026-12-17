@@ -1,6 +1,8 @@
 .header { background: var(--surface-1); border-bottom: 1px solid var(--border); position: relative; z-index: 20; }
 .inner { display: flex; align-items: center; min-height: 56px; gap: 8px 20px; flex-wrap: wrap; }
 .brand { font-weight: 700; color: var(--text-primary); text-decoration: none; letter-spacing: -0.01em; }
+.logo { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.mark { flex: none; filter: var(--logo-glow, none); }
 .nav { font-size: 0.9rem; display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; }
 .nav a { color: var(--text-secondary); text-decoration: none; }
 .nav a:hover { color: var(--text-primary); text-decoration: underline; }

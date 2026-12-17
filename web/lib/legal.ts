@@ -13,7 +13,7 @@ export interface LegalInfo {
 
 export function legalInfo(): LegalInfo {
   return {
-    operator: process.env.LEGAL_NAME?.trim() || "the operator of Ticker of the Day",
+    operator: process.env.LEGAL_NAME?.trim() || "the operator of Stock A Day",
     contact: process.env.CONTACT_EMAIL?.trim() || null,
     jurisdiction: process.env.LEGAL_JURISDICTION?.trim() || null,
   };

@@ -95,8 +95,8 @@ Legend: [ ] to do, [x] done, (Claude) = Claude can do it once you say so.
 
 ## 8. Code follow-ups (Claude)
 
-- [ ] Rename the site from "Ticker of the Day" to "Stockaday" (header, titles, legal pages,
-      demo).
+- [x] Rename the site from "Ticker of the Day" to "Stock A Day", with the candle-sunrise logo
+      (done 2026-12-17).
 - [ ] Admin rights only with a confirmed email (today any account whose email is in
       `ADMIN_EMAILS` is admin, confirmed or not).
 - [ ] Remaining SEO basics (offered earlier, not started).
