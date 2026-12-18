@@ -24,7 +24,7 @@ export default async function Page() {
           <p className="muted" style={{ margin: 0 }}>We will email you a code to choose a new one.</p>
           <ResetForm fake={fakeAuth()} />
           <p className="muted" style={{ marginBottom: 0 }}>
-            Remembered it? <Link href="/auth/sign-in">Sign in</Link>
+            Remembered it? <Link href="/auth/sign-in">Log in</Link>
           </p>
         </div>
       </main>

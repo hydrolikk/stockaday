@@ -12,16 +12,32 @@ async function todaysTicker(page: Page): Promise<string> {
   return t!;
 }
 
+/** The header's links sit on the logo's line and nothing spills sideways, down to a 360 px phone. */
+async function headerFitsOneLine(page: Page) {
+  for (const width of [page.viewportSize()!.width, 360]) {
+    if (width > 640) continue;
+    await page.setViewportSize({ width, height: page.viewportSize()!.height });
+    const [logo, nav] = await Promise.all([
+      page.getByTestId("logo").boundingBox(), page.getByRole("navigation", { name: "Site" }).boundingBox(),
+    ]);
+    expect(Math.abs(logo!.y + logo!.height / 2 - (nav!.y + nav!.height / 2))).toBeLessThan(8);
+    expect(nav!.x + nav!.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+}
+
 test.describe("M13: free visitors", () => {
   test.beforeEach(async ({ page }) => login(page, "/", { as: null }));
 
   test("see the stock of the day and nothing else", async ({ page }, info) => {
     const header = page.getByRole("banner");
-    await expect(header.getByRole("link", { name: "Sign in" })).toBeVisible();
-    await expect(header.getByRole("link", { name: "Sign up" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Log in" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Register" })).toBeVisible();
     await expect(header.getByTestId("auth-links")).toBeVisible();
     await expect(header.getByRole("link", { name: "Unlock every stock" })).toHaveCount(0);
     await page.screenshot({ path: `e2e/screenshots/header-visitor-${info.project.name}.png` });
+    await headerFitsOneLine(page);
+    await page.setViewportSize(info.project.use.viewport!);
     await expect(header.getByRole("link", { name: "Past picks" })).toHaveCount(0);
     await expect(page.getByRole("combobox")).toHaveCount(0);
 
@@ -85,7 +101,7 @@ test.describe("M13: sign up, approval and subscription", () => {
 
     // 1. Sign up while sign-ups are closed: a free account on the waiting list.
     await login(page, "/", { as: null });
-    await page.getByRole("banner").getByRole("link", { name: "Sign up" }).click();
+    await page.getByRole("banner").getByRole("link", { name: "Register" }).click();
     await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
     await page.getByLabel("Email").fill(email);
     await page.getByRole("button", { name: "Create account" }).click();
@@ -98,6 +114,8 @@ test.describe("M13: sign up, approval and subscription", () => {
     await expect(header.getByTestId("auth-links")).toHaveCount(0);
     await page.goto("/");
     await page.screenshot({ path: `e2e/screenshots/header-free-${info.project.name}.png` });
+    await headerFitsOneLine(page);
+    await page.setViewportSize(info.project.use.viewport!);
     await page.goto("/account");
     await expect(page.getByRole("button", { name: "Become a member" })).toHaveCount(0);
     await page.screenshot({ path: `e2e/screenshots/m13-account-waiting-${info.project.name}.png`, fullPage: true });

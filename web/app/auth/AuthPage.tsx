@@ -22,7 +22,7 @@ export async function AuthPage({ mode, nextParam, notice }: {
       <SiteHeader />
       <main className="container" style={{ display: "grid", placeItems: "center", padding: "32px 0" }}>
         <div className={`card ${styles.box}`}>
-          <h1 className={styles.title}>{mode === "sign-in" ? "Sign in" : "Create your account"}</h1>
+          <h1 className={styles.title}>{mode === "sign-in" ? "Log in" : "Create your account"}</h1>
           <p className="muted" style={{ margin: 0 }}>
             {mode === "sign-in"
               ? "Welcome back."
@@ -39,7 +39,7 @@ export async function AuthPage({ mode, nextParam, notice }: {
           )}
           <p className="muted" style={{ marginBottom: 0 }}>
             {mode === "sign-in" ? "New here? " : "Already have an account? "}
-            <Link href={otherHref}>{mode === "sign-in" ? "Create an account" : "Sign in"}</Link>
+            <Link href={otherHref}>{mode === "sign-in" ? "Register" : "Log in"}</Link>
           </p>
         </div>
       </main>

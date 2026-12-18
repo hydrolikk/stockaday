@@ -127,7 +127,7 @@ test.describe("M15: rate limits", () => {
     await page.reload();
     await page.setExtraHTTPHeaders({ "x-forwarded-for": ip });
     await page.getByLabel("Email").fill("someone@example.com");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Log in" }).click();
     await expect(page.locator("#auth-error")).toHaveText("Too many tries. Wait a minute and try again.");
   });
 });

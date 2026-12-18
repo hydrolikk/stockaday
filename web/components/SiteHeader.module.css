@@ -7,6 +7,7 @@
 .nav a { color: var(--text-secondary); text-decoration: none; }
 .nav a:hover { color: var(--text-primary); text-decoration: underline; }
 .nav a.upgrade { color: var(--text-primary); font-weight: 600; }
+.short { display: none; }
 .auth { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
 .nav a.signUp {
   color: var(--surface-1); background: var(--text-primary); padding: 6px 12px; border-radius: 8px;
@@ -16,8 +17,24 @@
 .search { margin-left: auto; flex: 0 1 360px; display: flex; justify-content: flex-end; }
 .nav:last-child { margin-left: auto; }
 @media (max-width: 640px) {
-  .inner { padding-top: 10px; padding-bottom: 10px; }
-  .nav { margin-left: auto; gap: 6px 12px; }
+  .inner { padding-top: 10px; padding-bottom: 10px; flex-wrap: nowrap; gap: 8px 12px; }
+  /* Phones: the mark alone, a little bigger, so the links stay on the logo's line.
+     The link keeps its accessible name from aria-label. */
+  .name { display: none; }
+  .long { display: none; }
+  .short { display: inline; }
+  .mark { width: 34px; height: 34px; }
+  .nav { margin-left: auto; gap: 6px 12px; flex-wrap: nowrap; white-space: nowrap; }
+  .inner:has(.search) { flex-wrap: wrap; }
   .search { flex: 1 0 100%; margin-left: 0; }
   .search > * { max-width: none; }
 }
+/* Narrow phones (and wide fallback fonts): a little tighter so the links still fit. */
+@media (max-width: 400px) {
+  .inner { gap: 8px 10px; padding-left: 12px; padding-right: 12px; }
+  .mark { width: 30px; height: 30px; }
+  .nav { gap: 6px 10px; font-size: 0.85rem; }
+  .nav a.signUp { padding: 6px 10px; }
+  .auth { gap: 8px; }
+}
+

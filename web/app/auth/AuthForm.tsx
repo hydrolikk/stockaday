@@ -65,7 +65,7 @@ export function AuthForm({ mode, next, fake }: { mode: "sign-in" | "sign-up"; ne
       )}
       {error && <p id="auth-error" role="alert" className={styles.error}>{error}</p>}
       <button type="submit" disabled={pending} className={styles.button}>
-        {pending ? "One moment…" : mode === "sign-up" ? "Create account" : "Sign in"}
+        {pending ? "One moment…" : mode === "sign-up" ? "Create account" : "Log in"}
       </button>
     </form>
   );

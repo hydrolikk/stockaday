@@ -18,7 +18,7 @@ export function Paywall({ viewer, title, children }: {
       </p>
       <p className={styles.actions}>
         <Link href="/pricing" className={styles.primary}>See membership</Link>
-        {!viewer.user && <Link href="/auth/sign-in">Sign in</Link>}
+        {!viewer.user && <Link href="/auth/sign-in">Log in</Link>}
         <Link href="/">Today’s free stock</Link>
       </p>
     </section>
