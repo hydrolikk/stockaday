@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 // /sitemap.xml (SPEC §5.5, §5.6). The private site lists nothing. The demo lists every stock
 // page. The public site lists what a visitor can read without paying: the home page, the blog,
-// pricing and the legal pages (stock pages are for members, so search engines would only see
+// pricing, Lifestyle and the legal pages (stock pages are for members, so search engines would only see
 // the paywall).
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!indexable()) return [];
@@ -36,6 +36,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...pages,
     { url: `${base}/pricing`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/blog`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${base}/lifestyle`, changeFrequency: "weekly", priority: 0.5 },
     ...posts.map((p) => ({
       url: `${base}/blog/${p.slug}`,
       lastModified: p.updatedAt ?? p.publishedAt ?? undefined,

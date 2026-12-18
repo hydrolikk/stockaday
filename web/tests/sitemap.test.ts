@@ -29,7 +29,8 @@ describe("sitemap.xml", () => {
     expect(urls).toEqual([
       "https://stockaday.app/", "https://stockaday.app/about", "https://stockaday.app/disclaimer",
       "https://stockaday.app/terms", "https://stockaday.app/privacy", "https://stockaday.app/pricing",
-      "https://stockaday.app/blog", "https://stockaday.app/blog/a-week-of-dividends-2026-12-11",
+      "https://stockaday.app/blog", "https://stockaday.app/lifestyle",
+      "https://stockaday.app/blog/a-week-of-dividends-2026-12-11",
     ]);
     const post = (await sitemap()).at(-1)!;
     expect(post.lastModified).toBe("2026-12-13T10:00:00.000Z");

@@ -303,3 +303,10 @@ INSERT INTO blog_posts (slug, title, summary, body, status, week_start, week_end
    E'Draft opening paragraph.\n\n## The stocks of the day\n[Berkshire Hathaway](/stock/BRK.B) was flat.',
    'draft', '2026-12-07', '2026-12-11', '{BRK.B}', 'claude-e2e',
    '2026-12-13 03:10+00', '2026-12-13 03:10+00', NULL);
+
+-- Lifestyle (SPEC §5.10): migration 0014 seeds the vests and hidden destinations; add a book and
+-- show one destination so every group appears.
+INSERT INTO lifestyle_items (category, title, subtitle, note, url, position) VALUES
+  ('books', 'The Intelligent Investor', 'Benjamin Graham', 'The classic on value investing.',
+   'https://www.amazon.com/s?k=the+intelligent+investor', 1);
+UPDATE lifestyle_items SET visible = true, url = 'https://flights.booking.com/' WHERE category = 'flights' AND title = 'New York';

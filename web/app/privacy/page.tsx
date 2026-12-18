@@ -59,6 +59,11 @@ export default function Privacy() {
         tracking cookies, and no third-party trackers. Your display preferences (colour theme and
         chart type) are kept in your browser&rsquo;s local storage and are never sent to us.
       </p>
+      <p>
+        The Lifestyle page links to shops such as Amazon and Booking.com, some through affiliate
+        programs. We set no cookie and send them nothing about you; the link only says the visit
+        came from us. Once you open their site, their own privacy policy and cookies apply.
+      </p>
 
       <h2>Who processes it for us</h2>
       <ul>

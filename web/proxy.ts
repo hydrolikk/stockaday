@@ -10,11 +10,15 @@ import { isDemo } from "@/lib/demo";
 // Accounts' own endpoints skip it too: Neon Auth's, Stripe's webhook (which checks its signature)
 // and the e2e-only test sign-in (which answers 404 unless AUTH_FAKE=1 off Vercel).
 const OPEN_PREFIXES = ["/api/revalidate", "/api/auth/", "/api/stripe/webhook", "/api/test/"];
+// Pages open to everyone while the rest is gated: the Lifestyle page (SPEC §5.10), because
+// affiliate programs review it before they accept the site. Exact paths only.
+const OPEN_PAGES = ["/lifestyle"];
 
 export async function proxy(request: NextRequest) {
   if (isDemo() || process.env.PUBLIC_SITE === "1") return NextResponse.next();
   const path = request.nextUrl.pathname;
   if (OPEN_PREFIXES.some((p) => path === p || path.startsWith(p))) return NextResponse.next();
+  if (OPEN_PAGES.includes(path)) return NextResponse.next();
   const ok = await verifyToken(
     request.cookies.get(SESSION_COOKIE)?.value, process.env.SESSION_SECRET ?? "",
   );
