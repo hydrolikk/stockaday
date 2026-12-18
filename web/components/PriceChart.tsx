@@ -280,11 +280,6 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
             <span className={styles.date}>
               {slice.granularity === "weekly" ? "Week ending " : ""}{formatDate(shown[0])}
             </span>
-            {chartType === "candles" && shown[3] != null && (
-              <span className={`num ${styles.date}`} data-testid="readout-ohlc">
-                O {formatPrice(shown[3])} · H {formatPrice(shown[4])} · L {formatPrice(shown[5])}
-              </span>
-            )}
             {shown[2] != null && (
               <span className={styles.date} data-testid="readout-volume">
                 Vol <span className="num">{formatCompact(shown[2])}</span>
