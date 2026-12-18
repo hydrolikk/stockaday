@@ -1,7 +1,7 @@
 .columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px 32px; }
 .subtitle {
   margin: 0 0 4px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em;
-  text-transform: uppercase; color: var(--text-muted);
+  text-transform: uppercase; color: var(--eyebrow, var(--text-muted)); text-shadow: var(--eyebrow-glow, none);
 }
 .text { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--text-secondary); }
 .points { margin: 0; padding-left: 1.1em; font-size: 0.9rem; line-height: 1.5; color: var(--text-secondary); }

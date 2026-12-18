@@ -28,6 +28,11 @@ test("dark by default; Miami and light are picked in the header and remembered",
   await expect(menu).toBeHidden();
   await expect(page.getByTestId("price-chart")).toBeVisible();
   await page.screenshot({ path: `e2e/screenshots/theme-miami-${info.project.name}.png`, fullPage: true });
+  // Small uppercase labels turn neon yellow in Miami.
+  const yellow = "rgb(255, 212, 0)";
+  await expect(page.getByText("What it does", { exact: true })).toHaveCSS("color", yellow);
+  await page.goto("/");
+  await expect(page.getByTestId("pick-banner").locator("p").first()).toHaveCSS("color", yellow);
 
   // Remembered: the next page starts in Miami, with no dark flash (set before React loads).
   await page.goto("/about");

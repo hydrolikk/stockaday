@@ -4,5 +4,5 @@
 }
 .title {
   margin: 0; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em;
-  text-transform: uppercase; color: var(--text-secondary);
+  text-transform: uppercase; color: var(--eyebrow, var(--text-secondary)); text-shadow: var(--eyebrow-glow, none);
 }
