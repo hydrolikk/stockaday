@@ -419,6 +419,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | `/stock/[ticker]` | `StockPage` for any stock. Tickers are case-insensitive and redirect to the canonical uppercase form. Old tickers from `ticker_history` redirect to the current one. Unknown tickers show a 404 page with search. |
 | `/past-picks` | A list of past picks with date, ticker, name and the return since the pick date. |
 | `/about` | Methodology: data sources, how events are placed on the chart, and every analytics formula from §6, including the financial ratios (`/about#ratios`). Doubles as portfolio documentation. |
+| `/lifestyle` | Curated books, vests and flights with affiliate links (§5.10). Open without the password. |
 | `/login` | Password form. |
 | `/api/search?q=` | Returns the top 8 matches: the exact ticker, then tickers starting with `q`, then company names containing words that start with `q`. Within each group, active stocks come first, then by average dollar volume. Delisted stocks are included and flagged. Cached for 1 hour. Requires the session cookie (401 otherwise). |
 
@@ -583,7 +584,7 @@ Weekly articles for readers and search engines, built from data only this site h
 - **Indexing:** `indexable()` (`web/lib/demo.ts`) is true on the demo and with `PUBLIC_SITE=1`.
   Then `robots.txt` allows crawling (not `/api/`, `/admin`, `/account`, `/auth/`, `/login`) and
   names `/sitemap.xml`, and the `noindex` header and meta tag go away. The sitemap lists `/`,
-  `/about`, the legal pages, and on the public site `/pricing`, `/blog` and every published
+  `/about`, the legal pages, and on the public site `/pricing`, `/blog`, `/lifestyle` and every published
   article (with its last change); on the demo, `/past-picks` and every stock. Member-only stock
   pages are not listed on the public site. The private site's sitemap is empty.
 
@@ -594,6 +595,23 @@ Sentry (`@sentry/nextjs`): `instrumentation.ts` (server and edge, plus `onReques
 DSN (`NEXT_PUBLIC_SENTRY_DSN` for the browser, baked in at build; `SENTRY_DSN` or the same for
 the server), as in development and e2e. With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and
 `SENTRY_PROJECT`, the build uploads source maps and deletes them from the output.
+
+### 5.10 Lifestyle
+`/lifestyle` lists a few curated things to buy, in three groups: books (Amazon), sleeveless
+vests by brand (Amazon or the brand's shop) and flights to financial centres (Booking.com).
+- **Data:** `lifestyle_items` (migration 0014): category (`books`, `vests`, `flights`), title,
+  subtitle, note, `url` (https only, or empty), position, visible. The page reads it through
+  `web_ro`; the admin edits it at `/admin/lifestyle` through `web_app`. Only visible items with a
+  link show; an empty group is left out. The migration seeds four vest brands (Amazon search
+  links) and twelve hidden destinations waiting for a Booking.com link.
+- **Affiliate IDs:** the stored link is the plain one. `web/lib/affiliate.ts` adds `tag=` from
+  `AMAZON_ASSOCIATE_TAG` to Amazon links and `aid=` from `BOOKING_AFFILIATE_ID` to Booking.com
+  links when the page renders, and leaves a link that already has one alone. Empty = plain links.
+- **Links** open in a new tab with `rel="sponsored noopener"`. Text only, no product images.
+- **Disclosure** at the top: affiliate links may earn a commission, and "As an Amazon Associate
+  I earn from qualifying purchases." `/privacy` and `/terms` say the same.
+- **Access:** open without the shared password (affiliate programs review the page before
+  accepting a site), in the header and the public sitemap. Not in the demo (404).
 
 ---
 

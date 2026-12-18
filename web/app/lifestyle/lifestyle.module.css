@@ -1,0 +1,27 @@
+.wrap { max-width: 960px; margin: 0 auto; }
+.heading { margin: 24px 0 4px; font-size: 1.6rem; }
+.intro { margin: 0 0 12px; color: var(--text-secondary); }
+.disclosure {
+  margin: 0 0 8px; padding: 10px 14px; font-size: 0.85rem; color: var(--text-secondary);
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-1);
+}
+.sectionTitle { margin: 24px 0 2px; font-size: 1.2rem; }
+.sectionIntro { margin: 0 0 12px; color: var(--text-secondary); font-size: 0.9rem; }
+.grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.item { display: flex; flex-direction: column; gap: 6px; }
+.subtitle {
+  margin: 0; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--eyebrow, var(--text-muted)); text-shadow: var(--eyebrow-glow, none);
+}
+.title { margin: 0; font-size: 1.05rem; }
+.note { margin: 0; font-size: 0.9rem; color: var(--text-secondary); flex: 1; }
+.button {
+  align-self: flex-start; margin-top: 6px; display: inline-flex; align-items: center; gap: 2px; min-height: 40px;
+  padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 0.9rem; text-decoration: none; white-space: nowrap;
+  position: relative; max-width: 100%;
+  background: var(--text-primary); color: var(--surface-1);
+}
+.button:hover { opacity: 0.9; }
+@media (max-width: 640px) {
+  .grid { grid-template-columns: 1fr; }
+}

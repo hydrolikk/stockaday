@@ -73,6 +73,12 @@ export default function Terms() {
         Data may be delayed, incomplete or wrong, and the site may be unavailable at times. We may
         change, add or remove features.
       </p>
+      <p>
+        The Lifestyle page links to other shops, some through affiliate programs: we may earn a
+        commission when you buy through them, at no extra cost to you. Those purchases are between
+        you and the shop, under its terms; we do not sell, ship or guarantee those products, and
+        their prices and availability are set by the shop.
+      </p>
 
       <h2>6. No warranty</h2>
       <p>

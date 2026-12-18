@@ -54,7 +54,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <main className="container">
         <div className={styles.titleRow}>
           <h1 className={styles.heading}>Admin</h1>
-          <Link href="/admin/articles" className={styles.primary}>Articles{drafts ? ` (${drafts} draft${drafts > 1 ? "s" : ""})` : ""}</Link>
+          <div className={styles.actionsRow}>
+            <Link href="/admin/lifestyle" className={styles.button}>Lifestyle</Link>
+            <Link href="/admin/articles" className={styles.primary}>Articles{drafts ? ` (${drafts} draft${drafts > 1 ? "s" : ""})` : ""}</Link>
+          </div>
         </div>
         <p className={`muted ${styles.sub}`}>Accounts, invitations, articles and the nightly data.</p>
 

@@ -77,6 +77,25 @@ Legend: [ ] to do, [x] done, (Claude) = Claude can do it once you say so.
 - [ ] Optional: Settings → Auth Tokens for source maps (`SENTRY_AUTH_TOKEN`, org and project
       slugs).
 
+## 6b. Affiliate links (Lifestyle page, SPEC §5.10)
+
+`/lifestyle` is open without the password, so the programs can review it. Links work as plain
+links until the IDs below are set; then they earn.
+- [ ] Fill the page first in `/admin/lifestyle` (a few books, the vests, flight links): Amazon
+      reviews a site with real content.
+- [ ] Amazon Associates (affiliate-program.amazon.com, or your country's store): sign up with
+      `https://stockaday.app/lifestyle` as the site. Three qualifying sales within 180 days are
+      needed to stay approved. Copy your tracking ID (e.g. `name-20`) into Vercel as
+      `AMAZON_ASSOCIATE_TAG`. Use SiteStripe links if you ever add product images.
+- [ ] Booking.com flights: apply through its affiliate partner network (Booking.com's own
+      affiliate page says which: CJ, Awin or Travelpayouts). Commission is a flat amount per
+      flight booked. Put the affiliate ID (`aid`) into Vercel as `BOOKING_AFFILIATE_ID`, or paste
+      the network's tracking links straight into each destination (those are kept as they are).
+      Destinations stay hidden until they have a link.
+- [ ] Redeploy after setting the variables; `/admin/lifestyle` shows "set" next to each ID.
+- Note: migration 0014 gives `web_app` its rights on `lifestyle_items` only if the role exists
+  when it runs. If `web_app` is recreated afterwards, Claude re-runs that grant (section 1).
+
 ## 7. First test, then launch day
 
 - [ ] Sign up first with the email in `ADMIN_EMAILS`, confirm it with the emailed code, open
