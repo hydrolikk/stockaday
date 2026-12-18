@@ -19,11 +19,13 @@ export function LogoMark({ size = 28, className }: { size?: number; className?: 
 }
 
 /** The mark with the name beside it, as the header shows it. */
-export function Logo({ className, markClassName }: { className?: string; markClassName?: string }) {
+export function Logo({ className, markClassName, nameClassName }: {
+  className?: string; markClassName?: string; nameClassName?: string;
+}) {
   return (
     <span className={className}>
       <LogoMark className={markClassName} />
-      <span>Stock <span style={{ color: "var(--logo-red)" }}>A</span> Day</span>
+      <span className={nameClassName}>Stock <span style={{ color: "var(--logo-red)" }}>A</span> Day</span>
     </span>
   );
 }
