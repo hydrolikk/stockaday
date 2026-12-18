@@ -79,6 +79,9 @@
   --text-muted: #a39c92;
   --heading: #ff5a72;
   --heading-glow: 0 0 14px rgba(255, 90, 114, 0.45);
+  /* Small uppercase labels ("Stock of the day", "What it does", "Lately"). */
+  --eyebrow: #ffd400;
+  --eyebrow-glow: 0 0 10px rgba(255, 212, 0, 0.35);
   --accent: #ffd400;
   --series-1: #ff4d66;
   --series-1-fill: rgba(255, 77, 102, 0.16);
