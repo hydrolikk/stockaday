@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { isDemo } from "@/lib/demo";
 import { getViewer } from "@/lib/viewer";
+import { HeaderFit } from "./HeaderFit";
 import { Logo } from "./LogoMark";
 import { SearchBox } from "./SearchBox";
 import styles from "./SiteHeader.module.css";
@@ -13,7 +14,7 @@ export async function SiteHeader() {
   const v = await getViewer();
   return (
     <header className={styles.header}>
-      <div className={`container ${styles.inner}`}>
+      <HeaderFit className={`container ${styles.inner}`}>
         <Link href="/" className={styles.brand} aria-label="Stock A Day: today's stock" data-testid="logo">
           <Logo className={styles.logo} markClassName={styles.mark} nameClassName={styles.name} />
         </Link>
@@ -39,7 +40,7 @@ export async function SiteHeader() {
           <ThemePicker />
         </nav>
         {v.premium && <div className={styles.search}><SearchBox /></div>}
-      </div>
+      </HeaderFit>
     </header>
   );
 }
