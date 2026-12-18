@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StockView } from "@/components/StockView";
@@ -34,16 +33,6 @@ export default async function Home() {
           <p className={styles.title}>
             Stock of the day <span aria-hidden="true">—</span>{" "}
             <time dateTime={date}>{formatDate(date)}</time>
-          </p>
-          <p className={styles.links}>
-            {stock && (
-              <Link href={`/stock/${encodeURIComponent(stock.ticker)}`}>
-                {stock.ticker} page
-              </Link>
-            )}
-            {premium
-              ? <Link href="/past-picks">Past picks</Link>
-              : <Link href="/pricing">Unlock every stock</Link>}
           </p>
         </div>
         {stock ? (

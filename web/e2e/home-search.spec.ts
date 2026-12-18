@@ -60,9 +60,8 @@ test.describe("M5: stock of the day", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByTestId("price-chart")).toBeVisible();
     await expect(page.getByTestId("stat-market-cap")).toBeVisible();
-    const ticker = await banner.getAttribute("data-ticker");
-    await expect(banner.getByRole("link", { name: `${ticker} page` }))
-      .toHaveAttribute("href", `/stock/${ticker}`);
+    // The page is already the stock's page, and past picks are in the header: no links here.
+    await expect(banner.getByRole("link")).toHaveCount(0);
     await page.getByTestId("price-chart").locator("canvas").first().waitFor();
     await page.mouse.move(0, 0);
     await page.screenshot({ path: `e2e/screenshots/m5-home-${info.project.name}.png` });
