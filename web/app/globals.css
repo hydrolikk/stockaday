@@ -73,6 +73,9 @@
   --surface-0: #1a1918;
   --surface-1: #262624;
   --border: #3a3835;
+  /* Outline of the main section boxes only: periwinkle #7678ED at 45%, no glow.
+     Inner boxes keep --border. */
+  --card-border: rgba(118, 120, 237, 0.45);
   --grid: #302e2c;
   --text-primary: #f4efe6;
   --text-secondary: #c9c2b6;
@@ -121,7 +124,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 .container { max-width: var(--max-width); margin: 0 auto; padding: 0 16px; }
 .card {
   background: var(--surface-1);
-  border: 1px solid var(--border);
+  border: 1px solid var(--card-border, var(--border));
   border-radius: var(--radius);
   padding: 20px;
 }
