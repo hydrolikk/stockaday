@@ -19,7 +19,9 @@ test.describe("M13: free visitors", () => {
     const header = page.getByRole("banner");
     await expect(header.getByRole("link", { name: "Sign in" })).toBeVisible();
     await expect(header.getByRole("link", { name: "Sign up" })).toBeVisible();
-    await expect(header.getByRole("link", { name: "Unlock every stock" })).toBeVisible();
+    await expect(header.getByTestId("auth-links")).toBeVisible();
+    await expect(header.getByRole("link", { name: "Unlock every stock" })).toHaveCount(0);
+    await page.screenshot({ path: `e2e/screenshots/header-visitor-${info.project.name}.png` });
     await expect(header.getByRole("link", { name: "Past picks" })).toHaveCount(0);
     await expect(page.getByRole("combobox")).toHaveCount(0);
 
@@ -57,10 +59,12 @@ test.describe("M13: free visitors", () => {
 });
 
 test.describe("M13: members", () => {
-  test("a member sees every stock, the search and the past picks", async ({ page }) => {
+  test("a member sees every stock, the search and the past picks", async ({ page }, info) => {
     await login(page, "/stock/KO");
     await expect(page.getByTestId("paywall")).toHaveCount(0);
     await expect(page.getByRole("banner").getByRole("link", { name: "Past picks" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Unlock every stock" })).toHaveCount(0);
+    await page.screenshot({ path: `e2e/screenshots/header-member-${info.project.name}.png` });
     await expect(page.getByRole("banner").getByRole("link", { name: "Admin" })).toHaveCount(0);
     expect((await page.request.get("/api/search?q=coca")).status()).toBe(200);
     await page.goto("/account");
@@ -88,6 +92,13 @@ test.describe("M13: sign up, approval and subscription", () => {
     await page.waitForURL("**/account");
     await expect(page.getByTestId("plan")).toHaveText("Free");
     await expect(page.getByTestId("waitlist")).toBeVisible();
+    const header = page.getByRole("banner");
+    await expect(header.getByRole("link", { name: "Unlock every stock" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Account" })).toBeVisible();
+    await expect(header.getByTestId("auth-links")).toHaveCount(0);
+    await page.goto("/");
+    await page.screenshot({ path: `e2e/screenshots/header-free-${info.project.name}.png` });
+    await page.goto("/account");
     await expect(page.getByRole("button", { name: "Become a member" })).toHaveCount(0);
     await page.screenshot({ path: `e2e/screenshots/m13-account-waiting-${info.project.name}.png`, fullPage: true });
 
