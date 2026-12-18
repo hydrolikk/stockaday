@@ -88,6 +88,11 @@ test.describe("KO page", () => {
     await expect(chart.getByTestId("chart-legend")).toBeVisible();
     await expect(chart.getByText("Data table")).toHaveCount(0);
     await expect(chart.getByText(/adjusted for splits|News available from|a number counts/)).toHaveCount(0);
+    // No TradingView logo on the chart; the footer carries the attribution and link instead.
+    await expect(page.locator("[data-testid=price-chart] a[href*='tradingview.com']")).toHaveCount(0);
+    const credit = page.getByRole("contentinfo").getByRole("link", { name: /TradingView Lightweight Charts/ });
+    await expect(credit).toHaveAttribute("href", "https://www.tradingview.com/");
+    await expect(page.getByRole("contentinfo")).toContainText("© TradingView, Inc.");
   });
 
   test("screenshot", async ({ page }, info) => {

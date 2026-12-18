@@ -140,7 +140,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
     const c = createChart(container.current, {
       autoSize: true,
       ...themeOptions(),
-      layout: { ...themeOptions().layout, attributionLogo: true, fontFamily: "inherit" },
+      layout: { ...themeOptions().layout, attributionLogo: false, fontFamily: "inherit" },
       rightPriceScale: { borderVisible: false },
       timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true },
       crosshair: { ...themeOptions().crosshair, mode: CrosshairMode.Magnet },
