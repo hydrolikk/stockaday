@@ -50,6 +50,14 @@ export async function openDot(page: Page, time: string): Promise<Dot> {
   return dot!;
 }
 
+/** Picks a chart view. On phones the views sit in a menu behind one button, so it opens it first. */
+export async function selectChartType(page: Page, label: string) {
+  const toggle = page.getByTestId("chart-type-toggle");
+  if (await toggle.isVisible()) await toggle.click();
+  await page.getByRole("group", { name: "Chart type" }).getByRole("button", { name: label, exact: true }).click();
+  await expect(page.getByTestId("price-chart")).toHaveAttribute("data-chart-type", /.+/);
+}
+
 export async function selectRange(page: Page, label: string) {
   await page.getByRole("button", { name: label, exact: true }).click();
   await expect(page.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");

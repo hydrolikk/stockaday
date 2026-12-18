@@ -432,8 +432,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
    - An "as of" session date.
 3. **`PriceChart`:**
    - A line chart of split-adjusted close.
-   - Ranges: 1M, 3M, 6M, YTD, 1Y, 5Y (daily) and Max (weekly: `weekly_prices` plus daily data rolled up to weeks in SQL).
-   - **Views**, picked with a button group next to the ranges; the last pick is kept in the browser (`localStorage`):
+   - Ranges: 1M, 3M, 6M, YTD, 1Y, 5Y (daily) and Max (weekly: `weekly_prices` plus daily data rolled up to weeks in SQL). On wide screens they sit above the chart; on phones they form one segmented row under it, and the legend says "Spike" for "Volume spike".
+   - **Views**, picked with a button group next to the ranges (on phones, one button with the current view that opens them as a menu, in the title row); the last pick is kept in the browser (`localStorage`):
      - **Line** (default): the close.
      - **Gain/loss**: a baseline chart, green above the first close of the range and red below it, so the "since" change reads at a glance.
      - **Candles**: open, high, low and close per session (per week on Max). Green when the close is above the open, red otherwise. The readout adds O, H and L. Event dots sit above the wick.
