@@ -29,3 +29,12 @@
   .search { flex: 1 0 100%; margin-left: 0; }
   .search > * { max-width: none; }
 }
+/* Narrow phones (and wide fallback fonts): a little tighter so the links still fit. */
+@media (max-width: 400px) {
+  .inner { gap: 8px 10px; padding-left: 12px; padding-right: 12px; }
+  .mark { width: 30px; height: 30px; }
+  .nav { gap: 6px 10px; font-size: 0.85rem; }
+  .nav a.signUp { padding: 6px 10px; }
+  .auth { gap: 8px; }
+}
+
