@@ -48,7 +48,7 @@ export function ThemePicker() {
         aria-label={`Color theme: ${THEME_LABELS[theme]}`} data-testid="theme-button"
       >
         <Swatch theme={theme} />
-        <span className={styles.label}>{THEME_LABELS[theme]}</span>
+        <span className={styles.label} data-theme-label>{THEME_LABELS[theme]}</span>
       </button>
       {open && (
         <div id="theme-menu" role="group" aria-label="Color theme" className={styles.menu}>
