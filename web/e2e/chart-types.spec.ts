@@ -46,8 +46,8 @@ test.describe("chart types", () => {
     await selectChartType(page, "Candles");
     await expect(chart).toHaveAttribute("data-chart-type", "candles");
     await selectRange(page, "1M");
-    // The readout shows the last session's open, high and low (fixed in the seed).
-    await expect(page.getByTestId("readout-ohlc")).toHaveText("O $94.93 · H $95.65 · L $94.13");
+    // The readout stays one line: price, date and volume, no open/high/low.
+    await expect(page.getByTestId("readout-ohlc")).toHaveCount(0);
     // Event dots still draw, on top of the wicks.
     expect((await dots(page)).length).toBeGreaterThan(0);
     await page.mouse.move(0, 0);
