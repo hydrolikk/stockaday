@@ -91,14 +91,14 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 | GDELT | 2015 onward | Free, no key | Keyword search, not ticker; noisy |
 
 ### 2.5 Chart library: TradingView Lightweight Charts
-- **License:** Apache-2.0. Attribution to TradingView is required. We keep the library's default attribution logo and add a footer link.
+- **License:** Apache-2.0. Attribution to TradingView is required. The chart hides the library's logo (`attributionLogo: false`); the footer on every page carries the attribution notice and a link to tradingview.com instead, as the license allows.
 - **Clicks on dots:** markers are not natively clickable. We handle chart clicks with `subscribeClick`, find the nearest marker on the clicked date, and render our own popover in HTML.
 
 ### 2.6 Attributions shown in the footer
 - "Price data: Yahoo Finance"
 - "Filings and fundamentals: SEC EDGAR"
 - "News: Finnhub"
-- "Charts by TradingView Lightweight Charts"
+- "Charts by TradingView Lightweight Charts™, © TradingView, Inc." (linked to tradingview.com)
 - "Symbol directory: Nasdaq Trader"
 - Disclaimer: *"For informational and educational purposes only. Not investment advice. Data may be delayed, incomplete or inaccurate."*
 

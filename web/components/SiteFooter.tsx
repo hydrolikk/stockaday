@@ -37,8 +37,9 @@ export function SiteFooter() {
           <li>
             Charts by{" "}
             <a href="https://www.tradingview.com/" rel="noopener noreferrer" target="_blank">
-              TradingView Lightweight Charts
+              TradingView Lightweight Charts™
             </a>
+            , © TradingView, Inc.
           </li>
         </ul>
       </div>
