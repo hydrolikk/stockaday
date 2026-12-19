@@ -403,7 +403,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - A fallback timer also refreshes cached pages every hour.
 - `/stock/[ticker]` declares an empty `generateStaticParams`. Nothing is built ahead, but without it Next.js renders the dynamic route on every request and ignores `revalidate`.
 - **Revalidation endpoint:** `POST /api/revalidate` with `Authorization: Bearer <REVALIDATE_SECRET>`. It is not behind the password, since it has its own secret, and it refuses any secret shorter than 16 characters. It calls `revalidatePath("/", "layout")`. `python -m jobs.revalidate` calls it, using `SITE_URL`.
-- The website reads market data only through `web/lib/db.ts`, with the read-only role. Its one write path is the account tables (§5.6, including votes and private leaderboards), through `web/lib/accountsDb.ts` and the `web_app` role.
+- The website reads market data only through `web/lib/db.ts`, with the read-only role. Its one write path is the account tables (§5.6, including votes, private leaderboards and watchlists), through `web/lib/accountsDb.ts` and the `web_app` role.
 - With accounts on, `/stock/[ticker]` is rendered per request (who may see it depends on the visitor), so the page cache and revalidation no longer apply to it.
 
 ### 5.1 Access control
@@ -419,6 +419,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | `/` | The stock of the day: the `StockPage` layout with a "Stock of the day — 14 Dec 2026" banner. Reads today's UTC row, or falls back to the hash. Rendered per request (with `/past-picks`), since the pick changes at midnight UTC. |
 | `/stock/[ticker]` | `StockPage` for any stock. Tickers are case-insensitive and redirect to the canonical uppercase form. Old tickers from `ticker_history` redirect to the current one. Unknown tickers show a 404 page with search. |
 | `/past-picks` | A list of past picks with date, ticker, name and the return since the pick date. |
+| `/watchlist` | Members: the watchlist and the comparator (§5.12). |
 | `/about` | Methodology: data sources, how events are placed on the chart, and every analytics formula from §6, including the financial ratios (`/about#ratios`). Doubles as portfolio documentation. |
 | `/lifestyle` | Curated books, vests and flights with affiliate links (§5.10). Open without the password. |
 | `/login` | Password form. |
@@ -523,7 +524,7 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   (`RATE_LIMIT_AUTH`, default 10) for POSTs to Neon Auth's sign-in, sign-up, email-code and
   reset endpoints and the e2e test routes; `search` (`RATE_LIMIT_SEARCH`, default 60) for
   `/api/search`; `vote` (`RATE_LIMIT_VOTE`, default 20) for votes and leaderboard name changes
-  (§5.11); `board` (`RATE_LIMIT_BOARD`, default 30) for private leaderboard changes. Over the limit: 429 with `Retry-After`, and the forms say "Too many tries".
+  (§5.11); `board` (`RATE_LIMIT_BOARD`, default 30) for private leaderboard changes; `watch` (`RATE_LIMIT_WATCH`, default 60) for watchlist changes (§5.12). Over the limit: 429 with `Retry-After`, and the forms say "Too many tries".
   Rows older than a day are deleted as requests go. Without `ACCOUNTS_DATABASE_URL` or on a
   database error, nothing is limited. In e2e, localhost is not counted.
 - **Our side of a user:** `app_users` (migration 0011), keyed by the Neon Auth user id, created on
@@ -543,7 +544,8 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   latest price session and stored pick). Every server action checks the admin again.
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
   invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items` (§5.10) and
-  `pick_votes`, `private_boards`, `private_board_members` and `private_board_invites` (§5.11),
+  `pick_votes`, `private_boards`, `private_board_members` and `private_board_invites` (§5.11)
+  and `watchlist` (§5.12),
   and read `pick_results`, `stock_of_the_day`, `xp_events`, `player_stats`,
   `player_xp` and `xp_ledger`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
   `/api/test/*` through. At launch, `PUBLIC_SITE=1` removes the password gate.
@@ -733,6 +735,30 @@ Registered users call the stock of the day twice: will it close higher or lower 
   `web_app`; the `player_xp` and `xp_ledger` views; `app_users.nickname` and `player_no`; `private_boards (owner_id unique, name, join_code)`,
   `private_board_members` and `private_board_invites`, written by `web_app`. `/privacy` and
   `/terms` describe the votes, the public names, private leaderboards and the rules.
+
+### 5.12 Watchlist and comparator
+
+- **Members only.** `/watchlist` (noindex) sends a visitor to log in and shows a free account the
+  paywall. The header has a Watchlist link (a star when the row is short of room), and every stock
+  page, the homepage included, has an "Add to watchlist" / "On your watchlist" button, for members.
+- **Watchlist.** Up to 50 stocks (`MAX_WATCH`), oldest first: ticker, name, sector, last close,
+  1-day change, a Compare box and Remove. A search box adds a stock (choosing a result adds it, it
+  does not open the page). Delisted stocks can stay, flagged.
+- **Comparator**, at the top: up to 5 of the watched stocks (`MAX_COMPARE`), one column each, ticked
+  in the list or taken out with ×. A newly added stock joins it while it has room; with 5 ticked,
+  the other boxes are disabled. Rows (`web/lib/compare.ts`, pure, unit-tested):
+  - Price: last close, 1 day, 52-week range, distance below the 52-week high, 3-month average volume.
+  - Valuation: market cap, P/E and EPS (TTM), with the stock page's n/a and n/m reasons (§6.2).
+  - Performance and risk: year to date, 1-year volatility, beta, maximum and current drawdown (§6.3).
+  - Financial ratios (§6.4): the period row, then each group with the newest period of each stock
+    (the latest twelve months, else the last fiscal year), leaving out ratios no compared stock has.
+  - Where one side is better (the ratio's `better`, higher YTD, lower volatility, smaller
+    drawdowns), the best value is marked green when at least two stocks have one and they differ.
+  The row labels stay in place while the columns scroll sideways on phones.
+- **Data** (migration 0020): `watchlist (user_id, security_id, compared, added_at)`, written by
+  `web_app` and deleted with the account. Every action checks the member again, counts against
+  the `watch` rate limit, and the limits are checked again in a transaction that locks the
+  member's `app_users` row. `/privacy` describes the watchlist.
 
 ---
 
@@ -1370,7 +1396,7 @@ PLAN_PRICE_LABEL=          # e.g. "$9 a month"
 ADMIN_EMAILS=
 PUBLIC_SITE=               # 1 at launch: no shared password, indexable
 RATE_LIMIT_AUTH= / RATE_LIMIT_SEARCH=  # per IP a minute (defaults 10 / 60)
-RATE_LIMIT_VOTE= / RATE_LIMIT_BOARD=   # per IP a minute (defaults 20 / 30)
+RATE_LIMIT_VOTE= / RATE_LIMIT_BOARD= / RATE_LIMIT_WATCH=   # per IP a minute (defaults 20 / 30 / 60)
 LEADERBOARD_MIN_VOTES= / PROFILE_SECTOR_MIN=  # §5.11 (defaults 10 / 5)
 LEGAL_NAME= / CONTACT_EMAIL= / LEGAL_JURISDICTION=  # legal pages (§5.8)
 NEXT_PUBLIC_SENTRY_DSN= / SENTRY_DSN=  # error tracking (§5.9); empty = off

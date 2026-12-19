@@ -26,6 +26,9 @@ export const voteLimit = (): Limit => ({ scope: "vote", max: envInt("RATE_LIMIT_
 /** Private leaderboard changes (create, invite, join, leave...): per IP and minute. */
 export const boardLimit = (): Limit => ({ scope: "board", max: envInt("RATE_LIMIT_BOARD", 30), windowSec: 60 });
 
+/** Watchlist changes (add, remove, compare): per IP and minute. */
+export const watchLimit = (): Limit => ({ scope: "watch", max: envInt("RATE_LIMIT_WATCH", 60), windowSec: 60 });
+
 const LOOPBACK = /^(127\.|::1$|::ffff:127\.)/;
 
 export interface Verdict { ok: boolean; retryAfter: number }

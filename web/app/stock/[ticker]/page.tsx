@@ -9,6 +9,8 @@ import { companyName } from "@/lib/names";
 import { getPick, todayUtc } from "@/lib/picks";
 import { findStock } from "@/lib/stocks";
 import { getViewer } from "@/lib/viewer";
+import { isWatched } from "@/lib/watchlist";
+import { WatchButton } from "@/app/watchlist/WatchControls";
 
 // Rendered per request: who may see the page depends on the visitor (SPEC §5.6).
 export const dynamic = "force-dynamic";
@@ -32,12 +34,16 @@ export default async function StockPage({ params }: Props) {
   const viewer = await getViewer();
   const pick = viewer.premium ? null : await getPick(todayUtc());
   const allowed = canViewStock(viewer.premium, stock.id, pick?.stockId ?? null);
+  // Members get the watchlist button (SPEC §5.12).
+  const watch = viewer.premium && viewer.user
+    ? <WatchButton id={stock.id} watched={await isWatched(viewer.user.id, stock.id)} />
+    : null;
 
   return (
     <>
       <SiteHeader />
       <main className="container">
-        {allowed ? <StockView stock={stock} /> : (
+        {allowed ? <StockView stock={stock} headerAction={watch} /> : (
           <Paywall viewer={viewer} title={`${companyName(stock.securityName)} (${stock.ticker})`}>
             <p className="muted" style={{ margin: 0 }}>This stock page is for members.</p>
           </Paywall>

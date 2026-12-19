@@ -1,10 +1,11 @@
+import type { ReactNode } from "react";
 import { companyName } from "@/lib/names";
 import { formatDate, formatPercent, formatPrice } from "@/lib/format";
 import type { KeyStats } from "@/lib/stocks";
 import type { Stock } from "@/lib/stocks";
 import styles from "./StockHeader.module.css";
 
-export function StockHeader({ stock, stats }: { stock: Stock; stats: KeyStats }) {
+export function StockHeader({ stock, stats, action }: { stock: Stock; stats: KeyStats; action?: ReactNode }) {
   const change = stats.change1d;
   return (
     <section className={styles.header} aria-labelledby="stock-title">
@@ -23,6 +24,7 @@ export function StockHeader({ stock, stats }: { stock: Stock; stats: KeyStats })
             <span aria-hidden="true"> · </span>NYSE
             {stock.sector && (<><span aria-hidden="true"> · </span>{stock.sector}</>)}
           </p>
+          {action}
         </div>
         <div className={styles.price}>
           <div className={`num ${styles.close}`} data-testid="last-close">

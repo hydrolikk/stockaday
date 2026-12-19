@@ -14,9 +14,11 @@ import {
 
 /**
  * The StockPage layout (SPEC §5.3), shared by /stock/[ticker] and the homepage, which puts the
- * vote (SPEC §5.11) under the header.
+ * vote (SPEC §5.11) under the header. Members get the watchlist button (SPEC §5.12) in it.
  */
-export async function StockView({ stock, belowHeader }: { stock: Stock; belowHeader?: ReactNode }) {
+export async function StockView({ stock, belowHeader, headerAction }: {
+  stock: Stock; belowHeader?: ReactNode; headerAction?: ReactNode;
+}) {
   const [
     stats, history, fundamentals, filings, news, analytics, statements, summary, classification,
   ] = await Promise.all([
@@ -31,7 +33,7 @@ export async function StockView({ stock, belowHeader }: { stock: Stock; belowHea
   const spikes = (analytics?.series.spikes ?? []).map(([d]) => d);
   return (
     <>
-      <StockHeader stock={stock} stats={stats} />
+      <StockHeader stock={stock} stats={stats} action={headerAction} />
       {belowHeader}
       <PriceChart
         ticker={stock.ticker} daily={history.daily} weekly={history.weekly} events={events}
