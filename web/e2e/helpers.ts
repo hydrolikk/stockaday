@@ -78,3 +78,13 @@ export async function withTodayPickLock<T>(fn: (db: postgres.Sql) => Promise<T>)
     await db.end();
   }
 }
+
+/** Runs `fn` with a database connection as the owner (for test setup and checks). */
+export async function withDb<T>(fn: (db: postgres.Sql) => Promise<T>): Promise<T> {
+  const db = postgres(ownerUrl(), { max: 1, onnotice: () => {} });
+  try {
+    return await fn(db);
+  } finally {
+    await db.end();
+  }
+}

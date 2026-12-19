@@ -37,12 +37,17 @@ export default function Privacy() {
           leaderboard name (or a player number, until you pick one) with your right guesses,
           accuracy, XP, level and title. It never shows your email address or the name on your
           account. How the crowd voted is shown only as totals.</li>
+        <li><strong>Private leaderboards:</strong> the name of a private leaderboard you create, its
+          join link, who you invited and who is a member, and the private leaderboards you joined.
+          Members of a private leaderboard see its members&rsquo; leaderboard names and scores, and
+          anyone with the join link sees its name, its owner&rsquo;s leaderboard name and how many
+          members it has.</li>
         <li><strong>Usage statistics:</strong> pages viewed, referrer, country, browser and device
           type, counted by Vercel Web Analytics without cookies and without identifying you.</li>
         <li><strong>Error reports:</strong> when the site breaks, a report of the error with the page
           address, browser and device type. Reports are set up not to include your IP address,
           cookies or account details.</li>
-        <li><strong>Abuse protection:</strong> to limit repeated sign-in, search and vote attempts, we keep
+        <li><strong>Abuse protection:</strong> to limit repeated sign-in, search, vote and private leaderboard attempts, we keep
           a one-way hash of your IP address and a counter for a few minutes. The hash cannot be
           turned back into the address, and it is deleted within a day.</li>
         <li><strong>Emails you send us</strong>, if you write to us.</li>
@@ -52,8 +57,8 @@ export default function Privacy() {
       <ul>
         <li>To run your account and membership: signing in, confirming your email, password resets,
           billing (performing our contract with you).</li>
-        <li>To score your votes and show the leaderboard, which you join by voting (performing our
-          contract with you).</li>
+        <li>To score your votes and show the leaderboard, which you join by voting, and the private
+          leaderboards you create or join (performing our contract with you).</li>
         <li>To keep the site working and secure: error reports and rate limits (our legitimate
           interest in a reliable, safe service).</li>
         <li>To understand which pages are useful, in aggregate (legitimate interest).</li>
@@ -90,7 +95,8 @@ export default function Privacy() {
 
       <h2>How long we keep it</h2>
       <ul>
-        <li>Account data, votes, XP and leaderboard name: until you ask us to delete the account.</li>
+        <li>Account data, votes, XP and leaderboard name: until you ask us to delete the account. A private
+          leaderboard: until its owner deletes it or the account; your membership: until you leave or are removed.</li>
         <li>Billing records: as long as tax law requires (often 6 to 10 years), at Stripe.</li>
         <li>Error reports: up to 90 days. Rate-limit hashes: less than a day.</li>
       </ul>

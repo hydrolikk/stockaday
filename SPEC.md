@@ -403,7 +403,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - A fallback timer also refreshes cached pages every hour.
 - `/stock/[ticker]` declares an empty `generateStaticParams`. Nothing is built ahead, but without it Next.js renders the dynamic route on every request and ignores `revalidate`.
 - **Revalidation endpoint:** `POST /api/revalidate` with `Authorization: Bearer <REVALIDATE_SECRET>`. It is not behind the password, since it has its own secret, and it refuses any secret shorter than 16 characters. It calls `revalidatePath("/", "layout")`. `python -m jobs.revalidate` calls it, using `SITE_URL`.
-- The website reads market data only through `web/lib/db.ts`, with the read-only role. Its one write path is the account tables (§5.6), through `web/lib/accountsDb.ts` and the `web_app` role.
+- The website reads market data only through `web/lib/db.ts`, with the read-only role. Its one write path is the account tables (§5.6, including votes and private leaderboards), through `web/lib/accountsDb.ts` and the `web_app` role.
 - With accounts on, `/stock/[ticker]` is rendered per request (who may see it depends on the visitor), so the page cache and revalidation no longer apply to it.
 
 ### 5.1 Access control
@@ -523,7 +523,7 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   (`RATE_LIMIT_AUTH`, default 10) for POSTs to Neon Auth's sign-in, sign-up, email-code and
   reset endpoints and the e2e test routes; `search` (`RATE_LIMIT_SEARCH`, default 60) for
   `/api/search`; `vote` (`RATE_LIMIT_VOTE`, default 20) for votes and leaderboard name changes
-  (§5.11). Over the limit: 429 with `Retry-After`, and the forms say "Too many tries".
+  (§5.11); `board` (`RATE_LIMIT_BOARD`, default 30) for private leaderboard changes. Over the limit: 429 with `Retry-After`, and the forms say "Too many tries".
   Rows older than a day are deleted as requests go. Without `ACCOUNTS_DATABASE_URL` or on a
   database error, nothing is limited. In e2e, localhost is not counted.
 - **Our side of a user:** `app_users` (migration 0011), keyed by the Neon Auth user id, created on
@@ -543,7 +543,8 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   latest price session and stored pick). Every server action checks the admin again.
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
   invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items` (§5.10) and
-  `pick_votes` (§5.11), and read `pick_results`, `stock_of_the_day`, `xp_events`, `player_stats`,
+  `pick_votes`, `private_boards`, `private_board_members` and `private_board_invites` (§5.11),
+  and read `pick_results`, `stock_of_the_day`, `xp_events`, `player_stats`,
   `player_xp` and `xp_ledger`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
   `/api/test/*` through. At launch, `PUBLIC_SITE=1` removes the password gate.
 - **Off by default.** Without `NEON_AUTH_BASE_URL` (and always in demo mode) accounts are off and
@@ -680,11 +681,29 @@ Registered users call the stock of the day twice: will it close higher or lower 
   digits, spaces, `-` and `_`, unique regardless of case, with staff-like names and
   "Player <n>" refused (`web/lib/nickname.ts`). Until set, the player shows as
   "Player <player_no>". The board never shows emails or account names.
-- **Data** (migrations 0015 to 0018): `pick_votes (user_id, pick_date, horizon_days, direction,
+- **Private leaderboards** (for streamers and friends; `web/lib/privateBoards.ts`, rules in
+  `web/lib/boardRules.ts`). Any signed-in player may create one (at most one each) from
+  "Private leaderboards" on `/account`: a name of 3–40 letters, digits, spaces and `' . ! & - _`,
+  with names that pass for the site refused. The owner invites players by leaderboard name (any
+  case; "Player <n>" for one without a name; at most 100 waiting invitations), cancels
+  invitations, removes members, renames or deletes the board, and shares a join link
+  (`/leaderboard/join/<code>`, 12 characters, noindex) that any signed-in player can open to join
+  with one click; "Reset the link" makes old copies invalid. Invited players accept or decline on
+  `/account`, which also lists the boards they are in, with Leave. A board holds at most 500
+  members, owner included; a player is in at most 10 boards of others. The owner cannot leave
+  their own board, only delete it. Changes go through server actions (`web/app/account/
+  boardActions.ts`), rate-limited (`board` scope) and checked again in a transaction that locks
+  the board and the player. On `/leaderboard`, a member sees a "Board" picker (Everyone and their
+  boards; `?b=<id>`), kept across the tabs and seasons: the same 1 week, 90 days and XP boards,
+  limited to members, with every member's whole voting record counted, and a header with the
+  board's name, owner and member count. Anyone else gets 404 for `?b=`. Private boards are
+  noindex.
+- **Data** (migrations 0015 to 0019): `pick_votes (user_id, pick_date, horizon_days, direction,
   created_at)`, written by `web_app`; `pick_results (pick_date, horizon_days, ...)`, `xp_events
   (user_id, kind, pick_date, horizon_days, xp)` and `player_stats`, written by the jobs and read by
-  `web_app`; the `player_xp` and `xp_ledger` views; `app_users.nickname` and `player_no`. `/privacy` and `/terms` describe the votes, the public
-  names and the rules.
+  `web_app`; the `player_xp` and `xp_ledger` views; `app_users.nickname` and `player_no`; `private_boards (owner_id unique, name, join_code)`,
+  `private_board_members` and `private_board_invites`, written by `web_app`. `/privacy` and
+  `/terms` describe the votes, the public names, private leaderboards and the rules.
 
 ---
 
@@ -1322,6 +1341,7 @@ PLAN_PRICE_LABEL=          # e.g. "$9 a month"
 ADMIN_EMAILS=
 PUBLIC_SITE=               # 1 at launch: no shared password, indexable
 RATE_LIMIT_AUTH= / RATE_LIMIT_SEARCH=  # per IP a minute (defaults 10 / 60)
+RATE_LIMIT_VOTE= / RATE_LIMIT_BOARD=   # per IP a minute (defaults 20 / 30)
 LEGAL_NAME= / CONTACT_EMAIL= / LEGAL_JURISDICTION=  # legal pages (§5.8)
 NEXT_PUBLIC_SENTRY_DSN= / SENTRY_DSN=  # error tracking (§5.9); empty = off
 SENTRY_ORG= / SENTRY_PROJECT= / SENTRY_AUTH_TOKEN=  # optional source-map upload

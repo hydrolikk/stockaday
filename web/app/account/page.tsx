@@ -7,6 +7,8 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { isPaying, maySubscribe, planLabel } from "@/lib/access";
 import { formatDate } from "@/lib/format";
+import { requestOrigin } from "@/lib/origin";
+import { myBoards } from "@/lib/privateBoards";
 import { todayUtc } from "@/lib/picks";
 import { emailVerifiedNow, fakeAuth } from "@/lib/session";
 import { billingConfigured } from "@/lib/stripe";
@@ -15,6 +17,7 @@ import { playerName, playerStreaks, playerXp } from "@/lib/votes";
 import { openBillingPortal, startCheckout } from "./actions";
 import styles from "./account.module.css";
 import { NicknameForm } from "./NicknameForm";
+import { PrivateBoards } from "./PrivateBoards";
 import { SignOutButton } from "./SignOutButton";
 import { VerifyEmail } from "./VerifyEmail";
 
@@ -30,8 +33,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const verified = await emailVerifiedNow(v.user);
   const canSubscribe = !v.premium && billingConfigured() && maySubscribe(a, await signupsOpen(), v.admin)
     && (verified || v.admin);
-  const [player, xp, streaks] = await Promise.all([
-    playerName(a.userId), playerXp(a.userId), playerStreaks(a.userId, todayUtc()),
+  const [player, xp, streaks, boards, origin] = await Promise.all([
+    playerName(a.userId), playerXp(a.userId), playerStreaks(a.userId, todayUtc()), myBoards(a.userId),
+    requestOrigin(),
   ]);
   const renews = isPaying(a) && a.currentPeriodEnd ? formatDate(a.currentPeriodEnd.slice(0, 10)) : null;
   return (
@@ -83,6 +87,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <h2 id="level-heading" className={styles.subheading}>Your level</h2>
             <LevelCard xp={xp} streaks={streaks} rulesHref="/leaderboard?h=xp#levels" />
           </section>
+          <PrivateBoards boards={boards} origin={origin} />
           <LevelUp xp={xp} />
         </section>
       </main>

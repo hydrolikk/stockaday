@@ -48,6 +48,11 @@ export default function Terms() {
           value, cannot be bought, sold or transferred, and a membership gives none. We may change
           how XP is earned and recompute everyone&rsquo;s XP, and remove XP gained by abuse. XP ends
           with the account.</li>
+        <li>Any registered user may create one private leaderboard and be in up to 10 others, of up
+          to 500 members each. Its owner chooses its name (the same rules as leaderboard names, and
+          it must not pass for this site), who is invited, and may remove members, reset its join
+          link or delete it at any time. Anyone who has the join link can join, so share it only
+          where you mean to. We may rename or delete a private leaderboard that breaks these terms.</li>
       </ul>
 
       <h2>3. Membership and billing</h2>
