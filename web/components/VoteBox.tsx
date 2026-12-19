@@ -6,6 +6,8 @@ import { voteOnToday } from "@/app/voteActions";
 import { formatDate } from "@/lib/format";
 import { HORIZON_LABEL, type Horizon } from "@/lib/voteDates";
 import type { Direction, HorizonVote, VoteState } from "@/lib/votes";
+import { XP } from "@/lib/xp";
+import { LevelUp } from "./LevelUp";
 import styles from "./VoteBox.module.css";
 
 // The up-or-down votes on today's pick (SPEC §5.11): one row per horizon (a week, 90 days).
@@ -125,6 +127,7 @@ export function VoteBox({ ticker, initial, signedIn }: { ticker: string; initial
                       <path d="M15 27 l8 8 l15 -17" />
                     </svg>
                     <span>Vote counted: {word(v.myVote)}</span>
+                    <span className={styles.xp} data-testid="vote-xp">+{XP.vote} XP</span>
                   </div>
                 ) : (
                   <div className={styles.actions} role="group" aria-label={`${label}: up or down`}>
@@ -148,6 +151,7 @@ export function VoteBox({ ticker, initial, signedIn }: { ticker: string; initial
       )}
       {allVoted && <Link href="/leaderboard" className={styles.more}>Leaderboard</Link>}
       {error && <p className={styles.error} role="alert">{error}</p>}
+      {signedIn && state.xp !== null && <LevelUp xp={state.xp} />}
     </section>
   );
 }

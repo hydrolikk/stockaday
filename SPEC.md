@@ -324,7 +324,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | 22:30 | `nightly` → `universe` | Downloads `otherlisted.txt`, classifies rows and diffs against `directory_current`. Logs changes, adds new securities and marks missing ones inactive (`delisted_on`). Refreshes CIKs from SEC. |
 | ~23:00 | `nightly` → `prices` | See §4.1. |
 | after prices | `nightly` → `pick` | Writes tomorrow's (UTC) `stock_of_the_day` row if it is missing. If **today's** row is missing (the run was late), it first writes today's row using the fallback hash, so the stored pick matches what the site displayed. It runs before the slow news step, so the row is stored well before midnight, and the news backfill (featured stocks first) fetches the new pick's headlines the same night. Eligibility depends only on prices. |
-| after pick | `nightly` → `votes` | Scores the up-or-down votes (§5.11) of each pick whose week, or 90 days, are over: writes a `pick_results` row per horizon. |
+| after pick | `nightly` → `votes` | Scores the up-or-down votes (§5.11) of each pick whose week, or 90 days, are over: writes a `pick_results` row per horizon. Then awards the XP those scores and the streaks earn (`xp_events`) and updates `player_stats`. |
 | after votes | `nightly` → `sec` | Fetches submissions for every active CIK (~8 min at 5 requests/s) and upserts new filings. Fetches companyfacts only for CIKs with a new 10-K, 10-Q, 20-F or 40-F. Refreshes SIC and the foreign-filer flag. |
 | after sec | `nightly` → `news` | Fetches Finnhub news for every active stock from `fetched_through − 2 days` to today (~45 min at 50/min). Spends any remaining minutes on the 1-year backfill, about 300 stocks per night, prioritizing the next featured picks. |
 | after news | `nightly` → `stats` + `financials` + `analytics` | Recomputes `key_stats`, `financial_statements` (M9), `sector_index` and `analytics_latest` for all active stocks. |
@@ -543,7 +543,8 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   latest price session and stored pick). Every server action checks the admin again.
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
   invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items` (§5.10) and
-  `pick_votes` (§5.11), and read `pick_results` and `stock_of_the_day`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
+  `pick_votes` (§5.11), and read `pick_results`, `stock_of_the_day`, `xp_events`, `player_stats`
+  and `player_xp`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
   `/api/test/*` through. At launch, `PUBLIC_SITE=1` removes the password gate.
 - **Off by default.** Without `NEON_AUTH_BASE_URL` (and always in demo mode) accounts are off and
   everyone sees everything, as before.
@@ -645,13 +646,35 @@ Registered users call the stock of the day twice: will it close higher or lower 
   votes; ties: more right guesses). The signed-in user gets their record for that horizon (right,
   wrong, accuracy, waiting, rank), their row highlighted and their 40 latest votes of both
   horizons with results.
+- **XP and levels** (values in `shared/xp.json`, copied in `web/lib/xp.ts` and checked by its
+  tests). A vote is worth 10 XP at once. A right call adds 25 (1 week) or 60 (90 days) once
+  scored, plus 12 or 30 more when most of that pick's voters, for that horizon, said the other
+  way. A streak of days with a vote earns 5 XP on its third day, growing by 5 a day to 25 a day,
+  plus 50, 150 and 500 on reaching 7, 30 and 100 days; one missed day a week (a freeze) keeps it.
+  1-week calls right in a row earn 10 from the third on, growing by 10 to 30; flat and void
+  results neither extend nor break that run, and it waits at a vote not scored yet. `jobs.votes`
+  (`jobs/votes/xp.py`) writes each award once to `xp_events`, from the votes and scores, which
+  never change; `--rebuild-xp` recomputes them all after a change of values. `player_xp` (a view)
+  adds 10 per vote to the awards, so a vote counts right away. `player_stats` keeps each player's
+  streaks as of the run (days through the day before); the website adds the days with a vote
+  since then. Nine titles (Market Rookie 0, Junior Analyst 250, Research Associate 750, Equity
+  Analyst 1,500, Senior Analyst 3,000, Portfolio Manager 6,000, Managing Director 12,000, Chief
+  Investment Officer 25,000, Market Legend 50,000) have five levels each, I to V, splitting the
+  title's span evenly (Market Legend runs to 100,000): levels 1 to 45. XP has no money value,
+  cannot be bought and Premium gives none.
+- **Where levels show:** every name on the leaderboard carries "Lv n" and its title; an XP tab
+  (`?h=xp`) ranks the top 50 by XP and shows the player's level card (title, progress bar, XP to
+  the next level, daily and right streaks), the tier list and how XP is earned; `/account` has the
+  level card. After a vote the row's check mark shows "+10 XP". When the level is higher than the
+  last one this browser saw (`stockaday.level` in localStorage), a "Level up!" notice shows once.
 - **Names:** `app_users.nickname`, set under "Leaderboard name" on `/account`: 3–20 letters,
   digits, spaces, `-` and `_`, unique regardless of case, with staff-like names and
   "Player <n>" refused (`web/lib/nickname.ts`). Until set, the player shows as
   "Player <player_no>". The board never shows emails or account names.
-- **Data** (migrations 0015, 0016): `pick_votes (user_id, pick_date, horizon_days, direction,
-  created_at)`, written by `web_app`; `pick_results (pick_date, horizon_days, ...)`, written by the
-  jobs; `app_users.nickname` and `player_no`. `/privacy` and `/terms` describe the votes, the public
+- **Data** (migrations 0015, 0016, 0017): `pick_votes (user_id, pick_date, horizon_days, direction,
+  created_at)`, written by `web_app`; `pick_results (pick_date, horizon_days, ...)`, `xp_events
+  (user_id, kind, pick_date, horizon_days, xp)` and `player_stats`, written by the jobs and read by
+  `web_app`; the `player_xp` view; `app_users.nickname` and `player_no`. `/privacy` and `/terms` describe the votes, the public
   names and the rules.
 
 ---

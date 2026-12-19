@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LevelCard } from "@/components/Level";
+import { LevelUp } from "@/components/LevelUp";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { isPaying, maySubscribe, planLabel } from "@/lib/access";
 import { formatDate } from "@/lib/format";
+import { todayUtc } from "@/lib/picks";
 import { emailVerifiedNow, fakeAuth } from "@/lib/session";
 import { billingConfigured } from "@/lib/stripe";
 import { getViewer, signupsOpen } from "@/lib/viewer";
-import { playerName } from "@/lib/votes";
+import { playerName, playerStreaks, playerXp } from "@/lib/votes";
 import { openBillingPortal, startCheckout } from "./actions";
 import styles from "./account.module.css";
 import { NicknameForm } from "./NicknameForm";
@@ -27,7 +30,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const verified = await emailVerifiedNow(v.user);
   const canSubscribe = !v.premium && billingConfigured() && maySubscribe(a, await signupsOpen(), v.admin)
     && (verified || v.admin);
-  const player = await playerName(a.userId);
+  const [player, xp, streaks] = await Promise.all([
+    playerName(a.userId), playerXp(a.userId), playerStreaks(a.userId, todayUtc()),
+  ]);
   const renews = isPaying(a) && a.currentPeriodEnd ? formatDate(a.currentPeriodEnd.slice(0, 10)) : null;
   return (
     <>
@@ -74,6 +79,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <SignOutButton fake={fakeAuth()} className={styles.secondary} />
           </div>
           <NicknameForm nickname={player.nickname} fallback={player.fallback} />
+          <section className={styles.level} id="level" aria-labelledby="level-heading">
+            <h2 id="level-heading" className={styles.subheading}>Your level</h2>
+            <LevelCard xp={xp} streaks={streaks} rulesHref="/leaderboard?h=xp#levels" />
+          </section>
+          <LevelUp xp={xp} />
         </section>
       </main>
       <SiteFooter />

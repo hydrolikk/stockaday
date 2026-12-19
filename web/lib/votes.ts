@@ -33,6 +33,7 @@ export interface VoteState {
   pickDate: string;
   open: boolean;              // today's pick is stored, so votes can be taken
   votes: HorizonVote[];       // in HORIZONS order
+  xp: number | null;          // the viewer's total XP (null for visitors)
 }
 
 export async function voteState(userId: string | null, pickDate: string): Promise<VoteState> {
@@ -47,6 +48,7 @@ export async function voteState(userId: string | null, pickDate: string): Promis
         SELECT horizon_days, direction FROM pick_votes
         WHERE user_id = ${userId} AND pick_date = ${pickDate}`
     : [];
+  const xp = userId ? await playerXp(userId) : null;
   const count = (h: Horizon, d: Direction) =>
     counts.find((c) => c.horizon_days === h && c.direction === d)?.n ?? 0;
   return {
@@ -55,6 +57,7 @@ export async function voteState(userId: string | null, pickDate: string): Promis
       horizon: h, myVote: mine.find((m) => m.horizon_days === h)?.direction ?? null,
       up: count(h, "up"), down: count(h, "down"), scoredAfter: voteWindow(pickDate, null, h).end,
     })),
+    xp,
   };
 }
 
@@ -76,6 +79,7 @@ export interface Player {
   accuracy: number;          // right / (right + wrong), 0..1
   rightRank: number;
   accuracyRank: number | null; // null below minAccuracyVotes()
+  xp: number;
 }
 
 export interface Leaderboard {
@@ -87,7 +91,7 @@ export interface Leaderboard {
 
 type BoardRow = {
   user_id: string; nickname: string | null; player_no: string; right_n: number; wrong_n: number;
-  right_rank: number; acc_rank: number | null; players: number;
+  right_rank: number; acc_rank: number | null; players: number; xp: number;
 };
 
 export async function leaderboard(userId: string | null, horizon: Horizon): Promise<Leaderboard> {
@@ -112,14 +116,15 @@ export async function leaderboard(userId: string | null, horizon: Horizon): Prom
              count(*) OVER ()::int AS players
       FROM scored s JOIN app_users u USING (user_id)
     )
-    SELECT user_id, nickname, player_no::text, right_n, wrong_n, right_rank, acc_rank, players
-    FROM ranked
-    WHERE right_rank <= ${BOARD_SIZE} OR acc_rank <= ${BOARD_SIZE} OR user_id = ${userId ?? ""}
+    SELECT r.user_id, nickname, player_no::text, right_n, wrong_n, right_rank, acc_rank, players,
+           coalesce(x.xp, 0) AS xp
+    FROM ranked r LEFT JOIN player_xp x USING (user_id)
+    WHERE right_rank <= ${BOARD_SIZE} OR acc_rank <= ${BOARD_SIZE} OR r.user_id = ${userId ?? ""}
     ORDER BY player_no`;
   const players = rows.map((r): Player => ({
     userId: r.user_id, name: displayName(r.nickname, r.player_no), nickname: r.nickname,
     right: r.right_n, wrong: r.wrong_n, accuracy: r.right_n / (r.right_n + r.wrong_n),
-    rightRank: r.right_rank, accuracyRank: r.acc_rank,
+    rightRank: r.right_rank, accuracyRank: r.acc_rank, xp: r.xp,
   }));
   return {
     byRight: players.filter((p) => p.rightRank <= BOARD_SIZE).sort((a, b) => a.rightRank - b.rightRank),
@@ -181,4 +186,89 @@ export async function setNickname(userId: string, nickname: string | null): Prom
     if ((err as { code?: string }).code === "23505") return false; // unique_violation
     throw err;
   }
+}
+
+/** The user's total XP: a vote's worth at once, the rest as the nightly job awards it. */
+export async function playerXp(userId: string): Promise<number> {
+  const [r] = await accountsSql()<{ xp: number }[]>`SELECT xp FROM player_xp WHERE user_id = ${userId}`;
+  return r?.xp ?? 0;
+}
+
+export interface XpPlayer {
+  userId: string;
+  name: string;
+  xp: number;
+  rank: number;
+}
+
+export interface XpBoard {
+  rows: XpPlayer[];
+  me: XpPlayer | null;
+  players: number;          // everyone with any XP
+}
+
+/** Players ranked by total XP; ties share a rank and list the earlier player first. */
+export async function xpBoard(userId: string | null): Promise<XpBoard> {
+  const rows = await accountsSql()<{ user_id: string; nickname: string | null; player_no: string; xp: number; rank: number; players: number }[]>`
+    WITH ranked AS (
+      SELECT x.user_id, x.xp, u.nickname, u.player_no,
+             rank() OVER (ORDER BY x.xp DESC)::int AS rank, count(*) OVER ()::int AS players
+      FROM player_xp x JOIN app_users u USING (user_id) WHERE x.xp > 0
+    )
+    SELECT user_id, nickname, player_no::text, xp, rank, players FROM ranked
+    WHERE rank <= ${BOARD_SIZE} OR user_id = ${userId ?? ""}
+    ORDER BY rank, player_no`;
+  const all = rows.map((r): XpPlayer => ({
+    userId: r.user_id, name: displayName(r.nickname, r.player_no), xp: r.xp, rank: r.rank,
+  }));
+  return {
+    rows: all.filter((p) => p.rank <= BOARD_SIZE), me: all.find((p) => p.userId === userId) ?? null,
+    players: rows[0]?.players ?? 0,
+  };
+}
+
+export interface Streaks {
+  daily: number;            // days in a row with a vote, today's included
+  bestDaily: number;
+  right: number;            // 1-week calls right in a row
+  bestRight: number;
+}
+
+/**
+ * The user's streaks. The nightly job counts days through the day before its run (as_of); days
+ * since then that have a vote are added here, up to the first day without one.
+ */
+export async function playerStreaks(userId: string, today: string): Promise<Streaks> {
+  const db = accountsSql();
+  const [s] = await db<{ daily_streak: number; best_daily_streak: number; right_streak: number; best_right_streak: number; as_of: string }[]>`
+    SELECT daily_streak, best_daily_streak, right_streak, best_right_streak, as_of::text
+    FROM player_stats WHERE user_id = ${userId}`;
+  const from = s?.as_of ?? null;
+  const recent = await db<{ d: string }[]>`
+    SELECT DISTINCT pick_date::text AS d FROM pick_votes
+    WHERE user_id = ${userId} AND pick_date <= ${today}
+      AND (${from}::date IS NULL OR pick_date >= ${from}::date)
+    ORDER BY 1`;
+  const voted = new Set(recent.map((r) => r.d));
+  let daily = s?.daily_streak ?? 0;
+  if (from === null) {
+    // Not counted yet: the run of days ending today (or yesterday).
+    daily = 0;
+    for (let d = voted.has(today) ? today : shiftDay(today, -1); voted.has(d); d = shiftDay(d, -1)) daily++;
+  } else {
+    for (let d = from; d <= today; d = shiftDay(d, 1)) {
+      if (voted.has(d)) daily++;
+      else if (d < today) break;
+    }
+  }
+  return {
+    daily, bestDaily: Math.max(daily, s?.best_daily_streak ?? 0),
+    right: s?.right_streak ?? 0, bestRight: s?.best_right_streak ?? 0,
+  };
+}
+
+function shiftDay(d: string, n: number): string {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
 }

@@ -40,7 +40,7 @@ uv run --project jobs python -m jobs.summary            # AI summary for today's
 uv run --project jobs python -m jobs.blog               # weekly blog draft (Sundays); --dry-run, --force, --date
 uv run --project jobs python -m jobs.pick              # today's row if missing, then tomorrow's
 uv run --project jobs python -m jobs.pick --guard      # pick-guard: today's row only
-uv run --project jobs python -m jobs.votes             # scores the votes whose week or 90 days are over
+uv run --project jobs python -m jobs.votes             # scores the votes whose week or 90 days are over, awards XP; --rebuild-xp
 uv run --project jobs python -m jobs.compact
 uv run --project jobs python -m jobs.revalidate         # asks SITE_URL to rebuild pages; no-op if unset
 uv run --project jobs python -m jobs.health             # coverage, sanity, picks, web_ro is read-only

@@ -44,6 +44,10 @@ export default function Terms() {
           leaderboard name that is not offensive and does not pass for someone else; we may change
           or remove names that break this, and void votes made by abuse, such as several accounts
           for one person.</li>
+        <li>Votes earn XP, levels and titles. They are part of the game only: they have no money
+          value, cannot be bought, sold or transferred, and a membership gives none. We may change
+          how XP is earned and recompute everyone&rsquo;s XP, and remove XP gained by abuse. XP ends
+          with the account.</li>
       </ul>
 
       <h2>3. Membership and billing</h2>
