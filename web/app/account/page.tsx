@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LevelCard } from "@/components/Level";
+import { AchievementGrid } from "@/components/Achievements";
+import { AchievementUnlocked } from "@/components/AchievementUnlocked";
 import { LevelUp } from "@/components/LevelUp";
+import { achievementsFor } from "@/lib/achievementStats";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { isPaying, maySubscribe, planLabel } from "@/lib/access";
@@ -33,10 +36,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const verified = await emailVerifiedNow(v.user);
   const canSubscribe = !v.premium && billingConfigured() && maySubscribe(a, await signupsOpen(), v.admin)
     && (verified || v.admin);
-  const [player, xp, streaks, boards, origin] = await Promise.all([
+  const [player, xp, streaks, boards, origin, achievements] = await Promise.all([
     playerName(a.userId), playerXp(a.userId), playerStreaks(a.userId, todayUtc()), myBoards(a.userId),
-    requestOrigin(),
+    requestOrigin(), achievementsFor(a.userId, todayUtc()),
   ]);
+  const earned = achievements.filter((x) => x.earned);
   const renews = isPaying(a) && a.currentPeriodEnd ? formatDate(a.currentPeriodEnd.slice(0, 10)) : null;
   return (
     <>
@@ -87,8 +91,17 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <h2 id="level-heading" className={styles.subheading}>Your level</h2>
             <LevelCard xp={xp} streaks={streaks} rulesHref="/leaderboard?h=xp#levels" />
           </section>
+          <section className={styles.level} id="achievements" aria-labelledby="achievements-heading">
+            <h2 id="achievements-heading" className={styles.subheading}>Achievements</h2>
+            <p className="muted" style={{ margin: "-4px 0 12px", fontSize: "0.9rem" }} data-testid="achievement-count">
+              {earned.length} of {achievements.length} earned. Shape colours: white easy, yellow medium, pink
+              hard, purple super hard. Other players see the ones you have earned on your profile.
+            </p>
+            <AchievementGrid states={achievements} />
+          </section>
           <PrivateBoards boards={boards} origin={origin} />
           <LevelUp xp={xp} />
+          <AchievementUnlocked earned={earned.map((x) => ({ code: x.achievement.code, name: x.achievement.name }))} />
         </section>
       </main>
       <SiteFooter />

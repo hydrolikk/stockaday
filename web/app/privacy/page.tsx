@@ -38,7 +38,7 @@ export default function Privacy() {
           accuracy, XP, level and title. It never shows your email address or the name on your
           account. How the crowd voted is shown only as totals. Your public player page, linked from
           your name, shows your past calls with their results, your rankings, streaks and accuracy
-          by season, sector and direction, and the month you joined; a call shows only once its
+          by season, sector and direction, the achievements you have earned, and the month you joined; a call shows only once its
           pick day is over.</li>
         <li><strong>Private leaderboards:</strong> the name of a private leaderboard you create, its
           join link, who you invited and who is a member, and the private leaderboards you joined.
@@ -73,8 +73,8 @@ export default function Privacy() {
         We use only cookies the site needs: a sign-in cookie that keeps you logged in, and, while
         the site is in private testing, a cookie for the access password. No advertising or
         tracking cookies, and no third-party trackers. Your display preferences (colour theme and
-        chart type) and the last level the site showed you (so it can say &ldquo;Level up!&rdquo;
-        once) are kept in your browser&rsquo;s local storage and are never sent to us.
+        chart type), the last level the site showed you and the achievements it has already
+        announced (so it can say &ldquo;Level up!&rdquo; or &ldquo;Achievement unlocked!&rdquo; once) are kept in your browser&rsquo;s local storage and are never sent to us.
       </p>
       <p>
         The Lifestyle page links to shops such as Amazon and Booking.com, some through affiliate
