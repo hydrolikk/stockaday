@@ -92,15 +92,26 @@ def test_run_scores_finished_weeks_only(conn: psycopg.Connection[Any]) -> None:
     first = run(conn, date(2026, 12, 12))
     got = _results(conn)
     # Nov 25 (Wed): Tue Nov 24 -> Tue Dec 1.
-    assert got[date(2026, 11, 25)] == (1, date(2026, 11, 24), up[date(2026, 11, 24)],
-                                        date(2026, 12, 1), up[date(2026, 12, 1)], "up")
+    assert got[date(2026, 11, 25)] == (
+        1,
+        date(2026, 11, 24),
+        up[date(2026, 11, 24)],
+        date(2026, 12, 1),
+        up[date(2026, 12, 1)],
+        "up",
+    )
     assert got[date(2026, 11, 26)][-1] == "down"
     assert got[date(2026, 11, 27)][-1] == "flat"
     # The halted stock waits. The Dec 7 pick (Monday: Fri Dec 4 -> Fri Dec 11) is scored, as
     # Dec 11 is stored.
     assert date(2026, 11, 24) not in got
-    assert got[date(2026, 12, 7)][1:] == (date(2026, 12, 4), up[date(2026, 12, 4)],
-                                          date(2026, 12, 11), up[date(2026, 12, 11)], "up")
+    assert got[date(2026, 12, 7)][1:] == (
+        date(2026, 12, 4),
+        up[date(2026, 12, 4)],
+        date(2026, 12, 11),
+        up[date(2026, 12, 11)],
+        "up",
+    )
     assert first.scored == {"up": 2, "down": 1, "flat": 1} and first.pending == 1
 
     # Nothing is scored twice; the halted pick turns void a month after its week.
