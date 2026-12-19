@@ -694,6 +694,22 @@ Registered users call the stock of the day twice: will it close higher or lower 
   who was right. Only votes on finished pick days (before today, UTC) count anywhere on a profile,
   so nobody can copy a call while voting is open; a player with none is a 404. A profile never
   shows an email, an account name or private leaderboards.
+- **Achievements** (`web/lib/achievements.ts`, the rules, pure and tested; totals from
+  `web/lib/achievementStats.ts`): 31, each with a name, a short description, its own shape and a
+  difficulty that sets the shape's colour: white easy, yellow medium, pink hard, purple super hard
+  (`web/components/Achievements.tsx`). Groups: voting (1, 10, 100, 500 votes; both horizons on one
+  pick), daily streaks (3, 7, 30, 100 days), right calls (first; first 90-day; 10 right 90-day; 3,
+  7, 15 one-week calls right in a row), the crowd (1 and 10 right calls against most voters),
+  skill (5 right Up and 5 right Down; right calls in 5 sectors; 10 right in one sector at 70%+;
+  60% over 50 and 70% over 100 scored calls), seasons (a finished season's top 3, or first, on
+  any public board), levels (Junior Analyst, Equity Analyst, Portfolio Manager, Market Legend)
+  and social (a leaderboard name; a private leaderboard; 50 members in it). All are worked out
+  at request time from stored data (votes, scores, `player_stats`, `player_xp`, seasons, names,
+  private leaderboards), so none can be lost and there is no table. `/account` lists all of them,
+  earned first, with progress on locked ones ("42 of 100 votes"); a profile shows only the earned
+  ones and the count. When the account page shows an achievement this browser has not seen earned
+  (`stockaday.achievements` in localStorage; the first visit just records them), an "Achievement
+  unlocked!" notice shows once.
 - **Private leaderboards** (for streamers and friends; `web/lib/privateBoards.ts`, rules in
   `web/lib/boardRules.ts`). Any signed-in player may create one (at most one each) from
   "Private leaderboards" on `/account`: a name of 3–40 letters, digits, spaces and `' . ! & - _`,

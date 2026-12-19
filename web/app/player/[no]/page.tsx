@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import lb from "@/app/leaderboard/leaderboard.module.css";
+import { AchievementGrid } from "@/components/Achievements";
 import { Avatar, LevelCard } from "@/components/Level";
+import { achievementsFor } from "@/lib/achievementStats";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { VoteTable } from "@/components/VoteRow";
@@ -58,8 +60,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
   const own = me === p.userId;
   const current: Season = seasonOf(today);
 
-  const [xp, streaks, h2h, ...boards] = await Promise.all([
-    playerXp(p.userId), playerStreaks(p.userId, today),
+  const [xp, streaks, achievements, h2h, ...boards] = await Promise.all([
+    playerXp(p.userId), playerStreaks(p.userId, today), achievementsFor(p.userId, today),
     me && !own ? headToHead(me, p.userId, today) : null,
     xpBoard(p.userId, current), xpBoard(p.userId, null),
     ...HORIZONS.flatMap((h) => [leaderboard(p.userId, h, current), leaderboard(p.userId, h, null)]),
@@ -159,6 +161,18 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
 
           <section className={`card ${lb.board}`} data-testid="profile-level">
             <LevelCard xp={xp} streaks={streaks} rulesHref="/leaderboard?h=xp#levels" />
+          </section>
+
+          <section className={`card ${lb.board}`} data-testid="profile-achievements">
+            <h2 className="section-title">Achievements</h2>
+            <p className={lb.note} data-testid="achievement-count">
+              {achievements.filter((x) => x.earned).length} of {achievements.length} earned.
+            </p>
+            {achievements.some((x) => x.earned) ? (
+              <AchievementGrid states={achievements} onlyEarned />
+            ) : (
+              <p className="muted" style={{ margin: 0 }}>None yet.</p>
+            )}
           </section>
 
           {h2h && (

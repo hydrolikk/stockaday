@@ -10,6 +10,9 @@
   background: var(--logo-yellow); color: #1a1a1a; font-size: 1.2rem;
   animation: spin 900ms 200ms ease-out;
 }
+/* The achievement notice sits above a level-up notice. */
+.upper { bottom: 104px; }
+.medal { background: #9b5cff; color: #fff; }
 .head { margin: 0; font-weight: 700; }
 .text { margin: 0; color: var(--text-secondary); font-size: 0.9rem; }
 .close {

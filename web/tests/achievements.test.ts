@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { ACHIEVEMENTS, type AchievementStats, evaluate, progressText } from "@/lib/achievements";
+
+const none: AchievementStats = {
+  votes: 0, bothWays: false, bestDaily: 0, right: 0, bestRight: 0, right90: 0, contrarian: 0,
+  upRight: 0, downRight: 0, sectorsRight: 0, bestSector: 0, scored: 0, accuracy: 0,
+  bestFinish: null, xp: 0, named: false, hosts: false, boardMembers: 0,
+};
+const earned = (s: Partial<AchievementStats>) =>
+  evaluate({ ...none, ...s }).filter((x) => x.earned).map((x) => x.achievement.code);
+const state = (code: string, s: Partial<AchievementStats>) =>
+  evaluate({ ...none, ...s }).find((x) => x.achievement.code === code)!;
+
+describe("achievements", () => {
+  it("have unique codes, names and shapes, and every difficulty", () => {
+    for (const key of ["code", "name", "shape"] as const) {
+      expect(new Set(ACHIEVEMENTS.map((a) => a[key])).size).toBe(ACHIEVEMENTS.length);
+    }
+    expect(new Set(ACHIEVEMENTS.map((a) => a.difficulty))).toEqual(new Set(["easy", "medium", "hard", "super"]));
+    for (const a of ACHIEVEMENTS) expect(a.description).toMatch(/^[A-Z].*\.$/);
+  });
+
+  it("starts with none earned", () => {
+    expect(earned({})).toEqual([]);
+  });
+
+  it("counts votes, streaks and right calls at their thresholds", () => {
+    expect(earned({ votes: 1 })).toEqual(["first-call"]);
+    expect(earned({ votes: 10 })).toEqual(["first-call", "regular"]);
+    expect(earned({ votes: 99 })).not.toContain("committed");
+    expect(earned({ bestDaily: 7 })).toEqual(["warm-up", "week-strong"]);
+    expect(earned({ bestRight: 15 })).toEqual(expect.arrayContaining(["hat-trick", "hot-hand", "unstoppable"]));
+    expect(earned({ right: 1, right90: 1 })).toEqual(["on-the-board", "long-view"]);
+  });
+
+  it("needs both directions for Both Sides", () => {
+    expect(earned({ upRight: 12, downRight: 4 })).not.toContain("both-sides");
+    expect(state("both-sides", { upRight: 12, downRight: 4 })).toMatchObject({ have: 9, need: 10 });
+    expect(earned({ upRight: 5, downRight: 5 })).toContain("both-sides");
+  });
+
+  it("needs enough scored calls and the accuracy for Sharp and Oracle", () => {
+    expect(state("sharp", { scored: 30, accuracy: 0.9 })).toMatchObject({ earned: false, have: 30, need: 50 });
+    expect(state("sharp", { scored: 60, accuracy: 0.55 })).toMatchObject({ earned: false, have: 49, need: 50 });
+    expect(state("sharp", { scored: 60, accuracy: 0.6 }).earned).toBe(true);
+    expect(state("oracle", { scored: 100, accuracy: 0.7 }).earned).toBe(true);
+  });
+
+  it("rewards season finishes and levels", () => {
+    expect(earned({ bestFinish: 3 })).toEqual(["podium"]);
+    expect(earned({ bestFinish: 1 })).toEqual(["podium", "champion"]);
+    expect(earned({ xp: 250 })).toEqual(["promoted"]);
+    expect(earned({ xp: 50000 })).toEqual(["promoted", "analyst", "manager", "legend"]);
+  });
+
+  it("describes the progress of a locked achievement", () => {
+    expect(progressText(state("committed", { votes: 42 }))).toBe("42 of 100 votes");
+    expect(progressText(state("first-call", {}))).toBe("0 of 1 vote");
+    expect(progressText(state("named", {}))).toBe("");
+    expect(progressText(state("analyst", { xp: 400 }))).toBe("400 of 1,500 XP");
+    expect(state("regular", { votes: 40 }).have).toBe(10); // capped at the goal
+  });
+});
