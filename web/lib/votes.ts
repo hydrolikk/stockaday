@@ -73,6 +73,7 @@ export async function castVote(userId: string, pickDate: string, horizon: Horizo
 
 export interface Player {
   userId: string;
+  playerNo: number;
   name: string;
   nickname: string | null;
   right: number;
@@ -134,7 +135,7 @@ export async function leaderboard(
     WHERE right_rank <= ${BOARD_SIZE} OR acc_rank <= ${BOARD_SIZE} OR r.user_id = ${userId ?? ""}
     ORDER BY player_no`;
   const players = rows.map((r): Player => ({
-    userId: r.user_id, name: displayName(r.nickname, r.player_no), nickname: r.nickname,
+    userId: r.user_id, playerNo: Number(r.player_no), name: displayName(r.nickname, r.player_no), nickname: r.nickname,
     right: r.right_n, wrong: r.wrong_n, accuracy: r.right_n / (r.right_n + r.wrong_n),
     rightRank: r.right_rank, accuracyRank: r.acc_rank, xp: r.xp,
   }));
@@ -160,6 +161,11 @@ export interface MyVote {
 
 /** The user's latest votes (both horizons), newest first, with their scores. */
 export async function myVotes(userId: string, limit = 40): Promise<MyVote[]> {
+  return voteRows(userId, limit, null);
+}
+
+/** A player's latest votes, newest first; with `before`, only those on earlier pick days. */
+export async function voteRows(userId: string, limit: number, before: string | null): Promise<MyVote[]> {
   const rows = await accountsSql()<{
     pick_date: string; horizon_days: Horizon; direction: Direction; outcome: Outcome | null; start_session: string | null;
     start_close: number | null; end_close: number | null; end_session: string | null;
@@ -167,7 +173,8 @@ export async function myVotes(userId: string, limit = 40): Promise<MyVote[]> {
     SELECT v.pick_date::text, v.horizon_days, v.direction, r.outcome, r.start_session::text,
            r.start_close, r.end_close, r.end_session::text
     FROM pick_votes v LEFT JOIN pick_results r USING (pick_date, horizon_days)
-    WHERE v.user_id = ${userId} ORDER BY v.pick_date DESC, v.horizon_days LIMIT ${limit}`;
+    WHERE v.user_id = ${userId} AND (${before}::date IS NULL OR v.pick_date < ${before}::date)
+    ORDER BY v.pick_date DESC, v.horizon_days LIMIT ${limit}`;
   if (!rows.length) return [];
   const tickers = await sql<{ pick_date: string; ticker: string }[]>`
     SELECT p.pick_date::text, s.ticker FROM stock_of_the_day p JOIN securities s USING (security_id)
@@ -214,6 +221,7 @@ export interface XpBoard {
 
 export interface XpPlayer {
   userId: string;
+  playerNo: number;
   name: string;
   xp: number;             // in the season (or lifetime)
   totalXp: number;        // lifetime, for the level
@@ -243,7 +251,7 @@ export async function xpBoard(userId: string | null, season: Season | null = nul
     WHERE rank <= ${BOARD_SIZE} OR user_id = ${userId ?? ""}
     ORDER BY rank, player_no`;
   const all = rows.map((r): XpPlayer => ({
-    userId: r.user_id, name: displayName(r.nickname, r.player_no), xp: r.xp, totalXp: r.total, rank: r.rank,
+    userId: r.user_id, playerNo: Number(r.player_no), name: displayName(r.nickname, r.player_no), xp: r.xp, totalXp: r.total, rank: r.rank,
   }));
   return {
     rows: all.filter((p) => p.rank <= BOARD_SIZE), me: all.find((p) => p.userId === userId) ?? null,

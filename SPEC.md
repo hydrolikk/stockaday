@@ -681,6 +681,19 @@ Registered users call the stock of the day twice: will it close higher or lower 
   digits, spaces, `-` and `_`, unique regardless of case, with staff-like names and
   "Player <n>" refused (`web/lib/nickname.ts`). Until set, the player shows as
   "Player <player_no>". The board never shows emails or account names.
+- **Player profiles** (`/player/<player_no>`, `web/lib/profile.ts`, noindex, not in the sitemap).
+  A name on a board links to that player's profile; your own name links to `/account`. Your own
+  profile says "This is how other players see you". The profile shows: the name, an initial
+  coloured by title, level and title, and the month the account was made; the record per horizon
+  (right / scored, accuracy, waiting); ranks on the public boards (XP and right guesses per
+  horizon, this season and lifetime, linking to each board); the level card with streaks;
+  accuracy by season and horizon (0–100% bars with a 50% mark and the counts); the share of Up
+  and Down calls and accuracy on each; right calls against most of the crowd; accuracy by sector
+  once a sector has `PROFILE_SECTOR_MIN` (default 5) scored calls; and the 20 latest calls. A
+  signed-in visitor also sees "You and <name>": the picks both voted on, how often they agreed and
+  who was right. Only votes on finished pick days (before today, UTC) count anywhere on a profile,
+  so nobody can copy a call while voting is open; a player with none is a 404. A profile never
+  shows an email, an account name or private leaderboards.
 - **Private leaderboards** (for streamers and friends; `web/lib/privateBoards.ts`, rules in
   `web/lib/boardRules.ts`). Any signed-in player may create one (at most one each) from
   "Private leaderboards" on `/account`: a name of 3–40 letters, digits, spaces and `' . ! & - _`,
@@ -1342,6 +1355,7 @@ ADMIN_EMAILS=
 PUBLIC_SITE=               # 1 at launch: no shared password, indexable
 RATE_LIMIT_AUTH= / RATE_LIMIT_SEARCH=  # per IP a minute (defaults 10 / 60)
 RATE_LIMIT_VOTE= / RATE_LIMIT_BOARD=   # per IP a minute (defaults 20 / 30)
+LEADERBOARD_MIN_VOTES= / PROFILE_SECTOR_MIN=  # §5.11 (defaults 10 / 5)
 LEGAL_NAME= / CONTACT_EMAIL= / LEGAL_JURISDICTION=  # legal pages (§5.8)
 NEXT_PUBLIC_SENTRY_DSN= / SENTRY_DSN=  # error tracking (§5.9); empty = off
 SENTRY_ORG= / SENTRY_PROJECT= / SENTRY_AUTH_TOKEN=  # optional source-map upload

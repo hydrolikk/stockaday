@@ -17,6 +17,16 @@ export function LevelBadge({ xp }: { xp: number }) {
   );
 }
 
+/** A round badge with the first letter of a name, in the color of the player's title. */
+export function Avatar({ name, xp }: { name: string; xp: number }) {
+  const l = levelFor(xp);
+  return (
+    <span className={`${styles.big} ${styles.avatar} ${styles[`tier${l.titleIndex}`]}`} aria-hidden="true" data-testid="avatar">
+      {(name.trim()[0] ?? "?").toUpperCase()}
+    </span>
+  );
+}
+
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
 /** The player's title, progress to the next level and streaks. */

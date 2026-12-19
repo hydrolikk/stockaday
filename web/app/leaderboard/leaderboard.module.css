@@ -24,7 +24,8 @@
 .table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.92rem; }
 .table th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 0.8rem; padding: 0 8px 6px 0; border-bottom: 1px solid var(--border); }
 .table td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--grid); }
-.table tr:last-child td { border-bottom: 0; }
+.table tbody th { text-align: left; font-weight: 600; font-size: inherit; color: var(--text-primary); padding: 7px 8px 7px 0; border-bottom: 1px solid var(--grid); }
+.table tr:last-child td, .table tr:last-child th { border-bottom: 0; }
 .rank { width: 2.5em; color: var(--text-secondary); }
 .player { overflow-wrap: anywhere; font-weight: 600; }
 .of { color: var(--text-muted); font-weight: 400; }

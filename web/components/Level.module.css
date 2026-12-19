@@ -6,10 +6,6 @@
 }
 .badgeTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Tier colors: grey to blue to orange to gold. */
-.tier3, .tier4 { background: var(--series-1-fill); border-color: var(--series-1); color: var(--series-1); }
-.tier5, .tier6 { background: color-mix(in srgb, var(--series-2) 14%, transparent); border-color: var(--series-2); color: var(--series-2); }
-.tier7, .tier8 { background: var(--logo-yellow); border-color: var(--logo-yellow); color: #1a1a1a; }
 
 /* The player's level card. */
 .card { display: grid; gap: 10px; }
@@ -20,6 +16,7 @@
   border: 2px solid var(--border); background: var(--surface-0); color: var(--text-primary);
 }
 .headText { min-width: 0; }
+.avatar { width: 64px; height: 64px; font-size: 1.6rem; }
 .name { margin: 0; font-size: 1.15rem; font-weight: 700; }
 .sub { margin: 0; color: var(--text-secondary); font-size: 0.88rem; }
 .bar { height: 10px; border-radius: 999px; background: var(--grid); overflow: hidden; }
@@ -58,3 +55,8 @@
   .rules tr { display: block; padding: 7px 0; border-bottom: 1px solid var(--grid); }
 }
 @media (prefers-reduced-motion: reduce) { .bar span { transition: none; } }
+
+/* Tier colors: grey to blue to orange to gold. Last, so they win over .lv and .big. */
+.tier3, .tier4 { background: var(--series-1-fill); border-color: var(--series-1); color: var(--series-1); }
+.tier5, .tier6 { background: color-mix(in srgb, var(--series-2) 14%, transparent); border-color: var(--series-2); color: var(--series-2); }
+.tier7, .tier8 { background: var(--logo-yellow); border-color: var(--logo-yellow); color: #1a1a1a; }
