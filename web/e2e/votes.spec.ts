@@ -76,7 +76,7 @@ test.describe("votes and leaderboard", () => {
   });
 
   test("the leaderboard ranks right guesses and accuracy", async ({ page }, info) => {
-    await login(page, "/leaderboard");
+    await login(page, "/leaderboard?s=all"); // lifetime: the seeded votes go back to 2025
     await expect(page.getByRole("heading", { level: 1, name: "Leaderboard" })).toBeVisible();
     const right = page.getByTestId("board-right");
     const names = (board: typeof right) => board.getByTestId("player-name").allTextContents();
@@ -105,7 +105,7 @@ test.describe("votes and leaderboard", () => {
 
     // The 90-day board: its own scores (only the 2025 pick is scored), no one yet with 3.
     await page.getByTestId("horizon-tabs").getByRole("link", { name: "90 days" }).click();
-    await expect(page).toHaveURL(/\/leaderboard\?h=90$/);
+    await expect(page).toHaveURL(/\/leaderboard\?h=90&s=all$/);
     await expect(page.getByTestId("horizon-tabs").getByRole("link", { name: "90 days" })).toHaveAttribute("aria-current", "page");
     expect(await names(page.getByTestId("board-right"))).toEqual(["Player 1", "Bull Run", "BearHug"]);
     await expect(page.getByTestId("board-right").locator("tbody tr").nth(2)).toContainText("0/1");
@@ -122,7 +122,7 @@ test.describe("votes and leaderboard", () => {
   });
 
   test("the XP board ranks players by XP and shows the levels", async ({ page }, info) => {
-    await login(page, "/leaderboard?h=xp");
+    await login(page, "/leaderboard?h=xp&s=all");
     await expect(page.getByTestId("horizon-tabs").getByRole("link", { name: "XP" })).toHaveAttribute("aria-current", "page");
     const board = page.getByTestId("board-xp");
     const names = await board.getByTestId("player-name").allTextContents();
@@ -141,7 +141,7 @@ test.describe("votes and leaderboard", () => {
     await expect(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "70");
     await expect(card.getByTestId("daily-streak")).toHaveText("2 days");
     await expect(card.getByTestId("right-streak")).toHaveText("1");
-    await expect(page.getByTestId("my-record")).toContainText("#3 of");
+    await expect(page.getByTestId("season-rank")).toHaveText(/^135 XP lifetime · #3 of \d+$/);
 
     const tiers = page.getByTestId("tier-list").locator("li");
     await expect(tiers).toHaveCount(9);
@@ -157,6 +157,44 @@ test.describe("votes and leaderboard", () => {
     await page.reload();
     await expect(page.getByTestId("join")).toBeVisible();
     await expect(page.getByTestId("tier-list").locator("li").first()).toHaveAttribute("data-state", "plain");
+  });
+
+  test("each board is cut by season, the current quarter first", async ({ page }, info) => {
+    await login(page, "/leaderboard");
+    const now = new Date();
+    const current = `${now.getUTCFullYear()}-q${Math.floor(now.getUTCMonth() / 3) + 1}`;
+    const picker = page.getByTestId("season-picker");
+    await expect(picker).toHaveValue(current);
+    await expect(page.getByTestId("season-note")).toHaveText(/ left\.$/);
+
+    // Q4 2026 holds the votes scored from 1 Oct to 31 Dec 2026: the Dec 8 and Dec 9 picks.
+    await page.goto("/leaderboard?s=2026-q4");
+    await expect(picker).toHaveValue("2026-q4");
+    await expect(page.getByTestId("season-note")).toContainText("1 Oct 2026 to 31 Dec 2026.");
+    const right = page.getByTestId("board-right");
+    expect(await right.getByTestId("player-name").allTextContents())
+      .toEqual(["Bull Run", "Player 5", "BearHug", "Lucky_7", "Player 1"]);
+    await expect(right.locator("tbody tr").first()).toContainText("2/2");
+    await expect(page.getByTestId("board-accuracy")).toContainText("Nobody yet."); // no one has 3 in Q4
+    await expect(page.getByTestId("my-record")).toContainText("1-week votes, in Q4 2026");
+    await page.screenshot({ path: `e2e/screenshots/leaderboard-season-${info.project.name}.png`, fullPage: true });
+
+    // The tabs keep the season; Lifetime is one pick away.
+    await page.getByTestId("horizon-tabs").getByRole("link", { name: "XP" }).click();
+    await expect(page.getByTestId("horizon-tabs").getByRole("link", { name: "XP" })).toHaveAttribute("aria-current", "page");
+    await expect(picker).toHaveValue("2026-q4");
+    const xp = page.getByTestId("board-xp");
+    expect((await xp.getByTestId("player-name").allTextContents()).slice(0, 4))
+      .toEqual(["Bull Run", "BearHug", "Lucky_7", "Player 5"]);
+    await expect(xp.locator("tbody tr").first()).toContainText("1,780 XP");
+    // Levels stay lifetime: Bull Run's badge is still Equity Analyst II.
+    await expect(xp.getByTestId("level-badge").first()).toContainText("Equity Analyst II");
+    await expect(page.getByTestId("season-rank")).toHaveText(/^30 XP in Q4 2026 · #\d+ of \d+$/);
+
+    await picker.selectOption("all");
+    await expect(page).toHaveURL(/[?&]s=all/);
+    await expect(xp.locator("tbody tr").first()).toContainText("1,885 XP");
+    await expect(page.getByTestId("season-note")).toHaveText("All seasons since Q4 2026.");
   });
 
   test("the account page shows the level, and a new level is announced once", async ({ page }, info) => {

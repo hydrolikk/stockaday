@@ -12,13 +12,16 @@ import {
   BOARD_SIZE, type MyVote, type Player, type XpPlayer, leaderboard, minAccuracyVotes, myVotes, playerName,
   playerStreaks, playerXp, xpBoard,
 } from "@/lib/votes";
+import { LIFETIME, type Season, daysLeft, parseSeason, seasonOf, seasonsUpTo } from "@/lib/seasons";
 import { formatXp } from "@/lib/xp";
+import { SeasonPicker } from "./SeasonPicker";
 import styles from "./leaderboard.module.css";
 
 // The leaderboard (SPEC §5.11): open to everyone, read at request time. One board per vote
 // horizon (?h=7, the default, or ?h=90). Players are ranked by right guesses and, once they have
 // enough scored votes (LEADERBOARD_MIN_VOTES), by accuracy. ?h=xp ranks them by XP and shows the
-// levels and how XP is earned. Every name carries its level and title.
+// levels and how XP is earned. Every name carries its level and title. Each tab is cut by season
+// (?s=2027-q1, a calendar quarter; the current one by default) or lifetime (?s=all).
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Leaderboard",
@@ -58,11 +61,13 @@ function Board({ title, note, rows, rank, me, testId }: {
   );
 }
 
-function XpBoardCard({ rows, me }: { rows: XpPlayer[]; me: string | null }) {
+function XpBoardCard({ rows, me, season }: { rows: XpPlayer[]; me: string | null; season: Season | null }) {
   return (
     <section className={`card ${styles.board}`} data-testid="board-xp">
       <h2 className="section-title">Most XP</h2>
-      <p className={styles.note}>Top {BOARD_SIZE}. XP comes from voting, right calls and streaks.</p>
+      <p className={styles.note}>
+        Top {BOARD_SIZE}. {season ? `XP earned in ${season.label}` : "All XP so far"}, from voting, right calls and streaks.
+      </p>
       {rows.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>Nobody yet.</p>
       ) : (
@@ -72,7 +77,7 @@ function XpBoardCard({ rows, me }: { rows: XpPlayer[]; me: string | null }) {
             {rows.map((p) => (
               <tr key={p.userId} className={p.userId === me ? styles.mine : undefined} data-me={p.userId === me || undefined}>
                 <td className={styles.rank}>{p.rank}</td>
-                <td className={styles.player}><span data-testid="player-name">{p.name}</span><LevelBadge xp={p.xp} /></td>
+                <td className={styles.player}><span data-testid="player-name">{p.name}</span><LevelBadge xp={p.totalXp} /></td>
                 <td className={`${styles.num} ${styles.nowrap}`}>{formatXp(p.xp)}</td>
               </tr>
             ))}
@@ -102,23 +107,46 @@ function VoteRow({ v, premium }: { v: MyVote; premium: boolean }) {
 }
 
 type Tab = Horizon | "xp";
-const TABS: { tab: Tab; href: string; label: string }[] = [
-  ...HORIZONS.map((h) => ({ tab: h, href: h === 7 ? "/leaderboard" : `/leaderboard?h=${h}`, label: HORIZON_LABEL[h] })),
-  { tab: "xp", href: "/leaderboard?h=xp", label: "XP" },
+const TABS: { tab: Tab; label: string }[] = [
+  ...HORIZONS.map((h) => ({ tab: h, label: HORIZON_LABEL[h] })),
+  { tab: "xp", label: "XP" },
 ];
 
-export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ h?: string }> }) {
+/** The URL of a tab and season; the defaults (1 week, the current season) are left out. */
+function boardHref(tab: Tab, seasonKey: string, current: string): string {
+  const q = new URLSearchParams();
+  if (tab !== 7) q.set("h", String(tab));
+  if (seasonKey !== current) q.set("s", seasonKey);
+  const qs = q.toString();
+  return qs ? `/leaderboard?${qs}` : "/leaderboard";
+}
+
+function seasonNote(season: Season | null, today: string, first: Season): string {
+  if (!season) return `All seasons since ${first.label}.`;
+  const dates = `${formatDate(season.start)} to ${formatDate(season.end)}`;
+  if (season.end < today) return `${dates}. Final.`;
+  const left = daysLeft(season, today);
+  return `${dates}. ${left} ${left === 1 ? "day" : "days"} left.`;
+}
+
+export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ h?: string; s?: string }> }) {
   const v = await getViewer();
   if (!v.accounts) notFound();
-  const h = (await searchParams).h;
+  const { h, s } = await searchParams;
   const tab: Tab = h === "xp" ? "xp" : h === "90" ? 90 : 7;
   const horizon: Horizon = tab === "xp" ? 7 : tab;
+  const today = todayUtc();
+  const current = seasonOf(today);
+  const seasons = seasonsUpTo(today);
+  const season: Season | null = s === LIFETIME ? null : parseSeason(s, today) ?? current;
+  const seasonKey = season?.key ?? LIFETIME;
   const me = v.user?.id ?? null;
   const [board, xps, mine, name, myXp, streaks] = await Promise.all([
-    tab === "xp" ? null : leaderboard(me, horizon), tab === "xp" ? xpBoard(me) : null,
+    tab === "xp" ? null : leaderboard(me, horizon, season), tab === "xp" ? xpBoard(me, season) : null,
     me ? myVotes(me) : Promise.resolve([]), me ? playerName(me) : Promise.resolve(null),
-    me ? playerXp(me) : Promise.resolve(0), me && tab === "xp" ? playerStreaks(me, todayUtc()) : null,
+    me ? playerXp(me) : Promise.resolve(0), me && tab === "xp" ? playerStreaks(me, today) : null,
   ]);
+  const where = season ? `in ${season.label}` : "lifetime";
   const pending = mine.filter((x) => x.outcome === null && x.horizon === horizon).length;
   return (
     <>
@@ -130,25 +158,40 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             Every day, registered users call the <Link href="/">stock of the day</Link>: will it close
             higher or lower a week later, and 90 days later? A call compares the close before the pick
             day with the last close a week or 90 days after it. A flat result counts for nobody. Each
-            horizon has its own board. Votes, right calls and streaks also earn XP and levels. Just for
-            fun: not investment advice.
+            horizon has its own board, by season (a calendar quarter) or lifetime. Votes, right calls and
+            streaks also earn XP and levels. Just for fun: not investment advice.
           </p>
           <nav className={styles.tabs} aria-label="Board" data-testid="horizon-tabs">
             {TABS.map((t) => (
               <Link
-                key={t.tab} href={t.href} aria-current={t.tab === tab ? "page" : undefined}
+                key={t.tab} href={boardHref(t.tab, seasonKey, current.key)} aria-current={t.tab === tab ? "page" : undefined}
                 className={t.tab === tab ? styles.tabOn : styles.tab}
               >
                 {t.label}
               </Link>
             ))}
           </nav>
+          <div className={styles.season} data-testid="season">
+            <SeasonPicker
+              value={seasonKey}
+              options={[
+                ...seasons.map((x) => ({
+                  value: x.key, href: boardHref(tab, x.key, current.key),
+                  label: x.key === current.key ? `${x.label} (now)` : x.label,
+                })),
+                { value: LIFETIME, href: boardHref(tab, LIFETIME, current.key), label: "Lifetime" },
+              ]}
+            />
+            <p className={styles.seasonNote} data-testid="season-note">{seasonNote(season, today, seasons[seasons.length - 1])}</p>
+          </div>
 
           {v.user && name && tab === "xp" && streaks ? (
             <section className={`card ${styles.me} ${styles.meXp}`} data-testid="my-record">
               <div className={styles.meXpName}>
                 <p className={styles.meName}>{name.name}</p>
-                <p className={styles.small} style={{ margin: 0 }}>{xps?.me ? `#${xps.me.rank} of ${xps.players}` : "Not ranked yet"}</p>
+                <p className={styles.small} style={{ margin: 0 }} data-testid="season-rank">
+                  {xps?.me ? `${formatXp(xps.me.xp)} ${where} · #${xps.me.rank} of ${xps.players}` : `No XP ${where} yet`}
+                </p>
                 <Link href="/account#leaderboard-name" className={styles.small}>
                   {name.nickname ? "Change your leaderboard name" : "Pick a leaderboard name"}
                 </Link>
@@ -160,7 +203,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
               <div>
                 <p className={styles.meName}>{name.name}</p>
                 <LevelBadge xp={myXp} />
-                <p className={styles.small} style={{ margin: "0 0 4px" }}>{HORIZON_ADJECTIVE[horizon]} votes</p>
+                <p className={styles.small} style={{ margin: "0 0 4px" }}>{HORIZON_ADJECTIVE[horizon]} votes, {where}</p>
                 <Link href="/account#leaderboard-name" className={styles.small}>
                   {name.nickname ? "Change your leaderboard name" : "Pick a leaderboard name"}
                 </Link>
@@ -184,11 +227,13 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           )}
 
           {board?.players === 0 && (
-            <p className="muted" data-testid="empty">No votes have been scored yet: the first scores come a week after the first votes.</p>
+            <p className="muted" data-testid="empty">
+              {season ? `No votes scored in ${season.label} yet.` : "No votes have been scored yet: the first scores come a week after the first votes."}
+            </p>
           )}
           {xps && (
             <>
-              <XpBoardCard rows={xps.rows} me={me} />
+              <XpBoardCard rows={xps.rows} me={me} season={season} />
               <section className={`card ${styles.board}`} id="levels" data-testid="levels">
                 <h2 className="section-title">Levels</h2>
                 <p className={styles.note}>Nine titles of five levels each. XP never goes down.</p>
@@ -204,11 +249,11 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           <div className={styles.boards}>
             <Board
               title="Most right guesses" testId="board-right" me={me} rows={board.byRight} rank={(p) => p.rightRank}
-              note={`Top ${BOARD_SIZE}. Ties go to the better accuracy.`}
+              note={`Top ${BOARD_SIZE}${season ? `, votes scored in ${season.label}` : ""}. Ties go to the better accuracy.`}
             />
             <Board
               title="Best accuracy" testId="board-accuracy" me={me} rows={board.byAccuracy} rank={(p) => p.accuracyRank!}
-              note={`Players with at least ${minAccuracyVotes()} scored votes. Ties go to more right guesses.`}
+              note={`Players with at least ${minAccuracyVotes()} scored votes${season ? ` in ${season.label}` : ""}. Ties go to more right guesses.`}
             />
           </div>
           )}

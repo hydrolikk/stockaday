@@ -22,6 +22,8 @@ describe("xp values", () => {
   it("vote XP matches the player_xp view in the migrations", () => {
     const sql = readFileSync(path.resolve(__dirname, "../../db/migrations/0017_xp.sql"), "utf8");
     expect(sql).toContain(`coalesce(v.n, 0) * ${XP.vote}`);
+    const ledger = readFileSync(path.resolve(__dirname, "../../db/migrations/0018_xp_ledger.sql"), "utf8");
+    expect(ledger).toContain(`${XP.vote} AS xp`);
   });
 });
 

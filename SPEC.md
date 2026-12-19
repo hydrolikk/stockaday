@@ -543,8 +543,8 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   latest price session and stored pick). Every server action checks the admin again.
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
   invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items` (§5.10) and
-  `pick_votes` (§5.11), and read `pick_results`, `stock_of_the_day`, `xp_events`, `player_stats`
-  and `player_xp`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
+  `pick_votes` (§5.11), and read `pick_results`, `stock_of_the_day`, `xp_events`, `player_stats`,
+  `player_xp` and `xp_ledger`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
   `/api/test/*` through. At launch, `PUBLIC_SITE=1` removes the password gate.
 - **Off by default.** Without `NEON_AUTH_BASE_URL` (and always in demo mode) accounts are off and
   everyone sees everything, as before.
@@ -646,6 +646,15 @@ Registered users call the stock of the day twice: will it close higher or lower 
   votes; ties: more right guesses). The signed-in user gets their record for that horizon (right,
   wrong, accuracy, waiting, rank), their row highlighted and their 40 latest votes of both
   horizons with results.
+- **Seasons:** calendar quarters (Q1 = 1 Jan to 31 Mar), from Q4 2026, when voting opened
+  (`web/lib/seasons.ts`). Every tab (1 week, 90 days, XP) has a "Season" picker: each quarter so
+  far (`?s=2027-q1`) and Lifetime (`?s=all`). The page opens on the current quarter; the tabs
+  keep the season. A vote counts in the quarter of the close that decides it
+  (`pick_results.end_session`), so a quarter's boards are final on its last day; a late-March
+  1-week call, or a 90-day call from the quarter before, lands in the next or current quarter.
+  Quarterly XP is the XP earned in the quarter (`xp_ledger`, a view: a vote on its pick day, an
+  award for a scored vote on its deciding close, a streak award on its day). Levels and the level
+  card stay lifetime. Under the picker: the quarter's dates and the days left, or "Final".
 - **XP and levels** (values in `shared/xp.json`, copied in `web/lib/xp.ts` and checked by its
   tests). A vote is worth 10 XP at once. A right call adds 25 (1 week) or 60 (90 days) once
   scored, plus 12 or 30 more when most of that pick's voters, for that horizon, said the other
@@ -671,10 +680,10 @@ Registered users call the stock of the day twice: will it close higher or lower 
   digits, spaces, `-` and `_`, unique regardless of case, with staff-like names and
   "Player <n>" refused (`web/lib/nickname.ts`). Until set, the player shows as
   "Player <player_no>". The board never shows emails or account names.
-- **Data** (migrations 0015, 0016, 0017): `pick_votes (user_id, pick_date, horizon_days, direction,
+- **Data** (migrations 0015 to 0018): `pick_votes (user_id, pick_date, horizon_days, direction,
   created_at)`, written by `web_app`; `pick_results (pick_date, horizon_days, ...)`, `xp_events
   (user_id, kind, pick_date, horizon_days, xp)` and `player_stats`, written by the jobs and read by
-  `web_app`; the `player_xp` view; `app_users.nickname` and `player_no`. `/privacy` and `/terms` describe the votes, the public
+  `web_app`; the `player_xp` and `xp_ledger` views; `app_users.nickname` and `player_no`. `/privacy` and `/terms` describe the votes, the public
   names and the rules.
 
 ---

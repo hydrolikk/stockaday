@@ -2,6 +2,7 @@ import "server-only";
 import { accountsSql } from "./accountsDb";
 import { sql } from "./db";
 import { displayName } from "./nickname";
+import type { Season } from "./seasons";
 import { HORIZONS, type Horizon, voteWindow } from "./voteDates";
 
 export type { Horizon } from "./voteDates";
@@ -94,8 +95,11 @@ type BoardRow = {
   right_rank: number; acc_rank: number | null; players: number; xp: number;
 };
 
-export async function leaderboard(userId: string | null, horizon: Horizon): Promise<Leaderboard> {
+/** The boards for one horizon: lifetime, or the votes whose deciding close falls in a season. */
+export async function leaderboard(userId: string | null, horizon: Horizon, season: Season | null = null): Promise<Leaderboard> {
   const min = minAccuracyVotes();
+  const from = season?.start ?? null;
+  const to = season?.end ?? null;
   const rows = await accountsSql()<BoardRow[]>`
     WITH scored AS (
       SELECT v.user_id,
@@ -103,6 +107,7 @@ export async function leaderboard(userId: string | null, horizon: Horizon): Prom
              count(*) FILTER (WHERE v.direction <> r.outcome)::int AS wrong_n
       FROM pick_votes v JOIN pick_results r USING (pick_date, horizon_days)
       WHERE r.outcome IN ('up', 'down') AND v.horizon_days = ${horizon}
+        AND (${from}::date IS NULL OR r.end_session BETWEEN ${from}::date AND ${to}::date)
       GROUP BY v.user_id
     ), ranked AS (
       SELECT s.*, u.nickname, u.player_no,
@@ -194,32 +199,42 @@ export async function playerXp(userId: string): Promise<number> {
   return r?.xp ?? 0;
 }
 
-export interface XpPlayer {
-  userId: string;
-  name: string;
-  xp: number;
-  rank: number;
-}
-
 export interface XpBoard {
   rows: XpPlayer[];
   me: XpPlayer | null;
   players: number;          // everyone with any XP
 }
 
-/** Players ranked by total XP; ties share a rank and list the earlier player first. */
-export async function xpBoard(userId: string | null): Promise<XpBoard> {
-  const rows = await accountsSql()<{ user_id: string; nickname: string | null; player_no: string; xp: number; rank: number; players: number }[]>`
-    WITH ranked AS (
-      SELECT x.user_id, x.xp, u.nickname, u.player_no,
-             rank() OVER (ORDER BY x.xp DESC)::int AS rank, count(*) OVER ()::int AS players
-      FROM player_xp x JOIN app_users u USING (user_id) WHERE x.xp > 0
+export interface XpPlayer {
+  userId: string;
+  name: string;
+  xp: number;             // in the season (or lifetime)
+  totalXp: number;        // lifetime, for the level
+  rank: number;
+}
+
+/**
+ * Players ranked by XP: lifetime, or earned in a season (xp_ledger). Ties share a rank and list
+ * the earlier player first.
+ */
+export async function xpBoard(userId: string | null, season: Season | null = null): Promise<XpBoard> {
+  const from = season?.start ?? null;
+  const to = season?.end ?? null;
+  const rows = await accountsSql()<{ user_id: string; nickname: string | null; player_no: string; xp: number; total: number; rank: number; players: number }[]>`
+    WITH earned AS (
+      SELECT user_id, sum(xp)::int AS xp FROM xp_ledger
+      WHERE ${from}::date IS NULL OR earned_on BETWEEN ${from}::date AND ${to}::date
+      GROUP BY user_id
+    ), ranked AS (
+      SELECT e.user_id, e.xp, t.xp AS total, u.nickname, u.player_no,
+             rank() OVER (ORDER BY e.xp DESC)::int AS rank, count(*) OVER ()::int AS players
+      FROM earned e JOIN player_xp t USING (user_id) JOIN app_users u USING (user_id) WHERE e.xp > 0
     )
-    SELECT user_id, nickname, player_no::text, xp, rank, players FROM ranked
+    SELECT user_id, nickname, player_no::text, xp, total, rank, players FROM ranked
     WHERE rank <= ${BOARD_SIZE} OR user_id = ${userId ?? ""}
     ORDER BY rank, player_no`;
   const all = rows.map((r): XpPlayer => ({
-    userId: r.user_id, name: displayName(r.nickname, r.player_no), xp: r.xp, rank: r.rank,
+    userId: r.user_id, name: displayName(r.nickname, r.player_no), xp: r.xp, totalXp: r.total, rank: r.rank,
   }));
   return {
     rows: all.filter((p) => p.rank <= BOARD_SIZE), me: all.find((p) => p.userId === userId) ?? null,
