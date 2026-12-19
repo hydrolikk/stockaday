@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LevelBadge, LevelCard, TierList, XpRules } from "@/components/Level";
+import { PlayerLink } from "@/components/PlayerLink";
 import { SiteFooter } from "@/components/SiteFooter";
+import { VoteTable } from "@/components/VoteRow";
 import { SiteHeader } from "@/components/SiteHeader";
 import { formatDate } from "@/lib/format";
 import { todayUtc } from "@/lib/picks";
 import { HORIZONS, HORIZON_ADJECTIVE, HORIZON_LABEL, type Horizon } from "@/lib/voteDates";
 import { getViewer } from "@/lib/viewer";
 import {
-  BOARD_SIZE, type MyVote, type Player, type XpPlayer, leaderboard, minAccuracyVotes, myVotes, playerName,
+  BOARD_SIZE, type Player, type XpPlayer, leaderboard, minAccuracyVotes, myVotes, playerName,
   playerStreaks, playerXp, xpBoard,
 } from "@/lib/votes";
 import { LIFETIME, type Season, daysLeft, parseSeason, seasonOf, seasonsUpTo } from "@/lib/seasons";
@@ -55,7 +57,7 @@ function Board({ title, note, rows, rank, me, testId }: {
             {rows.map((p) => (
               <tr key={p.userId} className={p.userId === me ? styles.mine : undefined} data-me={p.userId === me || undefined}>
                 <td className={styles.rank}>{rank(p)}</td>
-                <td className={styles.player}><span data-testid="player-name">{p.name}</span><LevelBadge xp={p.xp} /></td>
+                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} /><LevelBadge xp={p.xp} /></td>
                 <td>{p.right}<span className={styles.of}>/{p.right + p.wrong}</span></td>
                 <td>{pct(p.accuracy)}</td>
               </tr>
@@ -83,7 +85,7 @@ function XpBoardCard({ rows, me, season }: { rows: XpPlayer[]; me: string | null
             {rows.map((p) => (
               <tr key={p.userId} className={p.userId === me ? styles.mine : undefined} data-me={p.userId === me || undefined}>
                 <td className={styles.rank}>{p.rank}</td>
-                <td className={styles.player}><span data-testid="player-name">{p.name}</span><LevelBadge xp={p.totalXp} /></td>
+                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} /><LevelBadge xp={p.totalXp} /></td>
                 <td className={`${styles.num} ${styles.nowrap}`}>{formatXp(p.xp)}</td>
               </tr>
             ))}
@@ -91,24 +93,6 @@ function XpBoardCard({ rows, me, season }: { rows: XpPlayer[]; me: string | null
         </table>
       )}
     </section>
-  );
-}
-
-function VoteRow({ v, premium }: { v: MyVote; premium: boolean }) {
-  const result = v.outcome === null ? `Scored after ${formatDate(v.scoredAfter)}`
-    : v.outcome === "flat" ? "Flat: not counted"
-      : v.outcome === "void" ? "No prices: not counted"
-        : v.outcome === v.direction ? "Right" : "Wrong";
-  const tone = v.outcome === null || v.outcome === "flat" || v.outcome === "void" ? styles.pending
-    : v.outcome === v.direction ? styles.right : styles.wrong;
-  return (
-    <tr>
-      <td>{formatDate(v.pickDate)}</td>
-      <td>{v.ticker && (premium ? <Link href={`/stock/${encodeURIComponent(v.ticker)}`}>{v.ticker}</Link> : v.ticker)}</td>
-      <td className={styles.nowrap}>{HORIZON_LABEL[v.horizon]}</td>
-      <td className={styles.nowrap}>{v.direction === "up" ? "▲ Up" : "▼ Down"}</td>
-      <td className={tone}>{result}</td>
-    </tr>
   );
 }
 
@@ -290,10 +274,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           {mine.length > 0 && tab !== "xp" && (
             <section className={`card ${styles.board}`} data-testid="my-votes">
               <h2 className="section-title">Your recent votes</h2>
-              <table className={styles.table}>
-                <thead><tr><th scope="col">Day</th><th scope="col">Stock</th><th scope="col">Horizon</th><th scope="col">Vote</th><th scope="col">Result</th></tr></thead>
-                <tbody>{mine.map((x) => <VoteRow key={`${x.pickDate}-${x.horizon}`} v={x} premium={v.premium} />)}</tbody>
-              </table>
+              <VoteTable votes={mine} premium={v.premium} />
             </section>
           )}
         </div>

@@ -36,7 +36,10 @@ export default function Privacy() {
           we work out from your votes and their results. The leaderboard is public: it shows your
           leaderboard name (or a player number, until you pick one) with your right guesses,
           accuracy, XP, level and title. It never shows your email address or the name on your
-          account. How the crowd voted is shown only as totals.</li>
+          account. How the crowd voted is shown only as totals. Your public player page, linked from
+          your name, shows your past calls with their results, your rankings, streaks and accuracy
+          by season, sector and direction, and the month you joined; a call shows only once its
+          pick day is over.</li>
         <li><strong>Private leaderboards:</strong> the name of a private leaderboard you create, its
           join link, who you invited and who is a member, and the private leaderboards you joined.
           Members of a private leaderboard see its members&rsquo; leaderboard names and scores, and
