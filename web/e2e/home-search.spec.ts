@@ -1,10 +1,9 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { type Page, expect, test } from "@playwright/test";
-import postgres from "postgres";
 import { formatDate } from "../lib/format";
 import { ownerUrl } from "./env";
-import { login } from "./helpers";
+import { login, withTodayPickLock } from "./helpers";
 
 const today = () => new Date().toISOString().slice(0, 10); // pick dates are UTC dates
 const root = path.resolve(__dirname, "../..");
@@ -21,15 +20,18 @@ test.describe("M5: stock of the day", () => {
   test("a missing row shows the fallback pick, and jobs.pick stores exactly that stock",
     async ({ page }, info) => {
       test.skip(info.project.name !== "desktop", "writes to the database: run once");
-      const db = postgres(ownerUrl(), { max: 1, onnotice: () => {} });
-      try {
+      // Holds the lock the vote tests take: they need today's row, which this test deletes.
+      await withTodayPickLock(async (db) => {
         const date = today();
+        await db`DELETE FROM pick_votes WHERE pick_date >= ${date}::date`;
         await db`DELETE FROM stock_of_the_day WHERE pick_date >= ${date}::date`;
 
         await page.goto("/");
         const banner = page.getByTestId("pick-banner");
         await expect(banner).toHaveAttribute("data-pick-stored", "false");
         await expect(banner).toHaveAttribute("data-pick-method", "fallback_hash");
+        // Before the row is stored, the vote waits for it.
+        await expect(page.getByTestId("vote-box")).toHaveAttribute("data-state", "closed");
         const shown = await banner.getAttribute("data-ticker");
         expect(shown).toMatch(/^[A-Z.]+$/);
         // Featured in the last year (seeded), so never today's pick.
@@ -48,9 +50,8 @@ test.describe("M5: stock of the day", () => {
         await page.reload();
         await expect(banner).toHaveAttribute("data-pick-stored", "true");
         await expect(banner).toHaveAttribute("data-ticker", shown!);
-      } finally {
-        await db.end();
-      }
+        await expect(page.getByTestId("vote-box")).toHaveAttribute("data-state", /open|voted/);
+      });
     });
 
   test("the homepage is the stock page with a dated banner", async ({ page }, info) => {

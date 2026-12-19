@@ -8,8 +8,10 @@ import { formatDate } from "@/lib/format";
 import { emailVerifiedNow, fakeAuth } from "@/lib/session";
 import { billingConfigured } from "@/lib/stripe";
 import { getViewer, signupsOpen } from "@/lib/viewer";
+import { playerName } from "@/lib/votes";
 import { openBillingPortal, startCheckout } from "./actions";
 import styles from "./account.module.css";
+import { NicknameForm } from "./NicknameForm";
 import { SignOutButton } from "./SignOutButton";
 import { VerifyEmail } from "./VerifyEmail";
 
@@ -25,6 +27,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const verified = await emailVerifiedNow(v.user);
   const canSubscribe = !v.premium && billingConfigured() && maySubscribe(a, await signupsOpen(), v.admin)
     && (verified || v.admin);
+  const player = await playerName(a.userId);
   const renews = isPaying(a) && a.currentPeriodEnd ? formatDate(a.currentPeriodEnd.slice(0, 10)) : null;
   return (
     <>
@@ -70,6 +73,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             {v.premium && <Link href="/past-picks" className={styles.secondary}>Past picks</Link>}
             <SignOutButton fake={fakeAuth()} className={styles.secondary} />
           </div>
+          <NicknameForm nickname={player.nickname} fallback={player.fallback} />
         </section>
       </main>
       <SiteFooter />

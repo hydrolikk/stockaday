@@ -20,6 +20,9 @@ export const authLimit = (): Limit => ({ scope: "auth", max: envInt("RATE_LIMIT_
 /** Search box requests (one per keystroke, debounced): per IP and minute. */
 export const searchLimit = (): Limit => ({ scope: "search", max: envInt("RATE_LIMIT_SEARCH", 60), windowSec: 60 });
 
+/** Votes and leaderboard name changes: per IP and minute. */
+export const voteLimit = (): Limit => ({ scope: "vote", max: envInt("RATE_LIMIT_VOTE", 20), windowSec: 60 });
+
 const LOOPBACK = /^(127\.|::1$|::ffff:127\.)/;
 
 export interface Verdict { ok: boolean; retryAfter: number }

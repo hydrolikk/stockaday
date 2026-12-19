@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StockView } from "@/components/StockView";
+import { VoteBox } from "@/components/VoteBox";
 import { formatDate } from "@/lib/format";
 import { getPick, todayUtc } from "@/lib/picks";
 import { getStockById } from "@/lib/stocks";
 import { getViewer } from "@/lib/viewer";
+import { voteState } from "@/lib/votes";
 import styles from "./home.module.css";
 
 // The pick changes at midnight UTC, so the homepage is rendered per request (it is two small
@@ -18,7 +20,9 @@ export default async function Home() {
   const date = todayUtc();
   const pick = await getPick(date);
   const stock = pick && (await getStockById(pick.stockId));
-  const { premium } = await getViewer();
+  const { premium, accounts, user } = await getViewer();
+  // The vote needs accounts (off in the demo) and a pick to vote on (SPEC §5.11).
+  const votes = accounts && stock ? await voteState(user?.id ?? null, date) : null;
   return (
     <>
       <SiteHeader />
@@ -36,7 +40,10 @@ export default async function Home() {
           </p>
         </div>
         {stock ? (
-          <StockView stock={stock} />
+          <StockView
+            stock={stock}
+            belowHeader={votes && <VoteBox ticker={stock.ticker} initial={votes} signedIn={!!user} />}
+          />
         ) : (
           <section className="card section">
             <h1 className="section-title">No stock today</h1>

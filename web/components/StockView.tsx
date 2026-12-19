@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AnalyticsSection } from "@/components/AnalyticsSection";
 import { Correlations } from "@/components/Correlations";
 import { peerIds } from "@/lib/correlation";
@@ -11,8 +12,11 @@ import {
   getNewsEvents, getPeerNames, getPriceHistory, getStatements, getSummary,
 } from "@/lib/stocks";
 
-/** The StockPage layout (SPEC §5.3), shared by /stock/[ticker] and the homepage. */
-export async function StockView({ stock }: { stock: Stock }) {
+/**
+ * The StockPage layout (SPEC §5.3), shared by /stock/[ticker] and the homepage, which puts the
+ * vote (SPEC §5.11) under the header.
+ */
+export async function StockView({ stock, belowHeader }: { stock: Stock; belowHeader?: ReactNode }) {
   const [
     stats, history, fundamentals, filings, news, analytics, statements, summary, classification,
   ] = await Promise.all([
@@ -28,6 +32,7 @@ export async function StockView({ stock }: { stock: Stock }) {
   return (
     <>
       <StockHeader stock={stock} stats={stats} />
+      {belowHeader}
       <PriceChart
         ticker={stock.ticker} daily={history.daily} weekly={history.weekly} events={events}
         spikes={spikes}

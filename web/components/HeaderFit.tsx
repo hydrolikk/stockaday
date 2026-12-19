@@ -3,10 +3,11 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 // Steps the header takes, in order, when its row doesn't fit (SPEC §5.6): hide the theme
-// label, then the "Stock A Day" name, then put the search on its own row as phones do.
+// label, turn the Leaderboard link into a trophy, hide the "Stock A Day" name, then put the
+// search on its own row as phones do.
 // The search box shrinks with the window before any of these. Measured, not guessed from
 // breakpoints, so it holds for every set of links (visitor, member, admin) and any font.
-const STEPS = ["", "label", "label name", "label name stack"];
+const STEPS = ["", "label", "label board", "label board name", "label board name stack"];
 
 export function HeaderFit({ className, children }: { className: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);

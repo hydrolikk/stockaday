@@ -324,7 +324,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | 22:30 | `nightly` → `universe` | Downloads `otherlisted.txt`, classifies rows and diffs against `directory_current`. Logs changes, adds new securities and marks missing ones inactive (`delisted_on`). Refreshes CIKs from SEC. |
 | ~23:00 | `nightly` → `prices` | See §4.1. |
 | after prices | `nightly` → `pick` | Writes tomorrow's (UTC) `stock_of_the_day` row if it is missing. If **today's** row is missing (the run was late), it first writes today's row using the fallback hash, so the stored pick matches what the site displayed. It runs before the slow news step, so the row is stored well before midnight, and the news backfill (featured stocks first) fetches the new pick's headlines the same night. Eligibility depends only on prices. |
-| after pick | `nightly` → `sec` | Fetches submissions for every active CIK (~8 min at 5 requests/s) and upserts new filings. Fetches companyfacts only for CIKs with a new 10-K, 10-Q, 20-F or 40-F. Refreshes SIC and the foreign-filer flag. |
+| after pick | `nightly` → `votes` | Scores the up-or-down votes (§5.11) of each pick whose week is over: writes its `pick_results` row. |
+| after votes | `nightly` → `sec` | Fetches submissions for every active CIK (~8 min at 5 requests/s) and upserts new filings. Fetches companyfacts only for CIKs with a new 10-K, 10-Q, 20-F or 40-F. Refreshes SIC and the foreign-filer flag. |
 | after sec | `nightly` → `news` | Fetches Finnhub news for every active stock from `fetched_through − 2 days` to today (~45 min at 50/min). Spends any remaining minutes on the 1-year backfill, about 300 stocks per night, prioritizing the next featured picks. |
 | after news | `nightly` → `stats` + `financials` + `analytics` | Recomputes `key_stats`, `financial_statements` (M9), `sector_index` and `analytics_latest` for all active stocks. |
 | after analytics | `nightly` → `summary` | Writes the company summary (§6.5) for tomorrow's pick, and today's if it has none: one Claude request each. Does nothing without `ANTHROPIC_API_KEY`. |
@@ -521,7 +522,8 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   `x-forwarded-for`, set by Vercel) and `SESSION_SECRET`: no address is stored. Scopes: `auth`
   (`RATE_LIMIT_AUTH`, default 10) for POSTs to Neon Auth's sign-in, sign-up, email-code and
   reset endpoints and the e2e test routes; `search` (`RATE_LIMIT_SEARCH`, default 60) for
-  `/api/search`. Over the limit: 429 with `Retry-After`, and the forms say "Too many tries".
+  `/api/search`; `vote` (`RATE_LIMIT_VOTE`, default 20) for votes and leaderboard name changes
+  (§5.11). Over the limit: 429 with `Retry-After`, and the forms say "Too many tries".
   Rows older than a day are deleted as requests go. Without `ACCOUNTS_DATABASE_URL` or on a
   database error, nothing is limited. In e2e, localhost is not counted.
 - **Our side of a user:** `app_users` (migration 0011), keyed by the Neon Auth user id, created on
@@ -540,7 +542,8 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   seen, approve and free-access toggles, and data health (last run of each job, failures in 7 days,
   latest price session and stored pick). Every server action checks the admin again.
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
-  invitations, write `blog_posts` (§5.7) and `rate_limits`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
+  invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items` (§5.10) and
+  `pick_votes` (§5.11), and read `pick_results` and `stock_of_the_day`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
   `/api/test/*` through. At launch, `PUBLIC_SITE=1` removes the password gate.
 - **Off by default.** Without `NEON_AUTH_BASE_URL` (and always in demo mode) accounts are off and
   everyone sees everything, as before.
@@ -612,6 +615,37 @@ vests by brand (Amazon or the brand's shop) and flights to financial centres (Bo
   I earn from qualifying purchases." `/privacy` and `/terms` say the same.
 - **Access:** open without the shared password (affiliate programs review the page before
   accepting a site), in the header and the public sitemap. Not in the demo (404).
+
+### 5.11 Votes and leaderboard
+Registered users call the stock of the day: will it close higher or lower a week later?
+- **Who votes:** any signed-in account, once per pick, on today's pick only (UTC date). A vote is
+  final. Before today's row is stored (just after midnight, until `pick-guard`) the box says
+  voting opens shortly. Visitors see Register and Log in instead of the buttons. Off when accounts
+  are off (the demo): no box, no header link, `/leaderboard` is 404.
+- **The box** sits under the stock header on `/` (`web/components/VoteBox.tsx`). Up and Down
+  buttons; a vote goes through the server action `voteOnToday` (`web/app/voteActions.ts`), which
+  checks the viewer, the rate limit and today's date again. After the vote a check mark draws
+  (about one second), then the box shrinks to one line: the vote, the crowd's split ("64% say up
+  (25 votes)", shown only after voting) and when it is scored. Already voted: the line on load.
+  Reduced motion: no animation.
+- **Scoring** (`python -m jobs.votes`, nightly after `pick`): start = the last session before the
+  pick date (the latest close when voting opens); end = the last session on or before start + 7
+  days. Outcome `up` or `down` from the two split-adjusted closes; `flat` when equal. Scored once
+  the calendar holds the end session and the stock has a close after start, and not while the
+  stock waits for a full re-download (a new split). Still missing prices 30 days after the end
+  session: `void`. Flat and void count for nobody. One `pick_results` row per pick, never changed.
+  The website shows the end date from weekdays less the regular NYSE holidays (`web/lib/voteDates.ts`).
+- **Leaderboard** (`/leaderboard`, public, in the header and the sitemap): two top-50 tables,
+  most right guesses (ties: better accuracy) and best accuracy (right / (right + wrong), at least
+  `LEADERBOARD_MIN_VOTES` (default 10) scored votes; ties: more right guesses). The signed-in user gets their record (right, wrong,
+  accuracy, waiting, rank), their row highlighted and their 30 latest votes with results.
+- **Names:** `app_users.nickname`, set under "Leaderboard name" on `/account`: 3–20 letters,
+  digits, spaces, `-` and `_`, unique regardless of case, with staff-like names and
+  "Player <n>" refused (`web/lib/nickname.ts`). Until set, the player shows as
+  "Player <player_no>". The board never shows emails or account names.
+- **Data** (migration 0015): `pick_votes (user_id, pick_date, direction, created_at)`, written by
+  `web_app`; `pick_results`, written by the jobs; `app_users.nickname` and `player_no`.
+  `/privacy` and `/terms` describe the votes, the public names and the rules.
 
 ---
 
