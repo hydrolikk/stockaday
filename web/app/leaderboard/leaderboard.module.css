@@ -50,3 +50,10 @@
 .tab { color: var(--text-secondary); }
 .tab:hover { color: var(--text-primary); }
 .tabOn { background: var(--surface-1); color: var(--text-primary); box-shadow: 0 0 0 1px var(--border); }
+.season { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: -4px 0 16px; }
+.picker { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.92rem; }
+.picker select {
+  font: inherit; font-weight: 600; min-height: 40px; padding: 6px 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface-0); color: var(--text-primary); cursor: pointer;
+}
+.seasonNote { margin: 0; color: var(--text-secondary); font-size: 0.88rem; }

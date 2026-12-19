@@ -164,3 +164,25 @@ def test_run_awards_once_and_the_view_adds_the_votes(conn: psycopg.Connection[An
 def test_the_view_counts_the_vote_xp_of_shared_xp_json(conn: psycopg.Connection[Any]) -> None:
     _seed(conn)
     assert _totals(conn)["c"] == XP["vote"]
+
+
+def test_ledger_dates_each_xp_by_when_it_was_earned(conn: psycopg.Connection[Any]) -> None:
+    _seed(conn)
+    conn.execute("UPDATE pick_results SET end_session = pick_date + 7 WHERE pick_date = %s", (D,))
+    run(conn, D + timedelta(days=4))
+    rows = conn.execute(
+        "SELECT earned_on, xp FROM xp_ledger WHERE user_id = 'c' ORDER BY earned_on"
+    ).fetchall()
+    # c's vote on day 0 is earned that day; its right call on the deciding close, a week later.
+    assert rows == [(D, XP["vote"]), (D + timedelta(days=7), XP["right"]["7"])]
+    # Streak awards are earned on their day; the ledger adds up to player_xp.
+    streak = conn.execute(
+        "SELECT earned_on FROM xp_ledger l WHERE user_id = 'a' AND xp = 10 AND earned_on > %s",
+        (D + timedelta(days=2),),
+    ).fetchall()
+    assert (D + timedelta(days=3),) in streak
+    total = conn.execute(
+        "SELECT (SELECT sum(xp) FROM xp_ledger WHERE user_id = 'a'),"
+        " (SELECT xp FROM player_xp WHERE user_id = 'a')"
+    ).fetchone()
+    assert total is not None and total[0] == total[1]
