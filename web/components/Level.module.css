@@ -1,0 +1,60 @@
+/* Level badge: "Lv 17 · Equity Analyst II" under a player's name. */
+.badge { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-weight: 400; font-size: 0.8rem; color: var(--text-secondary); min-width: 0; }
+.lv {
+  flex: none; padding: 0 6px; border-radius: 999px; font-weight: 700; font-size: 0.72rem; line-height: 1.5;
+  font-variant-numeric: tabular-nums; border: 1px solid var(--border); background: var(--surface-0); color: var(--text-secondary);
+}
+.badgeTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Tier colors: grey to blue to orange to gold. */
+.tier3, .tier4 { background: var(--series-1-fill); border-color: var(--series-1); color: var(--series-1); }
+.tier5, .tier6 { background: color-mix(in srgb, var(--series-2) 14%, transparent); border-color: var(--series-2); color: var(--series-2); }
+.tier7, .tier8 { background: var(--logo-yellow); border-color: var(--logo-yellow); color: #1a1a1a; }
+
+/* The player's level card. */
+.card { display: grid; gap: 10px; }
+.head { display: flex; align-items: center; gap: 12px; }
+.big {
+  flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 800; font-size: 1.15rem; font-variant-numeric: tabular-nums;
+  border: 2px solid var(--border); background: var(--surface-0); color: var(--text-primary);
+}
+.headText { min-width: 0; }
+.name { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.sub { margin: 0; color: var(--text-secondary); font-size: 0.88rem; }
+.bar { height: 10px; border-radius: 999px; background: var(--grid); overflow: hidden; }
+.bar span { display: block; height: 100%; border-radius: inherit; background: var(--series-1); transition: width 600ms ease; }
+.streaks { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 4px 0 0; }
+.streaks div { display: grid; }
+.streaks dt { color: var(--text-secondary); font-size: 0.8rem; }
+.streaks dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Tier list. */
+.tiers { list-style: none; margin: 0; padding: 0; display: grid; }
+.tiers li {
+  display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 10px;
+  padding: 8px 0; border-bottom: 1px solid var(--grid);
+}
+.tiers li:last-child { border-bottom: 0; }
+.icon svg { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.icon .fill { fill: currentColor; stroke: none; }
+.tierName { min-width: 0; }
+.levels { margin-left: 8px; color: var(--text-muted); font-size: 0.8rem; white-space: nowrap; }
+.tierXp { color: var(--text-secondary); font-variant-numeric: tabular-nums; font-size: 0.9rem; white-space: nowrap; }
+.done .icon, .current .icon { color: var(--gain); }
+.current .tierName { font-weight: 700; }
+.locked { color: var(--text-secondary); }
+.locked .icon, .plain .icon { color: var(--text-muted); }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* How XP is earned. */
+.rules { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.rules th { text-align: left; font-weight: 400; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--grid); }
+.rules td { text-align: right; font-weight: 600; padding: 7px 0; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+.fine { margin: 10px 0 0; color: var(--text-secondary); font-size: 0.85rem; }
+
+@media (max-width: 640px) {
+  .rules th, .rules td { display: block; text-align: left; border: 0; padding: 0; }
+  .rules tr { display: block; padding: 7px 0; border-bottom: 1px solid var(--grid); }
+}
+@media (prefers-reduced-motion: reduce) { .bar span { transition: none; } }

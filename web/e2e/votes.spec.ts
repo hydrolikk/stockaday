@@ -42,7 +42,8 @@ test.describe("votes and leaderboard", () => {
       // The week vote: a check mark, then its row shrinks to one line; the 90-day row stays open.
       await week.getByRole("button", { name: "Up" }).click();
       await expect(week).toHaveAttribute("data-state", "confirm");
-      await expect(week.getByRole("status")).toHaveText("Vote counted: Up");
+      await expect(week.getByRole("status")).toContainText("Vote counted: Up");
+      await expect(week.getByTestId("vote-xp")).toHaveText("+10 XP");
       await page.waitForTimeout(700); // the check mark is drawn
       await box.screenshot({ path: `e2e/screenshots/vote-confirm-${info.project.name}.png` });
       await expect(week).toHaveAttribute("data-state", "voted");
@@ -78,10 +79,12 @@ test.describe("votes and leaderboard", () => {
     await login(page, "/leaderboard");
     await expect(page.getByRole("heading", { level: 1, name: "Leaderboard" })).toBeVisible();
     const right = page.getByTestId("board-right");
-    const names = (board: typeof right) => board.locator("tbody tr td:nth-child(2)").allTextContents();
+    const names = (board: typeof right) => board.getByTestId("player-name").allTextContents();
     // Ties on right guesses go to the better accuracy: quiet (1/1), member (1/2), Lucky_7 (1/3).
     expect(await names(right)).toEqual(["Bull Run", "BearHug", "Player 5", "Player 1", "Lucky_7"]);
     await expect(right.locator("tbody tr").first()).toContainText("3/3");
+    // Each name carries its level and title.
+    await expect(right.getByTestId("level-badge").first()).toHaveText("Lv 17Equity Analyst II");
     // The signed-in member's own row is marked.
     await expect(right.locator("tr[data-me]")).toContainText("Player 1");
     // Accuracy needs 3 scored votes in e2e (LEADERBOARD_MIN_VOTES).
@@ -91,6 +94,7 @@ test.describe("votes and leaderboard", () => {
 
     const record = page.getByTestId("my-record");
     await expect(record).toContainText("Player 1");
+    await expect(record.getByTestId("level-badge")).toHaveText("Lv 3Market Rookie III");
     await expect(record.getByRole("link", { name: "Pick a leaderboard name" })).toHaveAttribute("href", "/account#leaderboard-name");
     const votes = page.getByTestId("my-votes").locator("tbody tr");
     await expect(votes).toHaveCount(5); // three week votes, two 90-day ones
@@ -115,6 +119,65 @@ test.describe("votes and leaderboard", () => {
     await expect(page.getByTestId("join").getByRole("link", { name: "Register" })).toBeVisible();
     await expect(page.getByTestId("board-right")).toContainText("Bull Run");
     await expect(page.locator("tr[data-me]")).toHaveCount(0);
+  });
+
+  test("the XP board ranks players by XP and shows the levels", async ({ page }, info) => {
+    await login(page, "/leaderboard?h=xp");
+    await expect(page.getByTestId("horizon-tabs").getByRole("link", { name: "XP" })).toHaveAttribute("aria-current", "page");
+    const board = page.getByTestId("board-xp");
+    const names = await board.getByTestId("player-name").allTextContents();
+    expect(names.slice(0, 5)).toEqual(["Bull Run", "BearHug", "Player 1", "Lucky_7", "Player 5"]);
+    await expect(board.locator("tbody tr").first()).toContainText("1,885 XP");
+    await expect(board.locator("tr[data-me]")).toContainText("135 XP");
+    // No accuracy boards or vote list here.
+    await expect(page.getByTestId("board-right")).toHaveCount(0);
+    await expect(page.getByTestId("my-votes")).toHaveCount(0);
+
+    // The member's level: 135 XP is Market Rookie III (100 to 150), with streaks from the job.
+    const card = page.getByTestId("my-record").getByTestId("level-card");
+    await expect(card).toHaveAttribute("data-level", "3");
+    await expect(card).toContainText("Market Rookie III");
+    await expect(card).toContainText("15 XP to level 4");
+    await expect(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "70");
+    await expect(card.getByTestId("daily-streak")).toHaveText("2 days");
+    await expect(card.getByTestId("right-streak")).toHaveText("1");
+    await expect(page.getByTestId("my-record")).toContainText("#3 of");
+
+    const tiers = page.getByTestId("tier-list").locator("li");
+    await expect(tiers).toHaveCount(9);
+    await expect(tiers.first()).toHaveAttribute("data-state", "current");
+    await expect(tiers.nth(1)).toHaveAttribute("data-state", "locked");
+    await expect(tiers.last()).toContainText("Market Legend");
+    await expect(tiers.last()).toContainText("50,000 XP");
+    await expect(page.getByTestId("xp-rules")).toContainText("A 90-day call that was right");
+    await page.screenshot({ path: `e2e/screenshots/leaderboard-xp-${info.project.name}.png`, fullPage: true });
+
+    // Visitors see the same board, and the tier list without a status.
+    await signInAs(page, null);
+    await page.reload();
+    await expect(page.getByTestId("join")).toBeVisible();
+    await expect(page.getByTestId("tier-list").locator("li").first()).toHaveAttribute("data-state", "plain");
+  });
+
+  test("the account page shows the level, and a new level is announced once", async ({ page }, info) => {
+    await login(page, "/account");
+    const card = page.getByTestId("level-card");
+    await expect(card).toContainText("Market Rookie III");
+    await expect(card.getByRole("link", { name: "Levels and XP" })).toHaveAttribute("href", "/leaderboard?h=xp#levels");
+    // The first visit only records the level; a lower level seen before brings the notice.
+    await expect(page.getByTestId("level-up")).toHaveCount(0);
+    await page.evaluate(() => localStorage.setItem("stockaday.level", "2"));
+    await page.reload();
+    await expect(page.getByTestId("level-up")).toContainText("You are now Market Rookie III.");
+    await page.getByTestId("level-up").evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+    await page.getByTestId("level-card").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `e2e/screenshots/account-level-${info.project.name}.png` });
+    await page.getByTestId("level-up").getByRole("button", { name: "Close" }).click();
+    await expect(page.getByTestId("level-up")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId("level-card")).toBeVisible();
+    await expect(page.getByTestId("level-up")).toHaveCount(0);
   });
 
   test("players pick a leaderboard name on the account page", async ({ page }, info) => {

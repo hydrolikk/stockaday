@@ -34,6 +34,11 @@
 .wrong { color: var(--loss); font-weight: 600; }
 .pending { color: var(--text-secondary); }
 .nowrap { white-space: nowrap; }
+.num { text-align: right; }
+.table th.num { text-align: right; padding-right: 0; }
+.meXp { align-items: stretch; }
+.meXpName { flex: 1 1 200px; display: grid; align-content: start; gap: 2px; }
+.meXp > div:last-child { flex: 1 1 320px; }
 @media (max-width: 640px) {
   .me, .board { padding: 14px 16px; }
   .table { font-size: 0.85rem; }

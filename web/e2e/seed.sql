@@ -314,6 +314,26 @@ INSERT INTO pick_votes (user_id, pick_date, horizon_days, direction) VALUES
   ('fake:bull@example.com', '2025-06-02', 90, 'down'), ('fake:bear@example.com', '2025-06-02', 90, 'up'),
   ('fake:member@example.com', '2025-06-02', 90, 'down'), ('fake:member@example.com', '2026-12-10', 90, 'up');
 
+-- XP (SPEC §5.11): the awards the nightly job would have made, and some made-up streaks.
+-- Totals with 10 XP a vote: Bull Run 1885 (Equity Analyst II), BearHug 340, member 135,
+-- Lucky_7 55, quiet 35.
+INSERT INTO xp_events (user_id, kind, pick_date, horizon_days, xp) VALUES
+  ('fake:bull@example.com', 'right', '2025-06-02', 7, 25), ('fake:bull@example.com', 'right', '2025-06-02', 90, 60),
+  ('fake:bull@example.com', 'right', '2026-12-08', 7, 25), ('fake:bull@example.com', 'right', '2026-12-09', 7, 25),
+  ('fake:bull@example.com', 'right_streak', '2026-12-09', 7, 10),
+  ('fake:bull@example.com', 'milestone', '2026-10-07', 0, 50), ('fake:bull@example.com', 'milestone', '2026-10-30', 0, 150),
+  ('fake:bear@example.com', 'right', '2025-06-02', 7, 25), ('fake:bear@example.com', 'right', '2026-12-09', 7, 25),
+  ('fake:member@example.com', 'right', '2025-06-02', 7, 25), ('fake:member@example.com', 'right', '2025-06-02', 90, 60),
+  ('fake:lucky@example.com', 'right', '2026-12-08', 7, 25),
+  ('fake:quiet@example.com', 'right', '2026-12-09', 7, 25);
+INSERT INTO xp_events (user_id, kind, pick_date, horizon_days, xp)
+  SELECT 'fake:bull@example.com', 'daily_streak', d, 0, 25 FROM generate_series('2026-10-01'::date, '2026-11-29', '1 day') d;
+INSERT INTO xp_events (user_id, kind, pick_date, horizon_days, xp)
+  SELECT 'fake:bear@example.com', 'daily_streak', d, 0, 25 FROM generate_series('2026-11-20'::date, '2026-11-29', '1 day') d;
+INSERT INTO player_stats (user_id, daily_streak, best_daily_streak, right_streak, best_right_streak, as_of) VALUES
+  ('fake:member@example.com', 2, 4, 1, 1, '2026-12-11'),
+  ('fake:bull@example.com', 0, 60, 3, 3, '2026-12-11');
+
 -- The blog (SPEC §5.7): one published article and this week's generated draft. Fake text.
 INSERT INTO blog_posts (slug, title, summary, body, status, week_start, week_end, tickers, model,
   created_at, updated_at, published_at) VALUES

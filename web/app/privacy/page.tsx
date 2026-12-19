@@ -31,10 +31,11 @@ export default function Privacy() {
         <li><strong>Your membership:</strong> plan, status and renewal date, and the customer and
           subscription IDs that Stripe gives us. Card details go straight to Stripe; we never see
           or store them.</li>
-        <li><strong>Your votes and leaderboard name:</strong> each up-or-down vote you cast on the
-          stock of the day, with its date, and the leaderboard name you pick. The leaderboard is
-          public: it shows your leaderboard name (or a player number, until you pick one) with your
-          right guesses and accuracy. It never shows your email address or the name on your
+        <li><strong>Your votes, XP and leaderboard name:</strong> each up-or-down vote you cast on the
+          stock of the day, with its date, the leaderboard name you pick, and the XP and streaks
+          we work out from your votes and their results. The leaderboard is public: it shows your
+          leaderboard name (or a player number, until you pick one) with your right guesses,
+          accuracy, XP, level and title. It never shows your email address or the name on your
           account. How the crowd voted is shown only as totals.</li>
         <li><strong>Usage statistics:</strong> pages viewed, referrer, country, browser and device
           type, counted by Vercel Web Analytics without cookies and without identifying you.</li>
@@ -64,7 +65,8 @@ export default function Privacy() {
         We use only cookies the site needs: a sign-in cookie that keeps you logged in, and, while
         the site is in private testing, a cookie for the access password. No advertising or
         tracking cookies, and no third-party trackers. Your display preferences (colour theme and
-        chart type) are kept in your browser&rsquo;s local storage and are never sent to us.
+        chart type) and the last level the site showed you (so it can say &ldquo;Level up!&rdquo;
+        once) are kept in your browser&rsquo;s local storage and are never sent to us.
       </p>
       <p>
         The Lifestyle page links to shops such as Amazon and Booking.com, some through affiliate
@@ -88,7 +90,7 @@ export default function Privacy() {
 
       <h2>How long we keep it</h2>
       <ul>
-        <li>Account data, votes and leaderboard name: until you ask us to delete the account.</li>
+        <li>Account data, votes, XP and leaderboard name: until you ask us to delete the account.</li>
         <li>Billing records: as long as tax law requires (often 6 to 10 years), at Stripe.</li>
         <li>Error reports: up to 90 days. Rate-limit hashes: less than a day.</li>
       </ul>

@@ -1,0 +1,22 @@
+{
+  "_comment": "XP and levels (SPEC §5.11). Read by jobs/votes/xp.py; web/lib/xp.ts holds a copy and the player_xp view (db/migrations) the per-vote XP. Change all together: web/tests/xp.test.ts checks them.",
+  "vote": 10,
+  "right": { "7": 25, "90": 60 },
+  "contrarian": { "7": 12, "90": 30 },
+  "daily_streak": { "from": 3, "step": 5, "max": 25 },
+  "right_streak": { "from": 3, "step": 10, "max": 30 },
+  "milestones": { "7": 50, "30": 150, "100": 500 },
+  "titles": [
+    ["Market Rookie", 0],
+    ["Junior Analyst", 250],
+    ["Research Associate", 750],
+    ["Equity Analyst", 1500],
+    ["Senior Analyst", 3000],
+    ["Portfolio Manager", 6000],
+    ["Managing Director", 12000],
+    ["Chief Investment Officer", 25000],
+    ["Market Legend", 50000]
+  ],
+  "top": 100000,
+  "sub_levels": 5
+}
