@@ -14,20 +14,26 @@ import {
 } from "@/lib/votes";
 import { LIFETIME, type Season, daysLeft, parseSeason, seasonOf, seasonsUpTo } from "@/lib/seasons";
 import { formatXp } from "@/lib/xp";
-import { SeasonPicker } from "./SeasonPicker";
+import { type BoardSummary, viewerBoards } from "@/lib/privateBoards";
+import { Picker } from "./Picker";
 import styles from "./leaderboard.module.css";
 
 // The leaderboard (SPEC §5.11): open to everyone, read at request time. One board per vote
 // horizon (?h=7, the default, or ?h=90). Players are ranked by right guesses and, once they have
 // enough scored votes (LEADERBOARD_MIN_VOTES), by accuracy. ?h=xp ranks them by XP and shows the
 // levels and how XP is earned. Every name carries its level and title. Each tab is cut by season
-// (?s=2027-q1, a calendar quarter; the current one by default) or lifetime (?s=all).
+// (?s=2027-q1, a calendar quarter; the current one by default) or lifetime (?s=all). A member of
+// private leaderboards can show just one of them (?b=<id>); anyone else gets a 404 for it.
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
-  title: "Leaderboard",
-  description: "Who calls the stock of the day best: the most right guesses and the best accuracy.",
-  alternates: { canonical: "/leaderboard" },
-};
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ b?: string }> }): Promise<Metadata> {
+  const { b } = await searchParams;
+  return {
+    title: "Leaderboard",
+    description: "Who calls the stock of the day best: the most right guesses and the best accuracy.",
+    alternates: { canonical: "/leaderboard" },
+    ...(b ? { robots: { index: false, follow: false } } : {}),
+  };
+}
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
@@ -112,11 +118,12 @@ const TABS: { tab: Tab; label: string }[] = [
   { tab: "xp", label: "XP" },
 ];
 
-/** The URL of a tab and season; the defaults (1 week, the current season) are left out. */
-function boardHref(tab: Tab, seasonKey: string, current: string): string {
+/** The URL of a tab, season and board; the defaults (1 week, the current season, everyone) are left out. */
+function boardHref(tab: Tab, seasonKey: string, current: string, board: number | null): string {
   const q = new URLSearchParams();
   if (tab !== 7) q.set("h", String(tab));
   if (seasonKey !== current) q.set("s", seasonKey);
+  if (board) q.set("b", String(board));
   const qs = q.toString();
   return qs ? `/leaderboard?${qs}` : "/leaderboard";
 }
@@ -129,10 +136,10 @@ function seasonNote(season: Season | null, today: string, first: Season): string
   return `${dates}. ${left} ${left === 1 ? "day" : "days"} left.`;
 }
 
-export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ h?: string; s?: string }> }) {
+export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ h?: string; s?: string; b?: string }> }) {
   const v = await getViewer();
   if (!v.accounts) notFound();
-  const { h, s } = await searchParams;
+  const { h, s, b } = await searchParams;
   const tab: Tab = h === "xp" ? "xp" : h === "90" ? 90 : 7;
   const horizon: Horizon = tab === "xp" ? 7 : tab;
   const today = todayUtc();
@@ -141,8 +148,13 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const season: Season | null = s === LIFETIME ? null : parseSeason(s, today) ?? current;
   const seasonKey = season?.key ?? LIFETIME;
   const me = v.user?.id ?? null;
+  const myBoards: BoardSummary[] = me ? await viewerBoards(me) : [];
+  const priv = b === undefined ? null : myBoards.find((x) => String(x.id) === b) ?? null;
+  if (b !== undefined && !priv) notFound(); // not a member, or no such board: it stays private
+  const boardId = priv?.id ?? null;
+  const href = (t: Tab, sk: string, bid: number | null = boardId) => boardHref(t, sk, current.key, bid);
   const [board, xps, mine, name, myXp, streaks] = await Promise.all([
-    tab === "xp" ? null : leaderboard(me, horizon, season), tab === "xp" ? xpBoard(me, season) : null,
+    tab === "xp" ? null : leaderboard(me, horizon, season, boardId), tab === "xp" ? xpBoard(me, season, boardId) : null,
     me ? myVotes(me) : Promise.resolve([]), me ? playerName(me) : Promise.resolve(null),
     me ? playerXp(me) : Promise.resolve(0), me && tab === "xp" ? playerStreaks(me, today) : null,
   ]);
@@ -161,10 +173,18 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             horizon has its own board, by season (a calendar quarter) or lifetime. Votes, right calls and
             streaks also earn XP and levels. Just for fun: not investment advice.
           </p>
+          {priv && (
+            <div className={styles.privateHead} data-testid="private-head">
+              <p className={styles.eyebrow}>Private leaderboard</p>
+              <h2 className={styles.privateName}>{priv.name}</h2>
+              <span className={styles.small}>by {priv.owner} · {priv.members} {priv.members === 1 ? "member" : "members"} ·{" "}
+                <Link href="/account#private-leaderboards">Manage</Link></span>
+            </div>
+          )}
           <nav className={styles.tabs} aria-label="Board" data-testid="horizon-tabs">
             {TABS.map((t) => (
               <Link
-                key={t.tab} href={boardHref(t.tab, seasonKey, current.key)} aria-current={t.tab === tab ? "page" : undefined}
+                key={t.tab} href={href(t.tab, seasonKey)} aria-current={t.tab === tab ? "page" : undefined}
                 className={t.tab === tab ? styles.tabOn : styles.tab}
               >
                 {t.label}
@@ -172,14 +192,23 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             ))}
           </nav>
           <div className={styles.season} data-testid="season">
-            <SeasonPicker
-              value={seasonKey}
+            {myBoards.length > 0 && (
+              <Picker
+                label="Board" testId="board-picker" value={boardId ? String(boardId) : "everyone"}
+                options={[
+                  { value: "everyone", label: "Everyone", href: href(tab, seasonKey, null) },
+                  ...myBoards.map((x) => ({ value: String(x.id), label: x.name, href: href(tab, seasonKey, x.id) })),
+                ]}
+              />
+            )}
+            <Picker
+              label="Season" testId="season-picker" value={seasonKey}
               options={[
                 ...seasons.map((x) => ({
-                  value: x.key, href: boardHref(tab, x.key, current.key),
+                  value: x.key, href: href(tab, x.key),
                   label: x.key === current.key ? `${x.label} (now)` : x.label,
                 })),
-                { value: LIFETIME, href: boardHref(tab, LIFETIME, current.key), label: "Lifetime" },
+                { value: LIFETIME, href: href(tab, LIFETIME), label: "Lifetime" },
               ]}
             />
             <p className={styles.seasonNote} data-testid="season-note">{seasonNote(season, today, seasons[seasons.length - 1])}</p>

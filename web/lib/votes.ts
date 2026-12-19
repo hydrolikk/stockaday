@@ -95,8 +95,13 @@ type BoardRow = {
   right_rank: number; acc_rank: number | null; players: number; xp: number;
 };
 
-/** The boards for one horizon: lifetime, or the votes whose deciding close falls in a season. */
-export async function leaderboard(userId: string | null, horizon: Horizon, season: Season | null = null): Promise<Leaderboard> {
+/**
+ * The boards for one horizon: lifetime, or the votes whose deciding close falls in a season;
+ * everyone, or only the members of a private leaderboard (boardId).
+ */
+export async function leaderboard(
+  userId: string | null, horizon: Horizon, season: Season | null = null, boardId: number | null = null,
+): Promise<Leaderboard> {
   const min = minAccuracyVotes();
   const from = season?.start ?? null;
   const to = season?.end ?? null;
@@ -108,6 +113,8 @@ export async function leaderboard(userId: string | null, horizon: Horizon, seaso
       FROM pick_votes v JOIN pick_results r USING (pick_date, horizon_days)
       WHERE r.outcome IN ('up', 'down') AND v.horizon_days = ${horizon}
         AND (${from}::date IS NULL OR r.end_session BETWEEN ${from}::date AND ${to}::date)
+        AND (${boardId}::bigint IS NULL OR v.user_id IN
+             (SELECT user_id FROM private_board_members WHERE board_id = ${boardId}::bigint))
       GROUP BY v.user_id
     ), ranked AS (
       SELECT s.*, u.nickname, u.player_no,
@@ -217,13 +224,15 @@ export interface XpPlayer {
  * Players ranked by XP: lifetime, or earned in a season (xp_ledger). Ties share a rank and list
  * the earlier player first.
  */
-export async function xpBoard(userId: string | null, season: Season | null = null): Promise<XpBoard> {
+export async function xpBoard(userId: string | null, season: Season | null = null, boardId: number | null = null): Promise<XpBoard> {
   const from = season?.start ?? null;
   const to = season?.end ?? null;
   const rows = await accountsSql()<{ user_id: string; nickname: string | null; player_no: string; xp: number; total: number; rank: number; players: number }[]>`
     WITH earned AS (
       SELECT user_id, sum(xp)::int AS xp FROM xp_ledger
-      WHERE ${from}::date IS NULL OR earned_on BETWEEN ${from}::date AND ${to}::date
+      WHERE (${from}::date IS NULL OR earned_on BETWEEN ${from}::date AND ${to}::date)
+        AND (${boardId}::bigint IS NULL OR user_id IN
+             (SELECT user_id FROM private_board_members WHERE board_id = ${boardId}::bigint))
       GROUP BY user_id
     ), ranked AS (
       SELECT e.user_id, e.xp, t.xp AS total, u.nickname, u.player_no,
