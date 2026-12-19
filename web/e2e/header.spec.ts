@@ -7,6 +7,8 @@ import { login } from "./helpers";
 // does the search take its own row, as on phones.
 
 async function state(page: Page) {
+  // The header refits in a ResizeObserver callback, before the next paint: measure after it.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   return page.getByTestId("header-row").evaluate((row) => {
     const box = (el: Element | null) => el?.getBoundingClientRect() ?? null;
     const label = row.querySelector("[data-theme-label]");
@@ -36,7 +38,6 @@ for (const who of [
     const seen: string[] = [];
     for (let width = 1280; width >= 650; width -= 30) {
       await page.setViewportSize({ width, height: 800 });
-      await expect.poll(async () => (await state(page)).hide !== undefined).toBe(true);
       const s = await state(page);
       if (!seen.includes(s.hide)) seen.push(s.hide);
       expect(s.overflow, `page overflow at ${width}px`).toBeLessThanOrEqual(0);

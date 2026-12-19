@@ -69,10 +69,11 @@ def _seed(conn: psycopg.Connection[Any], sessions: list[date], closes: Closes) -
             )
 
 
-def _results(conn: psycopg.Connection[Any]) -> dict[date, tuple[Any, ...]]:
+def _results(conn: psycopg.Connection[Any], days: int = 7) -> dict[date, tuple[Any, ...]]:
     rows = conn.execute(
         "SELECT pick_date, security_id, start_session, start_close, end_session, end_close, outcome"
-        " FROM pick_results"
+        " FROM pick_results WHERE horizon_days = %s ORDER BY pick_date",
+        (days,),
     ).fetchall()
     return {r[0]: tuple(r[1:]) for r in rows}
 
@@ -112,13 +113,14 @@ def test_run_scores_finished_weeks_only(conn: psycopg.Connection[Any]) -> None:
         up[date(2026, 12, 11)],
         "up",
     )
-    assert first.scored == {"up": 2, "down": 1, "flat": 1} and first.pending == 1
+    # The 90-day votes of all five picks wait.
+    assert first.scored == {"7d up": 2, "7d down": 1, "7d flat": 1} and first.pending == 6
 
     # Nothing is scored twice; the halted pick turns void a month after its week.
     end = window(SessionCalendar(sessions), date(2026, 11, 24)).end
     assert run(conn, end + timedelta(days=VOID_AFTER_DAYS)).scored == {}
     later = run(conn, end + timedelta(days=VOID_AFTER_DAYS + 1))
-    assert later.scored == {"void": 1} and later.pending == 0
+    assert later.scored == {"7d void": 1}
     assert _results(conn)[date(2026, 11, 24)][-1] == "void"
 
 
@@ -134,8 +136,54 @@ def test_run_waits_for_the_end_session_and_a_split_refetch(conn: psycopg.Connect
     )
     r = run(conn, date(2026, 12, 8))
     # Dec 2's week ends Dec 8, not stored yet; Nov 25 waits for the refetch.
-    assert r.scored == {} and r.pending == 2
+    assert r.scored == {} and r.pending == 4  # with both 90-day votes
     conn.execute("UPDATE price_fetch_status SET needs_full_refetch = false")
     r = run(conn, date(2026, 12, 8))
-    assert r.scored == {"up": 1} and r.pending == 1
+    assert r.scored == {"7d up": 1} and r.pending == 3
     assert list(_results(conn)) == [date(2026, 11, 25)]
+
+
+def test_window_90_days() -> None:
+    cal = SessionCalendar(weekdays(date(2026, 1, 5), date(2026, 6, 30)))
+    # Wed Feb 4: Tue Feb 3 -> 90 days later is Mon May 4.
+    w = window(cal, date(2026, 2, 4), 90)
+    assert (w.start, w.end) == (date(2026, 2, 3), date(2026, 5, 4))
+    # A Monday pick starts on Fri Jan 30; 90 days later is Thu Apr 30.
+    assert window(cal, date(2026, 2, 2), 90).end == date(2026, 4, 30)
+    # A Tuesday pick starts Mon Feb 9; 90 days later is Sun May 10: the Friday before.
+    assert window(cal, date(2026, 2, 10), 90) == type(w)(date(2026, 2, 9), date(2026, 5, 8))
+
+
+def test_run_scores_each_horizon_on_its_own(conn: psycopg.Connection[Any]) -> None:
+    sessions = weekdays(date(2026, 1, 5), date(2026, 5, 8))
+    # Up for its first month, then down below the start: the week says up, 90 days says down.
+    closes = {d: 20.0 + i if i < 20 else 60.0 - i for i, d in enumerate(sessions)}
+    first = [d for d in sessions if d <= date(2026, 1, 30)]
+    _seed(conn, first, {1: {d: closes[d] for d in first}})
+    conn.execute("INSERT INTO stock_of_the_day VALUES ('2026-01-07', 1, 'random')")
+    early = run(conn, date(2026, 2, 1))
+    assert early.scored == {"7d up": 1} and early.pending == 1
+
+    rest = [d for d in sessions if d > date(2026, 1, 30)]
+    conn.execute(
+        "INSERT INTO benchmark_prices (symbol, session_date, close)"
+        " SELECT '^GSPC', d, 100 FROM unnest(%s::date[]) d",
+        (rest,),
+    )
+    for d in rest:
+        c = closes[d]
+        conn.execute(
+            "INSERT INTO daily_prices (security_id, session_date, open, high, low, close,"
+            " volume) VALUES (1, %s, %s, %s, %s, %s, 1000)",
+            (d, c, c, c, c),
+        )
+    late = run(conn, date(2026, 5, 9))
+    assert late.scored == {"90d down": 1} and late.pending == 0
+    got = _results(conn, 90)[date(2026, 1, 7)]
+    assert got[1:] == (
+        date(2026, 1, 6),
+        closes[date(2026, 1, 6)],
+        date(2026, 4, 6),
+        closes[date(2026, 4, 6)],
+        "down",
+    )

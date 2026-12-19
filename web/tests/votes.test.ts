@@ -52,4 +52,13 @@ describe("vote window", () => {
     expect(isSession("2026-12-24")).toBe(true);
     expect(isSession("2026-12-26")).toBe(false);
   });
+
+  it("looks 90 days ahead for the long vote", () => {
+    // Fri Dec 18 + 90 days = Wed Mar 18 2027.
+    expect(voteWindow("2026-12-19", null, 90)).toEqual({ start: "2026-12-18", end: "2027-03-18" });
+    // A Monday pick after New Year's Day starts on Thu Dec 31; + 90 days = Wed Mar 31.
+    expect(voteWindow("2027-01-04", null, 90)).toEqual({ start: "2026-12-31", end: "2027-03-31" });
+    // Landing on a weekend: Mon Feb 9 2026 + 90 = Sun May 10 -> Fri May 8.
+    expect(voteWindow("2026-02-10", null, 90).end).toBe("2026-05-08");
+  });
 });
