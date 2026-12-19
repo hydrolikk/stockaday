@@ -34,6 +34,7 @@ STEPS: list[tuple[str, list[str]]] = [
     ("universe", []),
     ("prices", ["nightly", "--no-health"]),  # health runs last, over everything
     ("pick", []),
+    ("votes", []),  # scores the up-or-down votes once a pick's week is over
     ("sec", []),
     ("news", ["--max-minutes", str(NEWS_MAX_MINUTES)]),
     ("stats", []),

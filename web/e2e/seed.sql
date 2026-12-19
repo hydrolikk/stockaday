@@ -285,6 +285,28 @@ INSERT INTO app_users (user_id, email, name, approved, stripe_customer_id, subsc
   ('fake:payer@example.com', 'payer@example.com', 'Payer', true, 'cus_seed_payer', 'sub_seed_payer',
    'active', '2027-01-05 00:00+00', '2026-12-05 12:00+00', '2026-12-11 18:00+00');
 
+-- Votes and the leaderboard (SPEC §5.11): made-up players and scores on the seeded picks.
+-- Dec 10's week is not scored yet. Player numbers follow the insert order (member is 1).
+INSERT INTO app_users (user_id, email, name, approved, nickname, created_at, last_seen_at) VALUES
+  ('fake:bull@example.com', 'bull@example.com', 'Bull', false, 'Bull Run', '2026-11-02 12:00+00', '2026-12-11 12:00+00'),
+  ('fake:bear@example.com', 'bear@example.com', 'Bear', false, 'BearHug', '2026-11-03 12:00+00', '2026-12-11 12:00+00'),
+  ('fake:quiet@example.com', 'quiet@example.com', 'Quiet', false, NULL, '2026-11-04 12:00+00', '2026-12-11 12:00+00'),
+  ('fake:lucky@example.com', 'lucky@example.com', 'Lucky', false, 'Lucky_7', '2026-11-05 12:00+00', '2026-12-11 12:00+00');
+INSERT INTO pick_results (pick_date, security_id, start_session, end_session, outcome) VALUES
+  ('2025-06-02', 3, '2025-05-30', '2025-06-06', 'up'),
+  ('2026-12-08', 2, '2026-12-07', '2026-12-14', 'down'),
+  ('2026-12-09', 5, '2026-12-08', '2026-12-15', 'up');
+INSERT INTO pick_votes (user_id, pick_date, direction) VALUES
+  ('fake:bull@example.com', '2025-06-02', 'up'), ('fake:bull@example.com', '2026-12-08', 'down'),
+  ('fake:bull@example.com', '2026-12-09', 'up'),
+  ('fake:bear@example.com', '2025-06-02', 'up'), ('fake:bear@example.com', '2026-12-08', 'up'),
+  ('fake:bear@example.com', '2026-12-09', 'up'),
+  ('fake:quiet@example.com', '2026-12-09', 'up'),
+  ('fake:member@example.com', '2025-06-02', 'up'), ('fake:member@example.com', '2026-12-08', 'up'),
+  ('fake:member@example.com', '2026-12-10', 'down'),
+  ('fake:lucky@example.com', '2025-06-02', 'down'), ('fake:lucky@example.com', '2026-12-08', 'down'),
+  ('fake:lucky@example.com', '2026-12-09', 'down');
+
 -- The blog (SPEC §5.7): one published article and this week's generated draft. Fake text.
 INSERT INTO blog_posts (slug, title, summary, body, status, week_start, week_end, tickers, model,
   created_at, updated_at, published_at) VALUES

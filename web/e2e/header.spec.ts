@@ -3,7 +3,8 @@ import { ADMIN_EMAIL } from "./env";
 import { login } from "./helpers";
 
 // The header narrows without wrapping into a mess (SPEC §5.6): first the theme label goes,
-// then the "Stock A Day" name, and only then does the search take its own row, as on phones.
+// then the Leaderboard link becomes a trophy, then the "Stock A Day" name goes, and only then
+// does the search take its own row, as on phones.
 
 async function state(page: Page) {
   return page.getByTestId("header-row").evaluate((row) => {
@@ -11,11 +12,13 @@ async function state(page: Page) {
     const label = row.querySelector("[data-theme-label]");
     const name = row.querySelector("[data-testid=logo] span span");
     const visible = (el: Element | null) => !!el && getComputedStyle(el).display !== "none";
+    const board = row.querySelector("[data-testid=leaderboard-link]");
     return {
       hide: row.getAttribute("data-hide") ?? "",
       overflow: document.documentElement.scrollWidth - window.innerWidth,
       rowOverflow: row.scrollWidth - row.clientWidth,
       label: visible(label), name: visible(name),
+      boardText: visible(board?.querySelector("span") ?? null), boardIcon: visible(board?.querySelector("svg") ?? null),
       logo: box(row.querySelector("[data-testid=logo]")), nav: box(row.querySelector("nav")),
       search: box(row.querySelector("[role=combobox]")),
     };
@@ -39,6 +42,9 @@ for (const who of [
       expect(s.overflow, `page overflow at ${width}px`).toBeLessThanOrEqual(0);
       expect(s.label, `label at ${width}px`).toBe(!s.hide.includes("label"));
       expect(s.name, `name at ${width}px`).toBe(!s.hide.includes("name"));
+      // The Leaderboard link: its word, or the trophy, never both.
+      expect(s.boardText, `leaderboard word at ${width}px`).toBe(!s.hide.includes("board"));
+      expect(s.boardIcon, `trophy at ${width}px`).toBe(s.hide.includes("board"));
       // The logo and the links always share a line.
       expect(Math.abs(middle(s.logo!) - middle(s.nav!)), `logo and links at ${width}px`).toBeLessThan(8);
       if (s.search) {
@@ -54,7 +60,7 @@ for (const who of [
       }
     }
     // Steps only ever add up, in order.
-    const order = ["", "label", "label name", "label name stack"];
+    const order = ["", "label", "label board", "label board name", "label board name stack"];
     expect(seen.map((h) => order.indexOf(h))).toEqual([...seen.map((h) => order.indexOf(h))].sort());
     expect(seen[0]).toBe("");
   });

@@ -1,0 +1,130 @@
+"""Scoring the up-or-down votes (SPEC §5.11)."""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from typing import Any
+
+import psycopg
+
+from jobs.sessions import SessionCalendar
+from jobs.votes.service import VOID_AFTER_DAYS, outcome, run, window
+
+
+def weekdays(start: date, end: date) -> list[date]:
+    out, d = [], start
+    while d <= end:
+        if d.weekday() < 5:
+            out.append(d)
+        d += timedelta(days=1)
+    return out
+
+
+HOLIDAY = date(2026, 12, 25)  # a Friday
+CAL = SessionCalendar([d for d in weekdays(date(2026, 11, 2), date(2027, 1, 29)) if d != HOLIDAY])
+
+
+def test_window_is_one_week_from_the_close_before_the_pick() -> None:
+    # Wednesday pick: Tuesday's close to the next Tuesday's.
+    w = window(CAL, date(2026, 12, 2))
+    assert (w.start, w.end) == (date(2026, 12, 1), date(2026, 12, 8))
+    # Monday and Sunday picks both start from Friday's close.
+    assert window(CAL, date(2026, 12, 7)).start == date(2026, 12, 4)
+    assert window(CAL, date(2026, 12, 6)) == window(CAL, date(2026, 12, 7))
+    # The end falls on a holiday (Friday Dec 25): the session before it.
+    assert window(CAL, date(2026, 12, 21)) == type(w)(date(2026, 12, 18), date(2026, 12, 24))
+    # The start falls after a holiday: Saturday Dec 26 starts from Thursday Dec 24.
+    assert window(CAL, date(2026, 12, 26)).start == date(2026, 12, 24)
+    # Beyond the stored calendar, weekdays stand in.
+    late = window(CAL, date(2027, 2, 10))
+    assert (late.start, late.end) == (date(2027, 2, 9), date(2027, 2, 16))
+
+
+def test_outcome() -> None:
+    assert outcome(10.0, 10.5) == "up"
+    assert outcome(10.0, 9.5) == "down"
+    assert outcome(10.0, 10.0) == "flat"
+
+
+Closes = dict[int, dict[date, float]]
+
+
+def _seed(conn: psycopg.Connection[Any], sessions: list[date], closes: Closes) -> None:
+    conn.execute(
+        "INSERT INTO benchmark_prices (symbol, session_date, close)"
+        " SELECT '^GSPC', d, 100 FROM unnest(%s::date[]) d",
+        (sessions,),
+    )
+    for sid, by_date in closes.items():
+        conn.execute(
+            "INSERT INTO securities (security_id, ticker, name, first_listed_seen)"
+            " VALUES (%s, %s, %s, '2020-01-01')",
+            (sid, f"T{sid}", f"Test {sid}"),
+        )
+        for d, c in by_date.items():
+            conn.execute(
+                "INSERT INTO daily_prices (security_id, session_date, open, high, low, close,"
+                " volume) VALUES (%s, %s, %s, %s, %s, %s, 1000)",
+                (sid, d, c, c, c, c),
+            )
+
+
+def _results(conn: psycopg.Connection[Any]) -> dict[date, tuple[Any, ...]]:
+    rows = conn.execute(
+        "SELECT pick_date, security_id, start_session, start_close, end_session, end_close, outcome"
+        " FROM pick_results"
+    ).fetchall()
+    return {r[0]: tuple(r[1:]) for r in rows}
+
+
+def test_run_scores_finished_weeks_only(conn: psycopg.Connection[Any]) -> None:
+    sessions = weekdays(date(2026, 11, 2), date(2026, 12, 11))
+    up = {d: 10.0 + i for i, d in enumerate(sessions)}
+    down = {d: 50.0 - i for i, d in enumerate(sessions)}
+    flat = {d: 7.0 for d in sessions}
+    halted = {d: 5.0 for d in sessions if d <= date(2026, 11, 20)}  # no prices after Nov 20
+    _seed(conn, sessions, {1: up, 2: down, 3: flat, 4: halted})
+    conn.execute(
+        "INSERT INTO stock_of_the_day (pick_date, security_id, method) VALUES"
+        " ('2026-11-25', 1, 'random'), ('2026-11-26', 2, 'random'), ('2026-11-27', 3, 'random'),"
+        " ('2026-11-24', 4, 'random'), ('2026-12-07', 1, 'random')"
+    )
+    first = run(conn, date(2026, 12, 12))
+    got = _results(conn)
+    # Nov 25 (Wed): Tue Nov 24 -> Tue Dec 1.
+    assert got[date(2026, 11, 25)] == (1, date(2026, 11, 24), up[date(2026, 11, 24)],
+                                        date(2026, 12, 1), up[date(2026, 12, 1)], "up")
+    assert got[date(2026, 11, 26)][-1] == "down"
+    assert got[date(2026, 11, 27)][-1] == "flat"
+    # The halted stock waits. The Dec 7 pick (Monday: Fri Dec 4 -> Fri Dec 11) is scored, as
+    # Dec 11 is stored.
+    assert date(2026, 11, 24) not in got
+    assert got[date(2026, 12, 7)][1:] == (date(2026, 12, 4), up[date(2026, 12, 4)],
+                                          date(2026, 12, 11), up[date(2026, 12, 11)], "up")
+    assert first.scored == {"up": 2, "down": 1, "flat": 1} and first.pending == 1
+
+    # Nothing is scored twice; the halted pick turns void a month after its week.
+    end = window(SessionCalendar(sessions), date(2026, 11, 24)).end
+    assert run(conn, end + timedelta(days=VOID_AFTER_DAYS)).scored == {}
+    later = run(conn, end + timedelta(days=VOID_AFTER_DAYS + 1))
+    assert later.scored == {"void": 1} and later.pending == 0
+    assert _results(conn)[date(2026, 11, 24)][-1] == "void"
+
+
+def test_run_waits_for_the_end_session_and_a_split_refetch(conn: psycopg.Connection[Any]) -> None:
+    sessions = weekdays(date(2026, 11, 2), date(2026, 12, 7))
+    _seed(conn, sessions, {1: {d: 10.0 + i for i, d in enumerate(sessions)}})
+    conn.execute(
+        "INSERT INTO stock_of_the_day (pick_date, security_id, method) VALUES"
+        " ('2026-12-02', 1, 'random'), ('2026-11-25', 1, 'random')"
+    )
+    conn.execute(
+        "INSERT INTO price_fetch_status (security_id, needs_full_refetch) VALUES (1, true)"
+    )
+    r = run(conn, date(2026, 12, 8))
+    # Dec 2's week ends Dec 8, not stored yet; Nov 25 waits for the refetch.
+    assert r.scored == {} and r.pending == 2
+    conn.execute("UPDATE price_fetch_status SET needs_full_refetch = false")
+    r = run(conn, date(2026, 12, 8))
+    assert r.scored == {"up": 1} and r.pending == 1
+    assert list(_results(conn)) == [date(2026, 11, 25)]

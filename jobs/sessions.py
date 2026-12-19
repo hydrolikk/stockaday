@@ -53,6 +53,15 @@ class SessionCalendar:
             return self.sessions[0]
         return nxt
 
+    def last_before(self, d: date) -> date:
+        """The last session strictly before d."""
+        if self.sessions and self.sessions[0] < d <= self.sessions[-1] + timedelta(days=1):
+            return self.sessions[bisect.bisect_left(self.sessions, d) - 1]
+        prev = d - timedelta(days=1)
+        while prev.weekday() >= 5:
+            prev -= timedelta(days=1)
+        return prev
+
     def place(self, ts: datetime) -> date:
         if ts.tzinfo is None:
             raise ValueError("timestamp must be time-zone aware")

@@ -31,12 +31,17 @@ export default function Privacy() {
         <li><strong>Your membership:</strong> plan, status and renewal date, and the customer and
           subscription IDs that Stripe gives us. Card details go straight to Stripe; we never see
           or store them.</li>
+        <li><strong>Your votes and leaderboard name:</strong> each up-or-down vote you cast on the
+          stock of the day, with its date, and the leaderboard name you pick. The leaderboard is
+          public: it shows your leaderboard name (or a player number, until you pick one) with your
+          right guesses and accuracy. It never shows your email address or the name on your
+          account. How the crowd voted is shown only as totals.</li>
         <li><strong>Usage statistics:</strong> pages viewed, referrer, country, browser and device
           type, counted by Vercel Web Analytics without cookies and without identifying you.</li>
         <li><strong>Error reports:</strong> when the site breaks, a report of the error with the page
           address, browser and device type. Reports are set up not to include your IP address,
           cookies or account details.</li>
-        <li><strong>Abuse protection:</strong> to limit repeated sign-in and search attempts, we keep
+        <li><strong>Abuse protection:</strong> to limit repeated sign-in, search and vote attempts, we keep
           a one-way hash of your IP address and a counter for a few minutes. The hash cannot be
           turned back into the address, and it is deleted within a day.</li>
         <li><strong>Emails you send us</strong>, if you write to us.</li>
@@ -46,6 +51,8 @@ export default function Privacy() {
       <ul>
         <li>To run your account and membership: signing in, confirming your email, password resets,
           billing (performing our contract with you).</li>
+        <li>To score your votes and show the leaderboard, which you join by voting (performing our
+          contract with you).</li>
         <li>To keep the site working and secure: error reports and rate limits (our legitimate
           interest in a reliable, safe service).</li>
         <li>To understand which pages are useful, in aggregate (legitimate interest).</li>
@@ -81,7 +88,7 @@ export default function Privacy() {
 
       <h2>How long we keep it</h2>
       <ul>
-        <li>Account data: until you ask us to delete the account.</li>
+        <li>Account data, votes and leaderboard name: until you ask us to delete the account.</li>
         <li>Billing records: as long as tax law requires (often 6 to 10 years), at Stripe.</li>
         <li>Error reports: up to 90 days. Rate-limit hashes: less than a day.</li>
       </ul>

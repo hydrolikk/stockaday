@@ -1,0 +1,66 @@
+// When a vote on a pick is scored (SPEC §5.11). Pure, so unit tests can load it. The jobs use the
+// stored trading calendar (^GSPC sessions); here, for dates not stored yet, weekdays less the
+// regular NYSE holidays stand in. A one-off closing (a national day of mourning) may still make
+// the score come a session earlier than shown.
+
+function addDays(d: string, n: number): string {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+}
+
+const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+
+/** The n-th (1-based; -1 = last) given weekday (0 = Sunday) of a month. */
+function nthWeekday(y: number, m: number, weekday: number, n: number): string {
+  if (n > 0) {
+    const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    return iso(y, m, 1 + ((weekday - first + 7) % 7) + (n - 1) * 7);
+  }
+  const lastDay = new Date(Date.UTC(y, m, 0));
+  return iso(y, m, lastDay.getUTCDate() - ((lastDay.getUTCDay() - weekday + 7) % 7));
+}
+
+/** Saturday holidays are observed on Friday, Sunday ones on Monday. */
+function observed(d: string): string {
+  const day = new Date(`${d}T00:00:00Z`).getUTCDay();
+  return day === 6 ? addDays(d, -1) : day === 0 ? addDays(d, 1) : d;
+}
+
+function easter(y: number): string {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return iso(y, month, day);
+}
+
+/** The regular NYSE full-day holidays of year y. */
+export function nyseHolidays(y: number): Set<string> {
+  const days = [
+    observed(iso(y, 1, 1)), nthWeekday(y, 1, 1, 3), nthWeekday(y, 2, 1, 3), addDays(easter(y), -2),
+    nthWeekday(y, 5, 1, -1), observed(iso(y, 7, 4)), nthWeekday(y, 9, 1, 1), nthWeekday(y, 11, 4, 4),
+    observed(iso(y, 12, 25)),
+  ];
+  if (y >= 2022) days.push(observed(iso(y, 6, 19)));
+  // New Year's Day on a Saturday is not moved back into December.
+  return new Set(days.filter((d) => d.startsWith(String(y))));
+}
+
+export function isSession(d: string): boolean {
+  const day = new Date(`${d}T00:00:00Z`).getUTCDay();
+  return day !== 0 && day !== 6 && !nyseHolidays(Number(d.slice(0, 4))).has(d);
+}
+
+function lastSessionBefore(d: string): string {
+  let p = addDays(d, -1);
+  while (!isSession(p)) p = addDays(p, -1);
+  return p;
+}
+
+/** The two sessions a pick on `pickDate` is scored on: the close before it, and a week later. */
+export function voteWindow(pickDate: string, startSession?: string | null): { start: string; end: string } {
+  const start = startSession ?? lastSessionBefore(pickDate);
+  return { start, end: lastSessionBefore(addDays(start, 8)) };
+}

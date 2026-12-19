@@ -1,5 +1,6 @@
 import { type Page, expect } from "@playwright/test";
-import { MEMBER_EMAIL, SITE_PASSWORD } from "./env";
+import postgres from "postgres";
+import { MEMBER_EMAIL, SITE_PASSWORD, ownerUrl } from "./env";
 
 /** Signs in with the fake test sign-in (AUTH_FAKE=1), or signs out with null. */
 export async function signInAs(page: Page, email: string | null) {
@@ -61,4 +62,19 @@ export async function selectChartType(page: Page, label: string) {
 export async function selectRange(page: Page, label: string) {
   await page.getByRole("button", { name: label, exact: true }).click();
   await expect(page.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
+}
+
+/**
+ * Runs `fn` while holding a Postgres advisory lock on today's pick. The test that deletes
+ * today's row and the vote tests (which need it) take it, so they never overlap across workers.
+ */
+export async function withTodayPickLock<T>(fn: (db: postgres.Sql) => Promise<T>): Promise<T> {
+  const db = postgres(ownerUrl(), { max: 1, onnotice: () => {} });
+  try {
+    await db`SELECT pg_advisory_lock(4242)`;
+    return await fn(db);
+  } finally {
+    await db`SELECT pg_advisory_unlock(4242)`.catch(() => {});
+    await db.end();
+  }
 }

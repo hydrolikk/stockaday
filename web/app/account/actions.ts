@@ -1,11 +1,16 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { maySubscribe } from "@/lib/access";
+import { checkNickname } from "@/lib/nickname";
 import { requestOrigin } from "@/lib/origin";
+import { TOO_MANY, hit, voteLimit } from "@/lib/rateLimit";
 import { emailVerifiedNow } from "@/lib/session";
 import { applyEvent, billingConfigured, fakeStripe, stripe } from "@/lib/stripe";
 import { getViewer, signupsOpen } from "@/lib/viewer";
+import { setNickname } from "@/lib/votes";
 
 // Subscribe and manage billing (SPEC §5.6). Both re-read the viewer: a server action is a
 // public endpoint, whatever page showed its button.
@@ -69,4 +74,27 @@ export async function openBillingPortal(): Promise<void> {
     customer, return_url: `${await requestOrigin()}/account`,
   });
   redirect(session.url);
+}
+
+// The leaderboard name (SPEC §5.11). Empty goes back to the default "Player <n>".
+export type NicknameReply = { ok: boolean; message: string; value: string };
+
+export async function saveNickname(_prev: NicknameReply, form: FormData): Promise<NicknameReply> {
+  const raw = String(form.get("nickname") ?? "").slice(0, 100);
+  const v = await getViewer();
+  if (!v.accounts || !v.user) return { ok: false, message: "Log in first.", value: raw };
+  const verdict = await hit(voteLimit(), await headers());
+  if (!verdict.ok) return { ok: false, message: TOO_MANY, value: raw };
+  if (!raw.trim()) {
+    await setNickname(v.user.id, null);
+    revalidatePath("/leaderboard");
+    return { ok: true, message: "Saved. You show as your player number.", value: "" };
+  }
+  const check = checkNickname(raw);
+  if (!check.ok) return { ok: false, message: check.error, value: raw };
+  if (!(await setNickname(v.user.id, check.value))) {
+    return { ok: false, message: "Another player has that name. Pick another.", value: raw };
+  }
+  revalidatePath("/leaderboard");
+  return { ok: true, message: "Saved.", value: check.value };
 }

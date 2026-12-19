@@ -19,3 +19,10 @@
 .verifyForm label { flex-basis: 100%; color: var(--text-secondary); }
 .input { font: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); width: 9ch; letter-spacing: 0.15em; min-height: 44px; box-sizing: border-box; }
 .linkButton { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
+.nickname { display: grid; gap: 6px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.nickname label { font-weight: 600; }
+.hint { margin: 0; color: var(--text-secondary); font-size: 0.88rem; }
+.nicknameRow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.textInput { font: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); min-height: 44px; box-sizing: border-box; flex: 1 1 200px; max-width: 280px; }
+.saved { margin: 0; color: var(--gain); font-size: 0.9rem; }
+.formError { margin: 0; color: var(--loss); font-size: 0.9rem; }
