@@ -45,12 +45,15 @@ export default function Privacy() {
           Members of a private leaderboard see its members&rsquo; leaderboard names and scores, and
           anyone with the join link sees its name, its owner&rsquo;s leaderboard name and how many
           members it has.</li>
+        <li><strong>Watchlist:</strong> for members, the stocks you add to your watchlist, when you
+          added them and which ones you compare. Only you see it, and it is deleted with your
+          account.</li>
         <li><strong>Usage statistics:</strong> pages viewed, referrer, country, browser and device
           type, counted by Vercel Web Analytics without cookies and without identifying you.</li>
         <li><strong>Error reports:</strong> when the site breaks, a report of the error with the page
           address, browser and device type. Reports are set up not to include your IP address,
           cookies or account details.</li>
-        <li><strong>Abuse protection:</strong> to limit repeated sign-in, search, vote and private leaderboard attempts, we keep
+        <li><strong>Abuse protection:</strong> to limit repeated sign-in, search, vote, private leaderboard and watchlist attempts, we keep
           a one-way hash of your IP address and a counter for a few minutes. The hash cannot be
           turned back into the address, and it is deleted within a day.</li>
         <li><strong>Emails you send us</strong>, if you write to us.</li>

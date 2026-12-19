@@ -13,8 +13,10 @@ const DEBOUNCE_MS = 200;
  * Stock search (SPEC §5.3): an ARIA combobox that queries /api/search 200 ms after typing
  * stops. Arrow keys move through the results; Enter opens one; Escape closes the list.
  */
-export function SearchBox({ label = "Search stocks", autoFocus = false }: {
-  label?: string; autoFocus?: boolean;
+export function SearchBox({ label = "Search stocks", autoFocus = false, placeholder = "Ticker or company", onChoose }: {
+  label?: string; autoFocus?: boolean; placeholder?: string;
+  /** Called with the chosen stock in place of opening its page (the watchlist adds it). */
+  onChoose?: (r: SearchResult) => void;
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -54,7 +56,8 @@ export function SearchBox({ label = "Search stocks", autoFocus = false }: {
     setOpen(false);
     setQ("");
     setAnswer(null);
-    router.push(r.href);
+    if (onChoose) onChoose(r);
+    else router.push(r.href);
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -88,7 +91,7 @@ export function SearchBox({ label = "Search stocks", autoFocus = false }: {
         aria-expanded={showList}
         aria-controls={listId}
         aria-activedescendant={current >= 0 ? `${id}-opt-${current}` : undefined}
-        placeholder="Ticker or company"
+        placeholder={placeholder}
         autoComplete="off"
         spellCheck={false}
         autoFocus={autoFocus}

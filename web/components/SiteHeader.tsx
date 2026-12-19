@@ -7,7 +7,8 @@ import { SearchBox } from "./SearchBox";
 import styles from "./SiteHeader.module.css";
 import { ThemePicker } from "./ThemePicker";
 
-// The leaderboard link turns into a trophy when the row is short of room (HeaderFit, phones).
+// The past picks, watchlist and leaderboard links turn into icons when the row is short of room
+// (HeaderFit, phones).
 function TrophyIcon({ className }: { className: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"
@@ -18,7 +19,26 @@ function TrophyIcon({ className }: { className: string }) {
   );
 }
 
-// Members get the search and the past picks; signed-in non-members get the way to become one;
+function CalendarIcon({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="5" width="16" height="15" rx="2" />
+      <path d="M4 10h16M8 3v4M16 3v4" />
+    </svg>
+  );
+}
+
+function StarIcon({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z" />
+    </svg>
+  );
+}
+
+// Members get the search, the past picks and their watchlist; signed-in non-members get the way to become one;
 // visitors get Register and Log in side by side, Register first (SPEC §5.6). With accounts off, everyone is a
 // member and no account links show.
 export async function SiteHeader() {
@@ -30,7 +50,18 @@ export async function SiteHeader() {
           <Logo className={styles.logo} markClassName={styles.mark} nameClassName={styles.name} />
         </Link>
         <nav aria-label="Site" className={styles.nav}>
-          {v.premium && <Link href="/past-picks">Past picks</Link>}
+          {v.premium && (
+            <Link href="/past-picks" aria-label="Past picks" className={styles.board}>
+              <span className={styles.boardText}>Past picks</span>
+              <CalendarIcon className={styles.boardIcon} />
+            </Link>
+          )}
+          {v.premium && v.user && (
+            <Link href="/watchlist" aria-label="Watchlist" className={styles.board} data-testid="watchlist-link">
+              <span className={styles.boardText}>Watchlist</span>
+              <StarIcon className={styles.boardIcon} />
+            </Link>
+          )}
           {v.user && !v.premium && (
             <Link href="/pricing" className={styles.upgrade} aria-label="Unlock every stock">
               <span className={styles.long}>Unlock every stock</span>

@@ -8,6 +8,8 @@ import { getPick, todayUtc } from "@/lib/picks";
 import { getStockById } from "@/lib/stocks";
 import { getViewer } from "@/lib/viewer";
 import { voteState } from "@/lib/votes";
+import { isWatched } from "@/lib/watchlist";
+import { WatchButton } from "@/app/watchlist/WatchControls";
 import styles from "./home.module.css";
 
 // The pick changes at midnight UTC, so the homepage is rendered per request (it is two small
@@ -23,6 +25,9 @@ export default async function Home() {
   const { premium, accounts, user } = await getViewer();
   // The vote needs accounts (off in the demo) and a pick to vote on (SPEC §5.11).
   const votes = accounts && stock ? await voteState(user?.id ?? null, date) : null;
+  const watch = premium && user && stock
+    ? <WatchButton id={stock.id} watched={await isWatched(user.id, stock.id)} />
+    : null;
   return (
     <>
       <SiteHeader />
@@ -42,6 +47,7 @@ export default async function Home() {
         {stock ? (
           <StockView
             stock={stock}
+            headerAction={watch}
             belowHeader={votes && <VoteBox ticker={stock.ticker} initial={votes} signedIn={!!user} />}
           />
         ) : (

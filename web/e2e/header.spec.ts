@@ -3,8 +3,8 @@ import { ADMIN_EMAIL } from "./env";
 import { login } from "./helpers";
 
 // The header narrows without wrapping into a mess (SPEC §5.6): first the theme label goes,
-// then the Leaderboard link becomes a trophy, then the "Stock A Day" name goes, and only then
-// does the search take its own row, as on phones.
+// then the Leaderboard link becomes a trophy (with Past picks and Watchlist as icons), then the
+// "Stock A Day" name goes, and only then does the search take its own row, as on phones.
 
 async function state(page: Page) {
   // The header refits in a ResizeObserver callback, before the next paint: measure after it.
