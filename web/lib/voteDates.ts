@@ -59,8 +59,21 @@ function lastSessionBefore(d: string): string {
   return p;
 }
 
-/** The two sessions a pick on `pickDate` is scored on: the close before it, and a week later. */
-export function voteWindow(pickDate: string, startSession?: string | null): { start: string; end: string } {
+/** How far ahead each vote looks, in calendar days (SPEC §5.11). */
+export const HORIZONS = [7, 90] as const;
+export type Horizon = (typeof HORIZONS)[number];
+export const HORIZON_LABEL: Record<Horizon, string> = { 7: "1 week", 90: "90 days" };
+export const HORIZON_ADJECTIVE: Record<Horizon, string> = { 7: "1-week", 90: "90-day" };
+
+export function isHorizon(v: unknown): v is Horizon {
+  return HORIZONS.includes(v as Horizon);
+}
+
+/**
+ * The two sessions a pick on `pickDate` is scored on: the close before it, and the last close
+ * on or before `days` calendar days after that.
+ */
+export function voteWindow(pickDate: string, startSession?: string | null, days: number = 7): { start: string; end: string } {
   const start = startSession ?? lastSessionBefore(pickDate);
-  return { start, end: lastSessionBefore(addDays(start, 8)) };
+  return { start, end: lastSessionBefore(addDays(start, days + 1)) };
 }

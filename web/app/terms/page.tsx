@@ -39,7 +39,7 @@ export default function Terms() {
         <li>One account per person. Accounts are personal and may not be shared or resold.</li>
         <li>You can close your account at any time by writing to <Contact />.</li>
         <li>Registered users may vote on whether the stock of the day will close higher or lower a
-          week later. The <Link href="/leaderboard">leaderboard</Link> is a game: there are no prizes,
+          week later, and 90 days later. The <Link href="/leaderboard">leaderboard</Link> is a game: there are no prizes,
           and votes are not investment advice. A vote cannot be changed once cast. Pick a
           leaderboard name that is not offensive and does not pass for someone else; we may change
           or remove names that break this, and void votes made by abuse, such as several accounts

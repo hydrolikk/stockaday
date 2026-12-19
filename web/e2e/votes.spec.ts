@@ -18,7 +18,7 @@ test.describe("votes and leaderboard", () => {
     await box.screenshot({ path: `e2e/screenshots/vote-visitor-${info.project.name}.png` });
   });
 
-  test("a signed-in user votes once: a check mark, then one short line", async ({ page }, info) => {
+  test("a signed-in user votes once per horizon: a check mark, then one short line each", async ({ page }, info) => {
     const email = `voter-${info.project.name}@example.com`;
     await withTodayPickLock(async (db) => {
       // Today's row is stored by the nightly run; make sure it exists, and start with no vote.
@@ -29,33 +29,48 @@ test.describe("votes and leaderboard", () => {
 
       await login(page, "/", { as: email });
       const box = page.getByTestId("vote-box");
+      const week = page.getByTestId("vote-7");
+      const long = page.getByTestId("vote-90");
       await expect(box).toHaveAttribute("data-state", "open");
-      await expect(box.getByRole("heading", { name: "Up or down in a week?" })).toBeVisible();
+      await expect(box.getByRole("heading", { name: "Up or down?" })).toBeVisible();
+      await expect(week).toContainText("In 1 week");
+      await expect(long).toContainText("In 90 days");
       await box.scrollIntoViewIfNeeded();
       await box.screenshot({ path: `e2e/screenshots/vote-open-${info.project.name}.png` });
       const before = (await box.boundingBox())!.height;
 
-      await box.getByRole("button", { name: "Up" }).click();
-      await expect(box).toHaveAttribute("data-state", "confirm");
-      await expect(box.getByRole("status")).toHaveText("Vote counted: Up");
+      // The week vote: a check mark, then its row shrinks to one line; the 90-day row stays open.
+      await week.getByRole("button", { name: "Up" }).click();
+      await expect(week).toHaveAttribute("data-state", "confirm");
+      await expect(week.getByRole("status")).toHaveText("Vote counted: Up");
       await page.waitForTimeout(700); // the check mark is drawn
       await box.screenshot({ path: `e2e/screenshots/vote-confirm-${info.project.name}.png` });
-
-      await expect(box).toHaveAttribute("data-state", "voted");
-      await expect(box).toContainText("You voted Up");
-      await expect(page.getByTestId("vote-split")).toHaveText(/ · \d+% say (up|down) \(\d+ votes?\)/);
-      await expect(box.getByRole("link", { name: "Leaderboard" })).toHaveAttribute("href", "/leaderboard");
+      await expect(week).toHaveAttribute("data-state", "voted");
+      await expect(week).toContainText("In 1 week: You voted Up");
+      await expect(page.getByTestId("vote-split-7")).toHaveText(/ · \d+% say (up|down) \(\d+ votes?\)/);
+      await expect(long).toHaveAttribute("data-state", "open");
+      await expect(box).toHaveAttribute("data-state", "open");
       await page.waitForTimeout(400); // the shrink animation
-      const after = (await box.boundingBox())!.height;
-      expect(after).toBeLessThan(before);
+      await box.screenshot({ path: `e2e/screenshots/vote-half-${info.project.name}.png` });
+
+      // The 90-day vote: then the whole box is two short lines.
+      await long.getByRole("button", { name: "Down" }).click();
+      await expect(long).toHaveAttribute("data-state", "voted");
+      await expect(long).toContainText("In 90 days: You voted Down");
+      await expect(box).toHaveAttribute("data-state", "voted");
+      await expect(box.getByRole("heading")).toHaveCount(0);
+      await expect(box.getByRole("link", { name: "Leaderboard" })).toHaveAttribute("href", "/leaderboard");
+      await page.waitForTimeout(400);
+      expect((await box.boundingBox())!.height).toBeLessThan(before / 1.5);
       await box.screenshot({ path: `e2e/screenshots/vote-done-${info.project.name}.png` });
 
-      // Already voted: the short line on load, and one stored vote.
+      // Already voted: the short lines on load, and one stored vote per horizon.
       await page.reload();
       await expect(page.getByTestId("vote-box")).toHaveAttribute("data-state", "voted");
-      const rows = await db<{ direction: string }[]>`
-        SELECT direction FROM pick_votes WHERE user_id = ${`fake:${email}`} AND pick_date = ${today()}::date`;
-      expect(rows).toEqual([{ direction: "up" }]);
+      const rows = await db<{ horizon_days: number; direction: string }[]>`
+        SELECT horizon_days, direction FROM pick_votes
+        WHERE user_id = ${`fake:${email}`} AND pick_date = ${today()}::date ORDER BY horizon_days`;
+      expect(rows).toEqual([{ horizon_days: 7, direction: "up" }, { horizon_days: 90, direction: "down" }]);
     });
   });
 
@@ -78,11 +93,21 @@ test.describe("votes and leaderboard", () => {
     await expect(record).toContainText("Player 1");
     await expect(record.getByRole("link", { name: "Pick a leaderboard name" })).toHaveAttribute("href", "/account#leaderboard-name");
     const votes = page.getByTestId("my-votes").locator("tbody tr");
-    await expect(votes).toHaveCount(3);
+    await expect(votes).toHaveCount(5); // three week votes, two 90-day ones
     await expect(votes.filter({ hasText: "8 Dec 2026" })).toContainText("Wrong");
-    await expect(votes.filter({ hasText: "2 Jun 2025" })).toContainText("Right");
-    await expect(votes.filter({ hasText: "10 Dec 2026" })).toContainText("Scored after");
+    await expect(votes.filter({ hasText: "2 Jun 2025" }).filter({ hasText: "90 days" })).toContainText("Right");
+    await expect(votes.filter({ hasText: "10 Dec 2026" }).filter({ hasText: "90 days" })).toContainText("Scored after 9 Mar 2027");
     await page.screenshot({ path: `e2e/screenshots/leaderboard-${info.project.name}.png`, fullPage: true });
+
+    // The 90-day board: its own scores (only the 2025 pick is scored), no one yet with 3.
+    await page.getByTestId("horizon-tabs").getByRole("link", { name: "90 days" }).click();
+    await expect(page).toHaveURL(/\/leaderboard\?h=90$/);
+    await expect(page.getByTestId("horizon-tabs").getByRole("link", { name: "90 days" })).toHaveAttribute("aria-current", "page");
+    expect(await names(page.getByTestId("board-right"))).toEqual(["Player 1", "Bull Run", "BearHug"]);
+    await expect(page.getByTestId("board-right").locator("tbody tr").nth(2)).toContainText("0/1");
+    await expect(page.getByTestId("board-accuracy")).toContainText("Nobody yet.");
+    await expect(page.getByTestId("my-record")).toContainText("90-day votes");
+    await page.screenshot({ path: `e2e/screenshots/leaderboard-90-${info.project.name}.png`, fullPage: true });
 
     // Open to visitors too, with a way in instead of a record.
     await signInAs(page, null);

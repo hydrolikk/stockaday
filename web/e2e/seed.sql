@@ -307,6 +307,13 @@ INSERT INTO pick_votes (user_id, pick_date, direction) VALUES
   ('fake:lucky@example.com', '2025-06-02', 'down'), ('fake:lucky@example.com', '2026-12-08', 'down'),
   ('fake:lucky@example.com', '2026-12-09', 'down');
 
+-- The 90-day votes: only the 2025 pick is old enough to be scored.
+INSERT INTO pick_results (pick_date, horizon_days, security_id, start_session, end_session, outcome) VALUES
+  ('2025-06-02', 90, 3, '2025-05-30', '2025-08-28', 'down');
+INSERT INTO pick_votes (user_id, pick_date, horizon_days, direction) VALUES
+  ('fake:bull@example.com', '2025-06-02', 90, 'down'), ('fake:bear@example.com', '2025-06-02', 90, 'up'),
+  ('fake:member@example.com', '2025-06-02', 90, 'down'), ('fake:member@example.com', '2026-12-10', 90, 'up');
+
 -- The blog (SPEC §5.7): one published article and this week's generated draft. Fake text.
 INSERT INTO blog_posts (slug, title, summary, body, status, week_start, week_end, tickers, model,
   created_at, updated_at, published_at) VALUES
