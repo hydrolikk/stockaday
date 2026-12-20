@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { type Streaks } from "@/lib/votes";
+import { ACHIEVEMENT_XP } from "@/lib/achievements";
 import { TITLES, XP, formatXp, levelFor, levelStart, SUB_LEVELS } from "@/lib/xp";
 import styles from "./Level.module.css";
 
@@ -99,6 +100,7 @@ export function XpRules() {
     [`Daily streak, from day ${XP.dailyStreak.from}`, `+${XP.dailyStreak.step} a day, growing to +${XP.dailyStreak.max} a day`],
     ["Daily streak milestones", ms],
     [`1-week calls right in a row, from the ${XP.rightStreak.from}rd`, `+${XP.rightStreak.step} each, growing to +${XP.rightStreak.max}`],
+    ["Each achievement, once", `+${ACHIEVEMENT_XP.easy} easy, +${ACHIEVEMENT_XP.medium} medium, +${ACHIEVEMENT_XP.hard} hard, +${ACHIEVEMENT_XP.super} super hard`],
   ];
   return (
     <div data-testid="xp-rules">
@@ -109,7 +111,8 @@ export function XpRules() {
       </table>
       <p className={styles.fine}>
         A streak of days survives one missed day a week. Flat and void results neither extend nor
-        break a run of right calls. Streak and score XP is added each night. Each title has {SUB_LEVELS}{" "}
+        break a run of right calls. Streak and score XP is added each night; an achievement&rsquo;s XP when
+        it is earned, or by the next night at the latest. Each title has {SUB_LEVELS}{" "}
         levels, I to V, evenly spread: Market Rookie II starts at {formatXp(levelStart(2))}. XP is just
         for fun: it has no money value and cannot be bought.
       </p>

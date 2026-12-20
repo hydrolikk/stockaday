@@ -53,12 +53,12 @@ test("an admin renames, titles, signs out, suspends, levels and deletes a user",
   await expect(them.getByTestId("blocked-notice")).toContainText("Your account is suspended: spam");
   await expect(them.getByTestId("account-link")).toHaveCount(0);
 
-  // A level, through an XP adjustment.
+  // A level, through an XP adjustment (the user already has 25 XP: Named, an achievement).
   await page.getByTestId("level-form").getByRole("combobox").selectOption("3");
   await page.getByTestId("level-form").getByRole("button").click();
   await expect(page.getByTestId("level-form").getByRole("status")).toHaveText("Set to level 3.");
   await expect(page.getByTestId("user-facts")).toContainText("3 · Market Wizard");
-  await expect(page.getByTestId("user-facts")).toContainText("100 XP (adjusted +100)");
+  await expect(page.getByTestId("user-facts")).toContainText("100 XP (adjusted +75)");
   await expect(page.getByTestId("level-form").getByRole("combobox")).toHaveValue("3");
   await page.screenshot({ path: `e2e/screenshots/admin-user-${info.project.name}.png`, fullPage: true });
   const userPage = page.url();

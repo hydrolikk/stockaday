@@ -84,7 +84,7 @@ test.describe("votes and leaderboard", () => {
     expect(await names(right)).toEqual(["Bull Run", "BearHug", "Player 5", "Player 1", "Lucky_7"]);
     await expect(right.locator("tbody tr").first()).toContainText("3/3");
     // Each name carries its level and title.
-    await expect(right.getByTestId("level-badge").first()).toHaveText("Lv 17Equity Analyst II");
+    await expect(right.getByTestId("level-badge").first()).toHaveText("Lv 19Equity Analyst IV");
     // The signed-in member's own row is marked.
     await expect(right.locator("tr[data-me]")).toContainText("Player 1");
     // Accuracy needs 3 scored votes in e2e (LEADERBOARD_MIN_VOTES).
@@ -94,7 +94,7 @@ test.describe("votes and leaderboard", () => {
 
     const record = page.getByTestId("my-record");
     await expect(record).toContainText("Player 1");
-    await expect(record.getByTestId("level-badge")).toHaveText("Lv 3Market Rookie III");
+    await expect(record.getByTestId("level-badge")).toHaveText("Lv 7Junior Analyst II");
     await expect(record.getByRole("link", { name: "Pick a leaderboard name" })).toHaveAttribute("href", "/account#leaderboard-name");
     const votes = page.getByTestId("my-votes").locator("tbody tr");
     await expect(votes).toHaveCount(5); // three week votes, two 90-day ones
@@ -129,31 +129,37 @@ test.describe("votes and leaderboard", () => {
     await login(page, "/leaderboard?h=xp&s=all");
     await expect(page.getByTestId("horizon-tabs").getByRole("link", { name: "XP" })).toHaveAttribute("aria-current", "page");
     const board = page.getByTestId("board-xp");
-    const names = await board.getByTestId("player-name").allTextContents();
-    expect(names.slice(0, 5)).toEqual(["Bull Run", "BearHug", "Player 1", "Lucky_7", "Player 5"]);
-    await expect(board.locator("tbody tr").first()).toContainText("1,885 XP");
-    await expect(board.locator("tr[data-me]")).toContainText("135 XP");
+    // The seeded players, in order (players other tests create can sit between them).
+    const seeded = ["Bull Run", "BearHug", "Player 1", "Lucky_7", "Player 5"];
+    const names = (await board.getByTestId("player-name").allTextContents()).filter((n) => seeded.includes(n));
+    expect(names).toEqual(["Bull Run", "BearHug", "Player 1", "Player 5", "Lucky_7"]);
+    // Bull Run: 1,885 from votes and scores, 750 from 13 achievements.
+    await expect(board.locator("tbody tr").first()).toContainText("2,635 XP");
+    await expect(board.locator("tr[data-me]")).toContainText("360 XP");
     // No accuracy boards or vote list here.
     await expect(page.getByTestId("board-right")).toHaveCount(0);
     await expect(page.getByTestId("my-votes")).toHaveCount(0);
 
-    // The member's level: 135 XP is Market Rookie III (100 to 150), with streaks from the job.
+    // The member's level: 360 XP (135, and 225 from achievements) is Junior Analyst II (350 to
+    // 450), with streaks from the job.
     const card = page.getByTestId("my-record").getByTestId("level-card");
-    await expect(card).toHaveAttribute("data-level", "3");
-    await expect(card).toContainText("Market Rookie III");
-    await expect(card).toContainText("15 XP to level 4");
-    await expect(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "70");
+    await expect(card).toHaveAttribute("data-level", "7");
+    await expect(card).toContainText("Junior Analyst II");
+    await expect(card).toContainText("90 XP to level 8");
+    await expect(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "10");
     await expect(card.getByTestId("daily-streak")).toHaveText("2 days");
     await expect(card.getByTestId("right-streak")).toHaveText("1");
-    await expect(page.getByTestId("season-rank")).toHaveText(/^135 XP lifetime · #3 of \d+$/);
+    await expect(page.getByTestId("season-rank")).toHaveText(/^360 XP lifetime · #3 of \d+$/);
 
     const tiers = page.getByTestId("tier-list").locator("li");
     await expect(tiers).toHaveCount(9);
-    await expect(tiers.first()).toHaveAttribute("data-state", "current");
-    await expect(tiers.nth(1)).toHaveAttribute("data-state", "locked");
+    await expect(tiers.first()).toHaveAttribute("data-state", "done");
+    await expect(tiers.nth(1)).toHaveAttribute("data-state", "current");
+    await expect(tiers.nth(2)).toHaveAttribute("data-state", "locked");
     await expect(tiers.last()).toContainText("Market Legend");
     await expect(tiers.last()).toContainText("50,000 XP");
     await expect(page.getByTestId("xp-rules")).toContainText("A 90-day call that was right");
+    await expect(page.getByTestId("xp-rules")).toContainText("+25 easy, +75 medium, +200 hard, +500 super hard");
     await page.screenshot({ path: `e2e/screenshots/leaderboard-xp-${info.project.name}.png`, fullPage: true });
 
     // Visitors see the same board, and the tier list without a status.
@@ -188,29 +194,31 @@ test.describe("votes and leaderboard", () => {
     await expect(page.getByTestId("horizon-tabs").getByRole("link", { name: "XP" })).toHaveAttribute("aria-current", "page");
     await expect(picker).toHaveValue("2026-q4");
     const xp = page.getByTestId("board-xp");
-    expect((await xp.getByTestId("player-name").allTextContents()).slice(0, 4))
-      .toEqual(["Bull Run", "BearHug", "Lucky_7", "Player 5"]);
+    // Achievements the seeded players earned before they gave XP count for no season.
+    const seeded = ["Bull Run", "BearHug", "Lucky_7", "Player 5"];
+    expect((await xp.getByTestId("player-name").allTextContents()).filter((n) => seeded.includes(n)))
+      .toEqual(seeded);
     await expect(xp.locator("tbody tr").first()).toContainText("1,780 XP");
-    // Levels stay lifetime: Bull Run's badge is still Equity Analyst II.
-    await expect(xp.getByTestId("level-badge").first()).toContainText("Equity Analyst II");
+    // Levels stay lifetime: Bull Run's badge is still Equity Analyst IV.
+    await expect(xp.getByTestId("level-badge").first()).toContainText("Equity Analyst IV");
     await expect(page.getByTestId("season-rank")).toHaveText(/^30 XP in Q4 2026 · #\d+ of \d+$/);
 
     await picker.selectOption("all");
     await expect(page).toHaveURL(/[?&]s=all/);
-    await expect(xp.locator("tbody tr").first()).toContainText("1,885 XP");
+    await expect(xp.locator("tbody tr").first()).toContainText("2,635 XP");
     await expect(page.getByTestId("season-note")).toHaveText("All seasons since Q4 2026.");
   });
 
   test("the account page shows the level, and a new level is announced once", async ({ page }, info) => {
     await login(page, "/account");
     const card = page.getByTestId("level-card");
-    await expect(card).toContainText("Market Rookie III");
+    await expect(card).toContainText("Junior Analyst II");
     await expect(card.getByRole("link", { name: "Levels and XP" })).toHaveAttribute("href", "/leaderboard?h=xp#levels");
     // The first visit only records the level; a lower level seen before brings the notice.
     await expect(page.getByTestId("level-up")).toHaveCount(0);
     await page.evaluate(() => localStorage.setItem("stockaday.level", "2"));
     await page.reload();
-    await expect(page.getByTestId("level-up")).toContainText("You are now Market Rookie III.");
+    await expect(page.getByTestId("level-up")).toContainText("You are now Junior Analyst II.");
     await page.getByTestId("level-up").evaluate((el) =>
       Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
     await page.getByTestId("level-card").scrollIntoViewIfNeeded();

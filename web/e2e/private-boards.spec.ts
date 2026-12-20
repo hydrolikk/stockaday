@@ -68,7 +68,8 @@ test.describe("private leaderboards", () => {
     expect(await page.getByTestId("board-right").getByTestId("player-name").allTextContents()).toEqual(["Bull Run"]);
     await page.getByTestId("horizon-tabs").getByRole("link", { name: "XP" }).click();
     await expect(page).toHaveURL(new RegExp(`b=${boardId}`));
-    await expect(page.getByTestId("board-xp").getByTestId("player-name")).toHaveText(["Bull Run"]);
+    // The owner has XP too, from the Named and Host achievements.
+    await expect(page.getByTestId("board-xp").getByTestId("player-name")).toHaveText(["Bull Run", /^Player \d+$/]);
     await page.screenshot({ path: `e2e/screenshots/private-board-${p}.png`, fullPage: true });
     // Back to everyone.
     await page.getByTestId("board-picker").selectOption("everyone");

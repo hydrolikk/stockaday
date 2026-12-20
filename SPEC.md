@@ -566,7 +566,7 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
   invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items` (§5.10) and
   `pick_votes`, `private_boards`, `private_board_members` and `private_board_invites` (§5.11)
-  and `watchlist` (§5.12), `xp_adjustments`, and delete `app_users` (an admin deleting an account),
+  and `watchlist` (§5.12), `xp_adjustments`, `stream_links`, insert `achievement_awards` (§5.11), and delete `app_users` (an admin deleting an account),
   and read `pick_results`, `stock_of_the_day`, `xp_events`, `player_stats`,
   `player_xp` and `xp_ledger`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
   `/api/test/*` through. At launch, `PUBLIC_SITE=1` removes the password gate.
@@ -688,7 +688,8 @@ Registered users call the stock of the day twice: will it close higher or lower 
   (`pick_results.end_session`), so a quarter's boards are final on its last day; a late-March
   1-week call, or a 90-day call from the quarter before, lands in the next or current quarter.
   Quarterly XP is the XP earned in the quarter (`xp_ledger`, a view: a vote on its pick day, an
-  award for a scored vote on its deciding close, a streak award on its day). Levels and the level
+  award for a scored vote on its deciding close, a streak award on its day, an achievement on the
+  day it was recorded). Levels and the level
   card stay lifetime. Under the picker: the quarter's dates and the days left, or "Final".
 - **XP and levels** (values in `shared/xp.json`, copied in `web/lib/xp.ts` and checked by its
   tests). A vote is worth 10 XP at once. A right call adds 25 (1 week) or 60 (90 days) once
@@ -699,7 +700,7 @@ Registered users call the stock of the day twice: will it close higher or lower 
   results neither extend nor break that run, and it waits at a vote not scored yet. `jobs.votes`
   (`jobs/votes/xp.py`) writes each award once to `xp_events`, from the votes and scores, which
   never change; `--rebuild-xp` recomputes them all after a change of values. `player_xp` (a view)
-  adds 10 per vote to the awards, so a vote counts right away. `player_stats` keeps each player's
+  adds 10 per vote to the awards, so a vote counts right away, and the achievement awards. `player_stats` keeps each player's
   streaks as of the run (days through the day before); the website adds the days with a vote
   since then. Nine titles (Market Rookie 0, Junior Analyst 250, Research Associate 750, Equity
   Analyst 1,500, Senior Analyst 3,000, Portfolio Manager 6,000, Managing Director 12,000, Chief
@@ -743,7 +744,16 @@ Registered users call the stock of the day twice: will it close higher or lower 
   and social (a leaderboard name; a private leaderboard; 50 members in it; a linked Twitch or Kick
   channel). All are worked out at request time from stored data (votes, scores, `player_stats`,
   `player_xp`, seasons, names, private leaderboards, `stream_links`, and the market data's
-  `financial_statements`), so none can be lost and there is no table. `/account` lists all of them,
+  `financial_statements`), so none can be lost. Each is worth XP once, by difficulty: easy 25, medium
+  75, hard 200, super hard 500 (`ACHIEVEMENT_XP`; 6,000 for all 36). The website records the award
+  in `achievement_awards` (migration 0023; one row per player and achievement, never removed)
+  whenever it works out a player's achievements: their account page, their profile, and for every
+  player who has voted or linked a channel when the nightly job calls `/api/revalidate`. An award
+  can lift the level and so earn a level achievement: the rules run again until nothing new is
+  earned. An award counts in the season of the day it was recorded; the achievements a player had
+  earned before achievements gave XP (`app_users.achievement_backfill`, true for accounts that
+  existed then) are recorded with no day, so they add to lifetime XP and the level but to no
+  season. `/account` lists all of them,
   earned first, with progress on locked ones ("42 of 100 votes"); a profile shows only the earned
   ones and the count. When the account page shows an achievement this browser has not seen earned
   (`stockaday.achievements` in localStorage; the first visit just records them), an "Achievement

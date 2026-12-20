@@ -18,7 +18,7 @@ test.describe("player profiles", () => {
     await page.waitForURL(`**/player/${bull}`);
 
     await expect(page.getByTestId("profile-name")).toHaveText("Bull Run");
-    await expect(page.getByTestId("profile-head")).toContainText("Level 17 · Equity Analyst II");
+    await expect(page.getByTestId("profile-head")).toContainText("Level 19 · Equity Analyst IV");
     await expect(page.getByTestId("profile-head")).toContainText("Player since November 2026");
     await expect(page.getByTestId("own-note")).toHaveCount(0);
     await expect(page.getByTestId("head-to-head")).toHaveCount(0); // visitors have no record to compare

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACHIEVEMENTS, type AchievementStats, evaluate, progressText } from "@/lib/achievements";
+import { ACHIEVEMENTS, ACHIEVEMENT_XP, type AchievementStats, evaluate, newAwards, progressText } from "@/lib/achievements";
 
 const none: AchievementStats = {
   votes: 0, bothWays: false, bestDaily: 0, right: 0, bestRight: 0, right90: 0, contrarian: 0,
@@ -78,5 +78,17 @@ describe("achievements", () => {
     expect(progressText(state("named", {}))).toBe("");
     expect(progressText(state("analyst", { xp: 400 }))).toBe("400 of 1,500 XP");
     expect(state("regular", { votes: 40 }).have).toBe(10); // capped at the goal
+  });
+
+  it("are worth XP by difficulty, awarded once", () => {
+    expect(ACHIEVEMENT_XP).toEqual({ easy: 25, medium: 75, hard: 200, super: 500 });
+    const all = ACHIEVEMENTS.reduce((t, a) => t + ACHIEVEMENT_XP[a.difficulty], 0);
+    expect(all).toBe(6000);
+    const states = evaluate({ ...none, votes: 10, bestRight: 3 });
+    expect(newAwards(states, new Set())).toEqual([
+      { code: "first-call", xp: 25 }, { code: "regular", xp: 25 }, { code: "hat-trick", xp: 75 },
+    ]);
+    expect(newAwards(states, new Set(["first-call", "regular"]))).toEqual([{ code: "hat-trick", xp: 75 }]);
+    expect(newAwards(evaluate(none), new Set())).toEqual([]);
   });
 });

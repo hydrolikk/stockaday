@@ -12,7 +12,7 @@ test.describe("achievements", () => {
     await expect(page.getByTestId("achievement-count")).toContainText("0 of 36 earned");
     const first = section.locator('[data-code="first-call"]');
     await expect(first).toContainText("First Call");
-    await expect(first).toContainText("Easy · locked");
+    await expect(first).toContainText("Easy · 25 XP · locked");
     await expect(first).toContainText("0 of 1 vote");
     await expect(section.locator('[data-code="committed"]')).toContainText("0 of 100 votes");
     await expect(page.getByTestId("achievement-unlocked")).toHaveCount(0);
