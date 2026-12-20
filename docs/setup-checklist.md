@@ -113,6 +113,24 @@ links until the IDs below are set; then they earn.
 - Note: migration 0014 gives `web_app` its rights on `lifestyle_items` only if the role exists
   when it runs. If `web_app` is recreated afterwards, Claude re-runs that grant (section 1).
 
+## 6c. Sponsored cards (stock pages and articles, SPEC §5.13)
+
+The cards stay hidden until a link is set. Until launch (`PUBLIC_SITE=1`) only `/lifestyle` is
+open without the password, so a program's reviewer can't see the stock pages or the blog: apply
+at launch, or apply with `https://stockaday.app/lifestyle` and describe the stock pages and
+weekly articles where the card will go.
+- [ ] Simply Wall St: apply at simplywall.st/affiliate-program (run through Impact; 55% of the
+      first payment, per its page). Copy your tracking link into Vercel as
+      `SIMPLY_WALL_ST_AFFILIATE_URL`. If Impact gives deep links, a link to a stock's page with
+      `{ticker}` in place of the ticker works too.
+- [ ] Seeking Alpha: apply at subscriptions.seekingalpha.com/affiliate_program (or
+      affiliate@seekingalpha.com); it pays a fixed amount per new subscriber. Put the tracking
+      link into Vercel as `SEEKING_ALPHA_AFFILIATE_URL`.
+- [ ] Read each program's terms for how the card may describe it, and change the text in
+      `web/lib/sponsors.ts` if they ask.
+- [ ] Redeploy; `/admin/lifestyle` shows "set" next to each, and a signed-out visit to today's
+      stock shows the card.
+
 ## 7. First test, then launch day
 
 - [ ] Sign up first with the email in `ADMIN_EMAILS`, confirm it with the emailed code, open

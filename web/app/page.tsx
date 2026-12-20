@@ -6,6 +6,7 @@ import { VoteBox } from "@/components/VoteBox";
 import { formatDate } from "@/lib/format";
 import { getPick, todayUtc } from "@/lib/picks";
 import { getStockById } from "@/lib/stocks";
+import { sponsorFor } from "@/lib/sponsors";
 import { getViewer } from "@/lib/viewer";
 import { voteState } from "@/lib/votes";
 import { isWatched } from "@/lib/watchlist";
@@ -48,6 +49,7 @@ export default async function Home() {
           <StockView
             stock={stock}
             headerAction={watch}
+            sponsor={premium ? null : sponsorFor("stock", stock.ticker)}
             belowHeader={votes && <VoteBox ticker={stock.ticker} initial={votes} signedIn={!!user} />}
           />
         ) : (

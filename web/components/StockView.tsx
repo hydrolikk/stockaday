@@ -5,19 +5,22 @@ import { peerIds } from "@/lib/correlation";
 import { EventLinks } from "@/components/EventLinks";
 import { KeyStats } from "@/components/KeyStats";
 import { PriceChart } from "@/components/PriceChart";
+import { Sponsor } from "@/components/Sponsor";
 import { StockHeader } from "@/components/StockHeader";
 import { StockSummary } from "@/components/StockSummary";
 import {
   type Stock, getAnalytics, getClassification, getFilingEvents, getFundamentals, getKeyStats,
   getNewsEvents, getPeerNames, getPriceHistory, getStatements, getSummary,
 } from "@/lib/stocks";
+import type { SponsorCard } from "@/lib/sponsors";
 
 /**
  * The StockPage layout (SPEC §5.3), shared by /stock/[ticker] and the homepage, which puts the
- * vote (SPEC §5.11) under the header. Members get the watchlist button (SPEC §5.12) in it.
+ * vote (SPEC §5.11) under the header. Members get the watchlist button (SPEC §5.12) in it;
+ * visitors without a membership get the sponsored card (SPEC §5.13) under the news.
  */
-export async function StockView({ stock, belowHeader, headerAction }: {
-  stock: Stock; belowHeader?: ReactNode; headerAction?: ReactNode;
+export async function StockView({ stock, belowHeader, headerAction, sponsor = null }: {
+  stock: Stock; belowHeader?: ReactNode; headerAction?: ReactNode; sponsor?: SponsorCard | null;
 }) {
   const [
     stats, history, fundamentals, filings, news, analytics, statements, summary, classification,
@@ -50,6 +53,7 @@ export async function StockView({ stock, belowHeader, headerAction }: {
       />
       <Correlations ticker={stock.ticker} metrics={correlation} names={peerNames} />
       <EventLinks events={events} />
+      <Sponsor card={sponsor} />
     </>
   );
 }

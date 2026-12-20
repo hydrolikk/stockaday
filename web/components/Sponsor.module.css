@@ -1,0 +1,24 @@
+.card {
+  display: flex; gap: 14px; align-items: center; margin: 16px 0; padding: 14px 16px;
+  border: 1px solid var(--card-border); border-radius: var(--radius);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
+}
+.badge {
+  flex: none; width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center;
+  font-weight: 700; color: #fff;
+}
+.body { flex: 1; min-width: 0; }
+.body p { margin: 0; }
+.tag { font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+.title { margin: 2px 0 !important; font-weight: 600; color: var(--text-primary); }
+.text { font-size: 0.88rem; color: var(--text-secondary); }
+.cta {
+  flex: none; padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px;
+  color: var(--text-primary); text-decoration: none; font-size: 0.88rem; white-space: nowrap;
+}
+.cta:hover { border-color: var(--accent); }
+.cta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .card { flex-wrap: wrap; }
+  .cta { width: 100%; text-align: center; }
+}
