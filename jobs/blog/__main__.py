@@ -18,8 +18,8 @@ from datetime import UTC, date, datetime
 
 from jobs import db
 from jobs.blog import facts
-from jobs.blog.service import SYSTEM, run
-from jobs.summary.service import ClaudeJson
+from jobs.blog.service import RESEARCH_SYSTEM, SYSTEM, run
+from jobs.summary.service import ClaudeJson, ClaudeResearch
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -42,10 +42,11 @@ def main(argv: list[str] | None = None) -> int:
             if week is None:
                 print("No prices yet.")
                 return 0
-            print(f"===== system =====\n{SYSTEM}\n===== facts =====\n{facts.render(week)}")
+            print(f"===== research system =====\n{RESEARCH_SYSTEM}")
+            print(f"===== writer system =====\n{SYSTEM}\n===== facts =====\n{facts.render(week)}")
             return 0
         with db.job_run(conn, "blog") as job:
-            result = run(conn, ClaudeJson(), today, force=args.force)
+            result = run(conn, ClaudeJson(), today, force=args.force, researcher=ClaudeResearch())
             job.stats = result.stats()
             if result.status == "failed":
                 job.status = "failed"

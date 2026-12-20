@@ -22,7 +22,7 @@ test.describe("M14: blog", () => {
     await expect(article.getByRole("heading", { name: "Sectors" })).toBeVisible();
     await expect(article.locator("strong")).toHaveText("2.1%");
     await expect(article.getByRole("link", { name: "The Coca-Cola Company" })).toHaveAttribute("href", "/stock/KO");
-    await expect(article).toContainText("Drafted with AI from this site’s own data");
+    await expect(article).toContainText("Drafted with AI from this site’s data and web research");
     await expect(article).toContainText("6 Dec 2026");
     const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
     expect(ld).toMatchObject({ "@type": "Article", headline: "Staples steady as banks wobble" });
