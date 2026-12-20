@@ -55,6 +55,20 @@ test.describe("watchlist", () => {
     await expect(page.getByTestId("compare-col")).toHaveCount(4);
   });
 
+  test("the section titles and row labels stay in view while the columns scroll", async ({ page }, info) => {
+    const email = who(info.project.name);
+    await setList(email, [[1, true], [2, true], [3, true], [4, true], [5, true]]);
+    await login(page, "/watchlist", { as: email });
+    const scroll = page.getByTestId("compare-scroll");
+    await scroll.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    const box = (await scroll.boundingBox())!;
+    for (const label of await page.getByTestId("compare-section").all()) {
+      expect((await label.boundingBox())!.x).toBeGreaterThanOrEqual(box.x);
+    }
+    expect((await page.locator("th[scope=row]").first().boundingBox())!.x).toBeGreaterThanOrEqual(box.x - 1);
+    await page.getByTestId("comparator").screenshot({ path: `e2e/screenshots/compare-scrolled-${info.project.name}.png` });
+  });
+
   test("the button on a stock page adds and removes it", async ({ page }, info) => {
     const email = who(info.project.name);
     await setList(email, []);

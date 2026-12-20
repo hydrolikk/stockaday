@@ -7,11 +7,11 @@
 .right { text-align: right !important; }
 
 /* Comparator: one column per stock; the row labels stay put while the columns scroll on phones. */
-.scroll { overflow-x: auto; margin: 0 -4px; padding: 0 4px; -webkit-overflow-scrolling: touch; }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .grid { border-collapse: separate; border-spacing: 0; width: 100%; min-width: calc(150px + var(--cols) * 128px); table-layout: fixed; }
 .grid th, .grid td { padding: 7px 10px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
 .grid td { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.corner, .rowHead { position: sticky; left: 0; z-index: 1; background: var(--surface-1); width: 170px; }
+.corner, .rowHead { position: sticky; left: 0; z-index: 1; background: var(--surface-1); width: 170px; box-shadow: -2px 0 0 var(--surface-1); }
 .corner { border-bottom: 1px solid var(--border); }
 .rowHead { text-align: left; font-weight: 500; color: var(--text-secondary); white-space: normal; }
 .better { display: block; font-size: 0.7rem; font-weight: 400; color: var(--text-muted); }
@@ -22,7 +22,8 @@
 .colSector { display: block; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .takeOut { border: 1px solid var(--border); background: transparent; color: var(--text-secondary); border-radius: 999px; width: 22px; height: 22px; line-height: 1; padding: 0; cursor: pointer; font-size: 0.9rem; }
 .takeOut:hover { color: var(--text-primary); border-color: var(--text-muted); }
-.sectionRow th { text-align: left; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); padding-top: 18px; position: sticky; left: 0; background: var(--surface-1); }
+.sectionRow th { text-align: left; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); padding-top: 18px; background: var(--surface-1); }
+.sectionLabel { position: sticky; left: 10px; display: inline-block; max-width: min(560px, calc(100vw - 96px)); white-space: normal; }
 .note { display: block; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 0.75rem; margin-top: 2px; }
 .sub { display: block; font-size: 0.72rem; color: var(--text-muted); font-weight: 400; }
 .best { color: var(--gain); font-weight: 700; }
