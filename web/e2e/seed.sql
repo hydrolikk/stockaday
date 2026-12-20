@@ -404,3 +404,11 @@ INSERT INTO lifestyle_items (category, title, subtitle, note, url, position) VAL
   ('books', 'The Intelligent Investor', 'Benjamin Graham', 'The classic on value investing.',
    'https://www.amazon.com/s?k=the+intelligent+investor', 1);
 UPDATE lifestyle_items SET visible = true, url = 'https://flights.booking.com/' WHERE category = 'flights' AND title = 'New York';
+
+-- Robot players (SPEC §5.11): one robot with a vote on the pick whose week is still open, so it
+-- shows on the XP board (10 XP) but not on the scored boards. Its player number comes last.
+INSERT INTO app_users (user_id, email, name, approved, nickname, is_bot, bot_vote_chance, bot_style,
+  created_at) VALUES
+  ('bot:001', 'bot-001@bots.invalid', 'Tin Oracle', false, 'Tin Oracle', true, 0.6, 'random',
+   '2026-11-06 12:00+00');
+INSERT INTO pick_votes (user_id, pick_date, direction) VALUES ('bot:001', '2026-12-10', 'up');

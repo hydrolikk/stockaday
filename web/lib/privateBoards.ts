@@ -139,11 +139,11 @@ export async function resetJoinCode(ownerId: string): Promise<void> {
 }
 
 /** Finds a player by leaderboard name: their nickname (any case) or "Player <n>". */
-async function findPlayer(db: Sql, name: string): Promise<{ user_id: string } | undefined> {
+async function findPlayer(db: Sql, name: string): Promise<{ user_id: string; is_bot: boolean } | undefined> {
   const n = /^player\s*(\d{1,12})$/i.exec(name.trim());
   const [r] = n
-    ? await db<{ user_id: string }[]>`SELECT user_id FROM app_users WHERE player_no = ${n[1]} AND nickname IS NULL`
-    : await db<{ user_id: string }[]>`SELECT user_id FROM app_users WHERE lower(nickname) = lower(${name.trim()})`;
+    ? await db<{ user_id: string; is_bot: boolean }[]>`SELECT user_id, is_bot FROM app_users WHERE player_no = ${n[1]} AND nickname IS NULL`
+    : await db<{ user_id: string; is_bot: boolean }[]>`SELECT user_id, is_bot FROM app_users WHERE lower(nickname) = lower(${name.trim()})`;
   return r;
 }
 
@@ -155,6 +155,7 @@ export async function invitePlayer(ownerId: string, playerName: string): Promise
     const player = await findPlayer(tx, playerName);
     if (!player) return fail("No player has that leaderboard name.");
     if (player.user_id === ownerId) return fail("You are already in your leaderboard.");
+    if (player.is_bot) return fail("That player is a robot: robots can't join private leaderboards.");
     const [c] = await tx<{ member: boolean; invited: boolean; members: number; pending: number }[]>`
       SELECT EXISTS (SELECT 1 FROM private_board_members WHERE board_id = ${b.board_id} AND user_id = ${player.user_id}) AS member,
              EXISTS (SELECT 1 FROM private_board_invites WHERE board_id = ${b.board_id} AND user_id = ${player.user_id}) AS invited,

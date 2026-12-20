@@ -7,6 +7,7 @@ import { Avatar, LevelCard } from "@/components/Level";
 import { achievementsFor } from "@/lib/achievementStats";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { BotIcon } from "@/components/PlayerLink";
 import { StreamIcons } from "@/components/StreamIcons";
 import { VoteTable } from "@/components/VoteRow";
 import { todayUtc } from "@/lib/picks";
@@ -107,8 +108,9 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
           <section className={`card ${styles.head}`} data-testid="profile-head">
             <Avatar name={p.name} xp={xp} />
             <div className={styles.headText}>
-              <h1 className={styles.name}><span data-testid="profile-name">{p.name}</span><StreamIcons links={streams.get(p.userId)} name={p.name} /></h1>
+              <h1 className={styles.name}><span data-testid="profile-name">{p.name}</span>{p.bot && <BotIcon />}<StreamIcons links={streams.get(p.userId)} name={p.name} /></h1>
               <p className={styles.sub}>Level {level.level} · {p.title || level.name}</p>
+              {p.bot && <p className={styles.sub} data-testid="bot-label">Robot player: votes at random on most days.</p>}
               <p className={styles.sub}>Player since {MONTH.format(new Date(`${p.memberSince}T00:00:00Z`))}</p>
             </div>
             {own && (
