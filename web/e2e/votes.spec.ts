@@ -107,6 +107,10 @@ test.describe("votes and leaderboard", () => {
     await page.getByTestId("horizon-tabs").getByRole("link", { name: "90 days" }).click();
     await expect(page).toHaveURL(/\/leaderboard\?h=90&s=all$/);
     await expect(page.getByTestId("horizon-tabs").getByRole("link", { name: "90 days" })).toHaveAttribute("aria-current", "page");
+    // The pill has slid under the chosen tab.
+    const tab90 = page.getByTestId("horizon-tabs").getByRole("link", { name: "90 days" });
+    const pill = page.getByTestId("tab-pill");
+    await expect.poll(async () => Math.abs((await pill.boundingBox())!.x - (await tab90.boundingBox())!.x)).toBeLessThan(1);
     expect(await names(page.getByTestId("board-right"))).toEqual(["Player 1", "Bull Run", "BearHug"]);
     await expect(page.getByTestId("board-right").locator("tbody tr").nth(2)).toContainText("0/1");
     await expect(page.getByTestId("board-accuracy")).toContainText("Nobody yet.");

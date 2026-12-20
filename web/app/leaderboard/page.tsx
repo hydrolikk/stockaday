@@ -18,6 +18,7 @@ import { LIFETIME, type Season, daysLeft, parseSeason, seasonOf, seasonsUpTo } f
 import { formatXp } from "@/lib/xp";
 import { type BoardSummary, viewerBoards } from "@/lib/privateBoards";
 import { Picker } from "./Picker";
+import { BoardTabs } from "./BoardTabs";
 import styles from "./leaderboard.module.css";
 
 // The leaderboard (SPEC §5.11): open to everyone, read at request time. One board per vote
@@ -165,16 +166,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                 <Link href="/account#private-leaderboards">Manage</Link></span>
             </div>
           )}
-          <nav className={styles.tabs} aria-label="Board" data-testid="horizon-tabs">
-            {TABS.map((t) => (
-              <Link
-                key={t.tab} href={href(t.tab, seasonKey)} aria-current={t.tab === tab ? "page" : undefined}
-                className={t.tab === tab ? styles.tabOn : styles.tab}
-              >
-                {t.label}
-              </Link>
-            ))}
-          </nav>
+          <BoardTabs tabs={TABS.map((t) => ({ tab: String(t.tab), label: t.label, href: href(t.tab, seasonKey) }))} active={String(tab)}>
           <div className={styles.season} data-testid="season">
             {myBoards.length > 0 && (
               <Picker
@@ -277,6 +269,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
               <VoteTable votes={mine} premium={v.premium} />
             </section>
           )}
+          </BoardTabs>
         </div>
       </main>
       <SiteFooter />
