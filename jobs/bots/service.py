@@ -24,10 +24,28 @@ LONG_VIEW = 0.7  # share of voting days with a 90-day call too
 SEED = "stockaday-bots-v1"
 
 FIRST = [
-    "Chrome", "Rusty", "Turbo", "Quantum", "Neon", "Copper", "Atomic", "Pixel", "Binary", "Static",
+    "Chrome",
+    "Rusty",
+    "Turbo",
+    "Quantum",
+    "Neon",
+    "Copper",
+    "Atomic",
+    "Pixel",
+    "Binary",
+    "Static",
 ]
 SECOND = [
-    "Bull", "Bear", "Hedger", "Trader", "Quant", "Ticker", "Broker", "Analyst", "Scalper", "Whale",
+    "Bull",
+    "Bear",
+    "Hedger",
+    "Trader",
+    "Quant",
+    "Ticker",
+    "Broker",
+    "Analyst",
+    "Scalper",
+    "Whale",
 ]
 
 
@@ -56,9 +74,7 @@ def roster(count: int = COUNT) -> list[Bot]:
     styles += ["random"] * (count - len(styles))
     rng.shuffle(styles)
     step = (MOST - LEAST) / (count - 1)
-    return [
-        Bot(i + 1, names[i], round(MOST - i * step, 4), styles[i]) for i in range(count)
-    ]
+    return [Bot(i + 1, names[i], round(MOST - i * step, 4), styles[i]) for i in range(count)]
 
 
 def choices(bot: Bot, day: date) -> dict[int, str]:
@@ -86,7 +102,10 @@ class BotsResult:
 
     def stats(self) -> dict[str, Any]:
         return {
-            "created": self.created, "voted": self.voted, "votes": self.votes, "pick": self.pick,
+            "created": self.created,
+            "voted": self.voted,
+            "votes": self.votes,
+            "pick": self.pick,
         }
 
 
