@@ -43,7 +43,8 @@ export default function Terms() {
           and votes are not investment advice. A vote cannot be changed once cast. Pick a
           leaderboard name that is not offensive and does not pass for someone else; we may change
           or remove names that break this, and void votes made by abuse, such as several accounts
-          for one person.</li>
+          for one person. The leaderboard also has robot players, marked with a robot icon: they
+          vote at random, and rank and count in the crowd&rsquo;s totals like everyone else.</li>
         <li>Votes earn XP, levels and titles. They are part of the game only: they have no money
           value, cannot be bought, sold or transferred, and a membership gives none. We may change
           how XP is earned and recompute everyone&rsquo;s XP, and remove XP gained by abuse. XP ends

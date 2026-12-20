@@ -79,3 +79,5 @@ button.primary { font: inherit; font-weight: 600; border: 0; cursor: pointer; }
 .privateHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
 .privateName { margin: 0; font-size: 1.15rem; }
 .privateHead .eyebrow { flex-basis: 100%; margin: 0; }
+.botNote { margin: -8px 0 16px; color: var(--text-secondary); font-size: 0.88rem; max-width: 70ch; }
+.botNote :global(.bot-icon) { margin: 0 4px 0 0; }

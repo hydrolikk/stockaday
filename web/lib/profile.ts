@@ -26,6 +26,7 @@ export interface Profile {
   playerNo: number;
   name: string;
   title: string | null;           // a custom title an admin gave
+  bot: boolean;                   // a robot player (SPEC §5.11)
   memberSince: string;            // ISO date of the account's creation
   byHorizon: Record<Horizon, Tally & { waiting: number; uncounted: number }>;
   seasons: { key: string; label: string; byHorizon: Record<Horizon, Tally> }[]; // newest first
@@ -43,8 +44,8 @@ type VoteRow = {
 /** The player with that number, if they have cast at least one vote on a finished pick day. */
 export async function profileByNumber(playerNo: number, today: string): Promise<Profile | null> {
   const db = accountsSql();
-  const [u] = await db<{ user_id: string; nickname: string | null; player_no: string; created_at: string; custom_title: string | null }[]>`
-    SELECT user_id, nickname, player_no::text, created_at::date::text AS created_at, custom_title
+  const [u] = await db<{ user_id: string; nickname: string | null; player_no: string; created_at: string; custom_title: string | null; is_bot: boolean }[]>`
+    SELECT user_id, nickname, player_no::text, created_at::date::text AS created_at, custom_title, is_bot
     FROM app_users WHERE player_no = ${playerNo} AND suspended_at IS NULL`;
   if (!u) return null;
   // Votes on finished pick days, each with its score and whether, when right, it beat the crowd.
@@ -107,6 +108,7 @@ export async function profileByNumber(playerNo: number, today: string): Promise<
     playerNo: Number(u.player_no),
     name: displayName(u.nickname, u.player_no),
     title: u.custom_title,
+    bot: u.is_bot,
     memberSince: u.created_at,
     byHorizon,
     seasons: [...seasons.values()].sort((a, b) => b.key.localeCompare(a.key)),

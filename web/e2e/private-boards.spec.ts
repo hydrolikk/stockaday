@@ -38,6 +38,9 @@ test.describe("private leaderboards", () => {
     await name.fill("Nobody Here");
     await invite.getByRole("button", { name: "Invite" }).click();
     await expect(invite.getByRole("alert")).toHaveText("No player has that leaderboard name.");
+    await name.fill("Tin Oracle");
+    await invite.getByRole("button", { name: "Invite" }).click();
+    await expect(invite.getByRole("alert")).toHaveText("That player is a robot: robots can't join private leaderboards.");
     await name.fill("bull run");
     await invite.getByRole("button", { name: "Invite" }).click();
     await expect(invite.getByRole("status")).toHaveText("Invited bull run.");

@@ -48,7 +48,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const drafts = posts.filter((p) => p.status === "draft").length;
   const tiles: [string, number][] = [
     ["Accounts", counts.total], ["Paying members", counts.paying], ["Free access", counts.free_access],
-    ["Waiting approval", counts.waiting], ["New this week", counts.new_7d],
+    ["Waiting approval", counts.waiting], ["New this week", counts.new_7d], ["Robot players", counts.bots],
   ];
   return (
     <>

@@ -11,21 +11,24 @@ export async function listUsers(q: string): Promise<Account[]> {
   const like = `%${q.trim().toLowerCase().replace(/[%_\\]/g, "\\$&")}%`;
   const rows = await accountsSql()<Parameters<typeof toAccount>[0][]>`
     SELECT * FROM app_users
-    WHERE ${q.trim() === ""} OR lower(email) LIKE ${like} OR lower(coalesce(name, '')) LIKE ${like}
-      OR lower(coalesce(nickname, '')) LIKE ${like}
+    WHERE NOT is_bot AND (${q.trim() === ""} OR lower(email) LIKE ${like} OR lower(coalesce(name, '')) LIKE ${like}
+      OR lower(coalesce(nickname, '')) LIKE ${like})
     ORDER BY created_at DESC LIMIT 200`;
   return rows.map(toAccount);
 }
 
-export interface UserCounts { total: number; paying: number; free_access: number; waiting: number; new_7d: number }
+export interface UserCounts { total: number; paying: number; free_access: number; waiting: number; new_7d: number; bots: number }
+
+/** People's accounts only: the robot players (SPEC §5.11) are counted apart. */
 
 export async function userCounts(): Promise<UserCounts> {
   const [r] = await accountsSql()<UserCounts[]>`
-    SELECT count(*)::int AS total,
+    SELECT count(*) FILTER (WHERE NOT is_bot)::int AS total,
       count(*) FILTER (WHERE subscription_status IN ('active','trialing','past_due'))::int AS paying,
       count(*) FILTER (WHERE premium_override)::int AS free_access,
-      count(*) FILTER (WHERE NOT approved)::int AS waiting,
-      count(*) FILTER (WHERE created_at > now() - interval '7 days')::int AS new_7d
+      count(*) FILTER (WHERE NOT approved AND NOT is_bot)::int AS waiting,
+      count(*) FILTER (WHERE created_at > now() - interval '7 days' AND NOT is_bot)::int AS new_7d,
+      count(*) FILTER (WHERE is_bot)::int AS bots
     FROM app_users`;
   return r;
 }

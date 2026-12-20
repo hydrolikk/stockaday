@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LevelBadge, LevelCard, TierList, XpRules } from "@/components/Level";
-import { PlayerLink } from "@/components/PlayerLink";
+import { BotIcon, PlayerLink } from "@/components/PlayerLink";
 import { StreamIcons } from "@/components/StreamIcons";
 import { SiteFooter } from "@/components/SiteFooter";
 import { VoteTable } from "@/components/VoteRow";
@@ -59,7 +59,7 @@ function Board({ title, note, rows, rank, me, testId }: {
             {rows.map((p) => (
               <tr key={p.userId} className={p.userId === me ? styles.mine : undefined} data-me={p.userId === me || undefined}>
                 <td className={styles.rank}>{rank(p)}</td>
-                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} /><StreamIcons links={p.streams} name={p.name} /><LevelBadge xp={p.xp} title={p.title} /></td>
+                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} bot={p.bot} /><StreamIcons links={p.streams} name={p.name} /><LevelBadge xp={p.xp} title={p.title} /></td>
                 <td>{p.right}<span className={styles.of}>/{p.right + p.wrong}</span></td>
                 <td>{pct(p.accuracy)}</td>
               </tr>
@@ -87,7 +87,7 @@ function XpBoardCard({ rows, me, season }: { rows: XpPlayer[]; me: string | null
             {rows.map((p) => (
               <tr key={p.userId} className={p.userId === me ? styles.mine : undefined} data-me={p.userId === me || undefined}>
                 <td className={styles.rank}>{p.rank}</td>
-                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} /><StreamIcons links={p.streams} name={p.name} /><LevelBadge xp={p.totalXp} title={p.title} /></td>
+                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} bot={p.bot} /><StreamIcons links={p.streams} name={p.name} /><LevelBadge xp={p.totalXp} title={p.title} /></td>
                 <td className={`${styles.num} ${styles.nowrap}`}>{formatXp(p.xp)}</td>
               </tr>
             ))}
@@ -158,6 +158,10 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             day with the last close a week or 90 days after it. A flat result counts for nobody. Each
             horizon has its own board, by season (a calendar quarter) or lifetime. Votes, right calls and
             streaks also earn XP and levels. Just for fun: not investment advice.
+          </p>
+          <p className={styles.botNote} data-testid="bot-note">
+            <BotIcon /> Robot players vote at random on most days. They rank, and count in the crowd&rsquo;s
+            totals, like everyone else: see if you can beat them.
           </p>
           {priv && (
             <div className={styles.privateHead} data-testid="private-head">

@@ -330,7 +330,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | after news | `nightly` → `stats` + `financials` + `analytics` | Recomputes `key_stats`, `financial_statements` (M9), `sector_index` and `analytics_latest` for all active stocks. |
 | after analytics | `nightly` → `summary` | Writes the company summary (§6.5) for tomorrow's pick, and today's if it has none: one Claude request each. Does nothing without `ANTHROPIC_API_KEY`. |
 | after summary | `nightly` → `revalidate` + `health` | Asks Vercel to rebuild cached pages and runs the health checks (§4.3). |
-| 00:07 | `pick-guard` | Makes sure today's row exists, writing it with the fallback hash if not. This guards against the scheduler skipping or delaying the nightly run. Then runs `summary`, which writes a summary only if today's pick has none. |
+| 00:07 | `pick-guard` | Makes sure today's row exists, writing it with the fallback hash if not. This guards against the scheduler skipping or delaying the nightly run. Then runs `summary`, which writes a summary only if today's pick has none, and `bots`, the robot players' votes on today's pick (§5.11). |
 | Sunday 03:00 | `weekly` → `compact` | Rolls daily rows older than 5 years + 30 days into `weekly_prices`, then deletes them. Prunes news older than 3 years and filings older than 10 years. |
 | manual | `backfill` | One-time price backfill, resumable (§4.1). |
 
@@ -772,6 +772,21 @@ Registered users call the stock of the day twice: will it close higher or lower 
   sign-in is skipped and a made-up channel is linked, for the e2e tests. The leaderboards and the
   player's profile show a small Twitch or Kick icon next to the name, opening the channel in a new
   tab (`rel="nofollow noopener"`).
+- **Robot players** (`jobs/bots/`, `python -m jobs.bots [--date]`; migration 0024). To make the
+  game look used, 100 robot accounts vote on each day's pick, run by `pick-guard` once today's row
+  exists. They are always labelled: `app_users.is_bot`, and a robot icon ("Robot player: votes at
+  random") next to the name on every leaderboard and on the profile, which also says "Robot player:
+  votes at random on most days."; a note on `/leaderboard` explains them, and so do the terms.
+  Otherwise they are players like any other: they rank, can top a board, earn XP and achievements,
+  and their votes count in the crowd's totals and for Contrarian. Each has a fixed chance of voting
+  on a given day (`bot_vote_chance`, evenly from 19 in 20 down to 5 in 20) and a style
+  (`bot_style`: 15 always up, 10 always down, the rest a coin flip); when it votes, it always
+  votes on the week and on 90 days 70% of the time. The choices are seeded by day and robot, so a
+  rerun changes nothing (`ON CONFLICT DO NOTHING`). The job creates any missing robot first (made-up
+  names such as "Chrome Bull"; one a person already uses gets the robot's number added), with
+  `bot-NNN@bots.invalid` addresses; robots cannot sign in. Suspending a robot in the database stops
+  it voting. Robots can't be invited to private leaderboards, and the admin lists and counts them
+  apart from accounts.
 - **Private leaderboards** (for streamers and friends; `web/lib/privateBoards.ts`, rules in
   `web/lib/boardRules.ts`). Any signed-in player may create one (at most one each) from
   "Private leaderboards" on `/account`: a name of 3–40 letters, digits, spaces and `' . ! & - _`,

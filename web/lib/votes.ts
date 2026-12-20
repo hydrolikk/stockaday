@@ -86,6 +86,7 @@ export interface Player {
   accuracyRank: number | null; // null below minAccuracyVotes()
   xp: number;
   streams: StreamLink[];       // linked Twitch or Kick channels
+  bot: boolean;                // a robot player (SPEC §5.11)
 }
 
 export interface Leaderboard {
@@ -96,7 +97,7 @@ export interface Leaderboard {
 }
 
 type BoardRow = {
-  user_id: string; nickname: string | null; player_no: string; custom_title: string | null; right_n: number; wrong_n: number;
+  user_id: string; nickname: string | null; player_no: string; custom_title: string | null; is_bot: boolean; right_n: number; wrong_n: number;
   right_rank: number; acc_rank: number | null; players: number; xp: number;
 };
 
@@ -122,7 +123,7 @@ export async function leaderboard(
              (SELECT user_id FROM private_board_members WHERE board_id = ${boardId}::bigint))
       GROUP BY v.user_id
     ), ranked AS (
-      SELECT s.*, u.nickname, u.player_no, u.custom_title,
+      SELECT s.*, u.nickname, u.player_no, u.custom_title, u.is_bot,
              s.right_n::float8 / (s.right_n + s.wrong_n) AS acc,
              rank() OVER (ORDER BY s.right_n DESC,
                           s.right_n::float8 / (s.right_n + s.wrong_n) DESC)::int AS right_rank,
@@ -134,7 +135,7 @@ export async function leaderboard(
       FROM scored s JOIN app_users u USING (user_id)
       WHERE u.suspended_at IS NULL
     )
-    SELECT r.user_id, nickname, player_no::text, custom_title, right_n, wrong_n, right_rank, acc_rank, players,
+    SELECT r.user_id, nickname, player_no::text, custom_title, is_bot, right_n, wrong_n, right_rank, acc_rank, players,
            coalesce(x.xp, 0) AS xp
     FROM ranked r LEFT JOIN player_xp x USING (user_id)
     WHERE right_rank <= ${BOARD_SIZE} OR acc_rank <= ${BOARD_SIZE} OR r.user_id = ${userId ?? ""}
@@ -144,7 +145,7 @@ export async function leaderboard(
     userId: r.user_id, playerNo: Number(r.player_no), name: displayName(r.nickname, r.player_no), nickname: r.nickname,
     title: r.custom_title,
     right: r.right_n, wrong: r.wrong_n, accuracy: r.right_n / (r.right_n + r.wrong_n),
-    rightRank: r.right_rank, accuracyRank: r.acc_rank, xp: r.xp, streams: streams.get(r.user_id) ?? [],
+    rightRank: r.right_rank, accuracyRank: r.acc_rank, xp: r.xp, streams: streams.get(r.user_id) ?? [], bot: r.is_bot,
   }));
   return {
     byRight: players.filter((p) => p.rightRank <= BOARD_SIZE).sort((a, b) => a.rightRank - b.rightRank),
@@ -238,6 +239,7 @@ export interface XpPlayer {
   totalXp: number;        // lifetime, for the level
   rank: number;
   streams: StreamLink[];
+  bot: boolean;
 }
 
 /**
@@ -247,7 +249,7 @@ export interface XpPlayer {
 export async function xpBoard(userId: string | null, season: Season | null = null, boardId: number | null = null): Promise<XpBoard> {
   const from = season?.start ?? null;
   const to = season?.end ?? null;
-  const rows = await accountsSql()<{ user_id: string; nickname: string | null; player_no: string; custom_title: string | null; xp: number; total: number; rank: number; players: number }[]>`
+  const rows = await accountsSql()<{ user_id: string; nickname: string | null; player_no: string; custom_title: string | null; is_bot: boolean; xp: number; total: number; rank: number; players: number }[]>`
     WITH earned AS (
       SELECT user_id, sum(xp)::int AS xp FROM xp_ledger
       WHERE (${from}::date IS NULL OR earned_on BETWEEN ${from}::date AND ${to}::date)
@@ -255,18 +257,18 @@ export async function xpBoard(userId: string | null, season: Season | null = nul
              (SELECT user_id FROM private_board_members WHERE board_id = ${boardId}::bigint))
       GROUP BY user_id
     ), ranked AS (
-      SELECT e.user_id, e.xp, t.xp AS total, u.nickname, u.player_no, u.custom_title,
+      SELECT e.user_id, e.xp, t.xp AS total, u.nickname, u.player_no, u.custom_title, u.is_bot,
              rank() OVER (ORDER BY e.xp DESC)::int AS rank, count(*) OVER ()::int AS players
       FROM earned e JOIN player_xp t USING (user_id) JOIN app_users u USING (user_id)
       WHERE e.xp > 0 AND u.suspended_at IS NULL
     )
-    SELECT user_id, nickname, player_no::text, custom_title, xp, total, rank, players FROM ranked
+    SELECT user_id, nickname, player_no::text, custom_title, is_bot, xp, total, rank, players FROM ranked
     WHERE rank <= ${BOARD_SIZE} OR user_id = ${userId ?? ""}
     ORDER BY rank, player_no`;
   const streams = await streamsOf(rows.map((r) => r.user_id));
   const all = rows.map((r): XpPlayer => ({
     userId: r.user_id, playerNo: Number(r.player_no), name: displayName(r.nickname, r.player_no), title: r.custom_title,
-    xp: r.xp, totalXp: r.total, rank: r.rank, streams: streams.get(r.user_id) ?? [],
+    xp: r.xp, totalXp: r.total, rank: r.rank, streams: streams.get(r.user_id) ?? [], bot: r.is_bot,
   }));
   return {
     rows: all.filter((p) => p.rank <= BOARD_SIZE), me: all.find((p) => p.userId === userId) ?? null,
