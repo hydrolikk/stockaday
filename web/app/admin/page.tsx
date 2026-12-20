@@ -36,10 +36,12 @@ function Toggle({ action, userId, value, on, off, label }: {
   );
 }
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; deleted?: string }> }) {
   const v = await getViewer();
   if (!v.admin) notFound();
-  const q = ((await searchParams).q ?? "").slice(0, 100);
+  const sp = await searchParams;
+  const q = (sp.q ?? "").slice(0, 100);
+  const deleted = sp.deleted?.slice(0, 200);
   const [counts, open, invites, users, jobs, fresh, posts] = await Promise.all([
     userCounts(), signupsOpen(), listInvites(), listUsers(q), jobHealth(), dataFreshness(), allPosts(),
   ]);
@@ -112,6 +114,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
         <section className="card section">
           <h2 className="section-title">Users</h2>
+          {deleted && <p className={styles.flash} role="status">Deleted the account of {deleted}.</p>}
           <form className={styles.row} style={{ marginBottom: 12 }}>
             <label htmlFor="user-q" className="visually-hidden">Search users</label>
             <input id="user-q" name="q" defaultValue={q} placeholder="Search by email or name" className={styles.input} />
@@ -132,7 +135,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 )}
                 {users.map((u) => (
                   <tr key={u.userId} data-email={u.email}>
-                    <td className={styles.email}>{u.email}{u.name && <div className="muted">{u.name}</div>}</td>
+                    <td className={styles.email}>
+                      <Link href={`/admin/users/${encodeURIComponent(u.userId)}`} data-testid="user-link">{u.email}</Link>
+                      {u.suspendedAt && <> <span className={styles.suspended}>Suspended</span></>}
+                      {u.name && <div className="muted">{u.name}</div>}
+                    </td>
                     <td><span className={styles.badge}>{planLabel(u, isAdminEmail(u.email, process.env.ADMIN_EMAILS))}</span></td>
                     <td>{isPaying(u) && u.currentPeriodEnd ? formatDate(u.currentPeriodEnd.slice(0, 10)) : "—"}</td>
                     <td>{formatDate(u.createdAt.slice(0, 10))}</td>

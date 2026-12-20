@@ -542,10 +542,31 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   invitations (inviting an existing account approves it), users with search, plan, renewal, last
   seen, approve and free-access toggles, and data health (last run of each job, failures in 7 days,
   latest price session and stored pick). Every server action checks the admin again.
+- **One user** (`/admin/users/[id]`, migration 0021): their email, sign-in and leaderboard names,
+  type (free, member with free access, paying, admin), renewal and Stripe customer, joined and
+  last seen, level and XP, votes, private leaderboards and watchlist size. The admin can:
+  - set or clear the leaderboard name (the player's own rules), and a custom title (`custom_title`,
+    up to 40 characters) shown in place of the level's name on the badge, level card and profile;
+  - set a level: an `xp_adjustments` row (one per player, may be negative) puts their XP at the
+    start of that level. It sits apart from `xp_events`, so the nightly rebuild keeps it, and it
+    counts in `player_xp` and in `xp_ledger` on the day it was set;
+  - give or remove free access and approval (a paid plan only ever comes from Stripe);
+  - suspend, with an optional reason the player sees, or lift it: the site treats them as a
+    visitor (no votes, member pages or account), hides them from the leaderboards and their
+    profile, and Neon Auth bans the sign-in;
+  - sign them out everywhere: sessions that began before `sessions_revoked_at` count as signed
+    out, and Neon Auth ends them;
+  - delete the account, after typing its email: Stripe cancels any subscription at once, Neon
+    Auth removes the sign-in, then the `app_users` row goes and takes the votes, XP, streaks,
+    private leaderboards and watchlist with it. If Stripe or Neon Auth refuses, nothing is
+    deleted here.
+  Admins (`ADMIN_EMAILS`) cannot be suspended, signed out or deleted here, and admin status is
+  not changed here. The Neon Auth calls run as the signed-in admin, whose Neon Auth role must be
+  `admin`; under the e2e fake sign-in they are skipped.
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
   invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items` (§5.10) and
   `pick_votes`, `private_boards`, `private_board_members` and `private_board_invites` (§5.11)
-  and `watchlist` (§5.12),
+  and `watchlist` (§5.12), `xp_adjustments`, and delete `app_users` (an admin deleting an account),
   and read `pick_results`, `stock_of_the_day`, `xp_events`, `player_stats`,
   `player_xp` and `xp_ledger`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
   `/api/test/*` through. At launch, `PUBLIC_SITE=1` removes the password gate.

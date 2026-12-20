@@ -53,6 +53,9 @@ export default function Privacy() {
         <li><strong>Error reports:</strong> when the site breaks, a report of the error with the page
           address, browser and device type. Reports are set up not to include your IP address,
           cookies or account details.</li>
+        <li><strong>Moderation:</strong> if we suspend your account, when and the reason we give you;
+          when we last signed your account out everywhere; and any custom title or level we set for
+          you, which shows with your leaderboard name.</li>
         <li><strong>Abuse protection:</strong> to limit repeated sign-in, search, vote, private leaderboard and watchlist attempts, we keep
           a one-way hash of your IP address and a counter for a few minutes. The hash cannot be
           turned back into the address, and it is deleted within a day.</li>
@@ -65,8 +68,8 @@ export default function Privacy() {
           billing (performing our contract with you).</li>
         <li>To score your votes and show the leaderboard, which you join by voting, and the private
           leaderboards you create or join (performing our contract with you).</li>
-        <li>To keep the site working and secure: error reports and rate limits (our legitimate
-          interest in a reliable, safe service).</li>
+        <li>To keep the site working and secure: error reports, rate limits and moderation (our
+          legitimate interest in a reliable, safe service).</li>
         <li>To understand which pages are useful, in aggregate (legitimate interest).</li>
         <li>To meet legal duties, such as keeping billing records.</li>
       </ul>
@@ -101,7 +104,8 @@ export default function Privacy() {
 
       <h2>How long we keep it</h2>
       <ul>
-        <li>Account data, votes, XP and leaderboard name: until you ask us to delete the account. A private
+        <li>Account data, votes, XP and leaderboard name: until you ask us to delete the account, or we
+          delete it under the terms; deleting it removes them, your sign-in and your watchlist at once. A private
           leaderboard: until its owner deletes it or the account; your membership: until you leave or are removed.</li>
         <li>Billing records: as long as tax law requires (often 6 to 10 years), at Stripe.</li>
         <li>Error reports: up to 90 days. Rate-limit hashes: less than a day.</li>

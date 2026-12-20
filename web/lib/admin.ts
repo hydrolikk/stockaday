@@ -12,6 +12,7 @@ export async function listUsers(q: string): Promise<Account[]> {
   const rows = await accountsSql()<Parameters<typeof toAccount>[0][]>`
     SELECT * FROM app_users
     WHERE ${q.trim() === ""} OR lower(email) LIKE ${like} OR lower(coalesce(name, '')) LIKE ${like}
+      OR lower(coalesce(nickname, '')) LIKE ${like}
     ORDER BY created_at DESC LIMIT 200`;
   return rows.map(toAccount);
 }

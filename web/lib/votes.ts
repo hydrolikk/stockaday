@@ -76,6 +76,7 @@ export interface Player {
   playerNo: number;
   name: string;
   nickname: string | null;
+  title: string | null;      // a custom title an admin gave, shown in place of the level's
   right: number;
   wrong: number;
   accuracy: number;          // right / (right + wrong), 0..1
@@ -92,7 +93,7 @@ export interface Leaderboard {
 }
 
 type BoardRow = {
-  user_id: string; nickname: string | null; player_no: string; right_n: number; wrong_n: number;
+  user_id: string; nickname: string | null; player_no: string; custom_title: string | null; right_n: number; wrong_n: number;
   right_rank: number; acc_rank: number | null; players: number; xp: number;
 };
 
@@ -118,7 +119,7 @@ export async function leaderboard(
              (SELECT user_id FROM private_board_members WHERE board_id = ${boardId}::bigint))
       GROUP BY v.user_id
     ), ranked AS (
-      SELECT s.*, u.nickname, u.player_no,
+      SELECT s.*, u.nickname, u.player_no, u.custom_title,
              s.right_n::float8 / (s.right_n + s.wrong_n) AS acc,
              rank() OVER (ORDER BY s.right_n DESC,
                           s.right_n::float8 / (s.right_n + s.wrong_n) DESC)::int AS right_rank,
@@ -128,14 +129,16 @@ export async function leaderboard(
                                      s.right_n DESC)::int END AS acc_rank,
              count(*) OVER ()::int AS players
       FROM scored s JOIN app_users u USING (user_id)
+      WHERE u.suspended_at IS NULL
     )
-    SELECT r.user_id, nickname, player_no::text, right_n, wrong_n, right_rank, acc_rank, players,
+    SELECT r.user_id, nickname, player_no::text, custom_title, right_n, wrong_n, right_rank, acc_rank, players,
            coalesce(x.xp, 0) AS xp
     FROM ranked r LEFT JOIN player_xp x USING (user_id)
     WHERE right_rank <= ${BOARD_SIZE} OR acc_rank <= ${BOARD_SIZE} OR r.user_id = ${userId ?? ""}
     ORDER BY player_no`;
   const players = rows.map((r): Player => ({
     userId: r.user_id, playerNo: Number(r.player_no), name: displayName(r.nickname, r.player_no), nickname: r.nickname,
+    title: r.custom_title,
     right: r.right_n, wrong: r.wrong_n, accuracy: r.right_n / (r.right_n + r.wrong_n),
     rightRank: r.right_rank, accuracyRank: r.acc_rank, xp: r.xp,
   }));
@@ -188,11 +191,14 @@ export async function voteRows(userId: string, limit: number, before: string | n
 }
 
 /** The user's leaderboard name, the nickname they chose (if any) and their default name. */
-export async function playerName(userId: string): Promise<{ name: string; nickname: string | null; fallback: string }> {
-  const [r] = await accountsSql()<{ nickname: string | null; player_no: string }[]>`
-    SELECT nickname, player_no::text FROM app_users WHERE user_id = ${userId}`;
-  if (!r) return { name: "", nickname: null, fallback: "" };
-  return { name: displayName(r.nickname, r.player_no), nickname: r.nickname, fallback: displayName(null, r.player_no) };
+export async function playerName(userId: string): Promise<{ name: string; nickname: string | null; fallback: string; title: string | null }> {
+  const [r] = await accountsSql()<{ nickname: string | null; player_no: string; custom_title: string | null }[]>`
+    SELECT nickname, player_no::text, custom_title FROM app_users WHERE user_id = ${userId}`;
+  if (!r) return { name: "", nickname: null, fallback: "", title: null };
+  return {
+    name: displayName(r.nickname, r.player_no), nickname: r.nickname, fallback: displayName(null, r.player_no),
+    title: r.custom_title,
+  };
 }
 
 /** Sets the user's nickname; false if another player has it (in any case). */
@@ -223,6 +229,7 @@ export interface XpPlayer {
   userId: string;
   playerNo: number;
   name: string;
+  title: string | null;
   xp: number;             // in the season (or lifetime)
   totalXp: number;        // lifetime, for the level
   rank: number;
@@ -235,7 +242,7 @@ export interface XpPlayer {
 export async function xpBoard(userId: string | null, season: Season | null = null, boardId: number | null = null): Promise<XpBoard> {
   const from = season?.start ?? null;
   const to = season?.end ?? null;
-  const rows = await accountsSql()<{ user_id: string; nickname: string | null; player_no: string; xp: number; total: number; rank: number; players: number }[]>`
+  const rows = await accountsSql()<{ user_id: string; nickname: string | null; player_no: string; custom_title: string | null; xp: number; total: number; rank: number; players: number }[]>`
     WITH earned AS (
       SELECT user_id, sum(xp)::int AS xp FROM xp_ledger
       WHERE (${from}::date IS NULL OR earned_on BETWEEN ${from}::date AND ${to}::date)
@@ -243,15 +250,17 @@ export async function xpBoard(userId: string | null, season: Season | null = nul
              (SELECT user_id FROM private_board_members WHERE board_id = ${boardId}::bigint))
       GROUP BY user_id
     ), ranked AS (
-      SELECT e.user_id, e.xp, t.xp AS total, u.nickname, u.player_no,
+      SELECT e.user_id, e.xp, t.xp AS total, u.nickname, u.player_no, u.custom_title,
              rank() OVER (ORDER BY e.xp DESC)::int AS rank, count(*) OVER ()::int AS players
-      FROM earned e JOIN player_xp t USING (user_id) JOIN app_users u USING (user_id) WHERE e.xp > 0
+      FROM earned e JOIN player_xp t USING (user_id) JOIN app_users u USING (user_id)
+      WHERE e.xp > 0 AND u.suspended_at IS NULL
     )
-    SELECT user_id, nickname, player_no::text, xp, total, rank, players FROM ranked
+    SELECT user_id, nickname, player_no::text, custom_title, xp, total, rank, players FROM ranked
     WHERE rank <= ${BOARD_SIZE} OR user_id = ${userId ?? ""}
     ORDER BY rank, player_no`;
   const all = rows.map((r): XpPlayer => ({
-    userId: r.user_id, playerNo: Number(r.player_no), name: displayName(r.nickname, r.player_no), xp: r.xp, totalXp: r.total, rank: r.rank,
+    userId: r.user_id, playerNo: Number(r.player_no), name: displayName(r.nickname, r.player_no), title: r.custom_title,
+    xp: r.xp, totalXp: r.total, rank: r.rank,
   }));
   return {
     rows: all.filter((p) => p.rank <= BOARD_SIZE), me: all.find((p) => p.userId === userId) ?? null,

@@ -39,3 +39,21 @@
 .spacer { flex: 1; }
 .danger { composes: button; }
 .preview { margin-top: 8px; }
+
+/* One user (/admin/users/[id]) */
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 20px; margin: 0; }
+.facts div { min-width: 0; }
+.facts dt { font-size: 0.8rem; color: var(--text-secondary); }
+.facts dd { margin: 2px 0 0; overflow-wrap: anywhere; font-weight: 600; }
+.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.tool h2 { font-size: 1rem; margin: 0 0 4px; }
+.tool > p { margin: 0 0 10px; font-size: 0.85rem; color: var(--text-secondary); }
+.userForm { margin: 0; }
+.userForm + .userForm { margin-top: 10px; }
+.userFieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.select { composes: input; flex: 1 1 200px; }
+.replyOk { margin: 8px 0 0; font-size: 0.85rem; color: var(--text-secondary); }
+.replyError { margin: 8px 0 0; font-size: 0.85rem; color: var(--loss); font-weight: 600; }
+.dangerZone { border-color: var(--loss); }
+.dangerButton { composes: button; border-color: var(--loss); color: var(--loss); }
+.suspended { composes: badge; border-color: var(--loss); color: var(--loss); font-weight: 700; }

@@ -25,6 +25,7 @@ export interface Profile {
   userId: string;
   playerNo: number;
   name: string;
+  title: string | null;           // a custom title an admin gave
   memberSince: string;            // ISO date of the account's creation
   byHorizon: Record<Horizon, Tally & { waiting: number; uncounted: number }>;
   seasons: { key: string; label: string; byHorizon: Record<Horizon, Tally> }[]; // newest first
@@ -42,9 +43,9 @@ type VoteRow = {
 /** The player with that number, if they have cast at least one vote on a finished pick day. */
 export async function profileByNumber(playerNo: number, today: string): Promise<Profile | null> {
   const db = accountsSql();
-  const [u] = await db<{ user_id: string; nickname: string | null; player_no: string; created_at: string }[]>`
-    SELECT user_id, nickname, player_no::text, created_at::date::text AS created_at
-    FROM app_users WHERE player_no = ${playerNo}`;
+  const [u] = await db<{ user_id: string; nickname: string | null; player_no: string; created_at: string; custom_title: string | null }[]>`
+    SELECT user_id, nickname, player_no::text, created_at::date::text AS created_at, custom_title
+    FROM app_users WHERE player_no = ${playerNo} AND suspended_at IS NULL`;
   if (!u) return null;
   // Votes on finished pick days, each with its score and whether, when right, it beat the crowd.
   const votes = await db<VoteRow[]>`
@@ -105,6 +106,7 @@ export async function profileByNumber(playerNo: number, today: string): Promise<
     userId: u.user_id,
     playerNo: Number(u.player_no),
     name: displayName(u.nickname, u.player_no),
+    title: u.custom_title,
     memberSince: u.created_at,
     byHorizon,
     seasons: [...seasons.values()].sort((a, b) => b.key.localeCompare(a.key)),

@@ -6,13 +6,13 @@ import styles from "./Level.module.css";
 // Levels and XP (SPEC §5.11): the badge by a player's name, the player's own level card, the
 // tier list and how XP is earned.
 
-/** "Lv 17 · Equity Analyst II", small, under a name. */
-export function LevelBadge({ xp }: { xp: number }) {
+/** "Lv 17 · Equity Analyst II", small, under a name; a custom title replaces the level's. */
+export function LevelBadge({ xp, title }: { xp: number; title?: string | null }) {
   const l = levelFor(xp);
   return (
     <span className={styles.badge} data-testid="level-badge" data-level={l.level}>
       <span className={`${styles.lv} ${styles[`tier${l.titleIndex}`]}`}>Lv {l.level}</span>
-      <span className={styles.badgeTitle}>{l.name}</span>
+      <span className={styles.badgeTitle}>{title || l.name}</span>
     </span>
   );
 }
@@ -30,14 +30,16 @@ export function Avatar({ name, xp }: { name: string; xp: number }) {
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
 /** The player's title, progress to the next level and streaks. */
-export function LevelCard({ xp, streaks, rulesHref }: { xp: number; streaks: Streaks; rulesHref?: string }) {
+export function LevelCard({ xp, streaks, rulesHref, title }: {
+  xp: number; streaks: Streaks; rulesHref?: string; title?: string | null;
+}) {
   const l = levelFor(xp);
   return (
     <div className={styles.card} data-testid="level-card" data-level={l.level}>
       <div className={styles.head}>
         <span className={`${styles.big} ${styles[`tier${l.titleIndex}`]}`} aria-hidden="true">{l.level}</span>
         <div className={styles.headText}>
-          <p className={styles.name}>{l.name}</p>
+          <p className={styles.name} data-testid="level-title">{title || l.name}</p>
           <p className={styles.sub}>Level {l.level} · {formatXp(l.xp)}</p>
         </div>
       </div>

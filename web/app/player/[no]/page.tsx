@@ -105,7 +105,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
             <Avatar name={p.name} xp={xp} />
             <div className={styles.headText}>
               <h1 className={styles.name} data-testid="profile-name">{p.name}</h1>
-              <p className={styles.sub}>Level {level.level} · {level.name}</p>
+              <p className={styles.sub}>Level {level.level} · {p.title || level.name}</p>
               <p className={styles.sub}>Player since {MONTH.format(new Date(`${p.memberSince}T00:00:00Z`))}</p>
             </div>
             {own && (
@@ -160,7 +160,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
           </div>
 
           <section className={`card ${lb.board}`} data-testid="profile-level">
-            <LevelCard xp={xp} streaks={streaks} rulesHref="/leaderboard?h=xp#levels" />
+            <LevelCard xp={xp} streaks={streaks} rulesHref="/leaderboard?h=xp#levels" title={p.title} />
           </section>
 
           <section className={`card ${lb.board}`} data-testid="profile-achievements">
