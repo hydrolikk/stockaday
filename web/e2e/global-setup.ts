@@ -23,10 +23,12 @@ export default async function globalSetup() {
   } finally {
     await owner.end();
   }
-  // key_stats (market cap, P/E) and the analytics come from the real jobs, run on the seeded rows.
-  for (const job of ["jobs.stats", "jobs.analytics"]) {
+  // key_stats (market cap, P/E), the analytics and the risk scores come from the real jobs, run on
+  // the seeded rows.
+  for (const job of ["jobs.stats", "jobs.analytics", "jobs.scores"]) {
     // --no-fetch: the Yahoo fallback reads the seeded provider_fundamentals, never the network.
-    const extra = job === "jobs.analytics" ? ["--today", "2026-12-12"] : ["--no-fetch"];
+    const extra = job === "jobs.analytics" ? ["--today", "2026-12-12"]
+      : job === "jobs.stats" ? ["--no-fetch"] : [];
     execFileSync("uv", ["run", "--project", "jobs", "python", "-m", job, ...extra], {
       cwd: root, stdio: "inherit", env: { ...process.env, DATABASE_URL: ownerUrl() },
     });

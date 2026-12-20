@@ -283,7 +283,7 @@ def build_items(
         if dom is not None and fgn is not None:
             pretax = _derived(dom.value + fgn.value, "domestic + foreign pretax income", dom, fgn)
     put("pretax_income", pretax)
-    for name in ("income_tax", "net_income", "cfo"):
+    for name in ("income_tax", "net_income", "cfo", "sga", "capex"):
         put(name, flow(name))
 
     for name in (
@@ -294,6 +294,8 @@ def build_items(
         "inventory",
         "current_liabilities",
         "accounts_payable",
+        "retained_earnings",
+        "ppe_net",
     ):
         put(name, bal(name))
     sti = bal("short_term_investments")

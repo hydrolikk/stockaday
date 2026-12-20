@@ -5,30 +5,34 @@ import { peerIds } from "@/lib/correlation";
 import { EventLinks } from "@/components/EventLinks";
 import { KeyStats } from "@/components/KeyStats";
 import { PriceChart } from "@/components/PriceChart";
+import { RiskOutlook, RiskOutlookLocked } from "@/components/RiskOutlook";
 import { Sponsor } from "@/components/Sponsor";
 import { StockHeader } from "@/components/StockHeader";
 import { StockSummary } from "@/components/StockSummary";
 import {
   type Stock, getAnalytics, getClassification, getFilingEvents, getFundamentals, getKeyStats,
-  getNewsEvents, getPeerNames, getPriceHistory, getStatements, getSummary,
+  getNewsEvents, getPeerNames, getPriceHistory, getScores, getStatements, getSummary,
 } from "@/lib/stocks";
 import type { SponsorCard } from "@/lib/sponsors";
 
 /**
  * The StockPage layout (SPEC §5.3), shared by /stock/[ticker] and the homepage, which puts the
  * vote (SPEC §5.11) under the header. Members get the watchlist button (SPEC §5.12) in it;
- * visitors without a membership get the sponsored card (SPEC §5.13) under the news.
+ * visitors without a membership get the sponsored card (SPEC §5.13) under the news, and a
+ * locked teaser in place of the risk and outlook section (SPEC §6.7).
  */
-export async function StockView({ stock, belowHeader, headerAction, sponsor = null }: {
-  stock: Stock; belowHeader?: ReactNode; headerAction?: ReactNode; sponsor?: SponsorCard | null;
+export async function StockView({ stock, premium, belowHeader, headerAction, sponsor = null }: {
+  stock: Stock; premium: boolean; belowHeader?: ReactNode; headerAction?: ReactNode;
+  sponsor?: SponsorCard | null;
 }) {
   const [
     stats, history, fundamentals, filings, news, analytics, statements, summary, classification,
+    scores,
   ] = await Promise.all([
     getKeyStats(stock.id), getPriceHistory(stock.id), getFundamentals(stock.id),
     getFilingEvents(stock.cik), getNewsEvents(stock.id),
     getAnalytics(stock.id), getStatements(stock.cik), getSummary(stock.id),
-    getClassification(stock.id, stock.cik),
+    getClassification(stock.id, stock.cik), premium ? getScores(stock.id) : null,
   ]);
   const events = [...filings, ...news];
   const correlation = analytics?.metrics.correlation;
@@ -51,6 +55,7 @@ export async function StockView({ stock, belowHeader, headerAction, sponsor = nu
         analytics={analytics} ticker={stock.ticker} events={events} daily={history.daily}
         statements={statements} cik={stock.cik} sector={stock.sector}
       />
+      {premium ? <RiskOutlook scores={scores} /> : <RiskOutlookLocked />}
       <Correlations ticker={stock.ticker} metrics={correlation} names={peerNames} />
       <EventLinks events={events} />
       <Sponsor card={sponsor} />

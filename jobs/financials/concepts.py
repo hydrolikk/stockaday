@@ -53,11 +53,20 @@ CONCEPTS: dict[str, tuple[Kind, list[str]]] = {
         "DepreciationAndAmortization",
     ]),
     "depreciation": ("flow", ["Depreciation"]),
+    # For the risk and outlook scores (SPEC §6.7): Beneish's SG&A index and the free cash flow.
+    "sga": ("flow", [
+        "SellingGeneralAndAdministrativeExpense",
+        "GeneralAndAdministrativeExpense",
+    ]),
     "amortization_intangibles": ("flow", ["AmortizationOfIntangibleAssets"]),
     # Cash flow statement
     "cfo": ("flow", [
         "NetCashProvidedByUsedInOperatingActivities",
         "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+    ]),
+    "capex": ("flow", [
+        "PaymentsToAcquirePropertyPlantAndEquipment",
+        "PaymentsToAcquireProductiveAssets",
     ]),
     # Balance sheet
     "total_assets": ("balance", ["Assets"]),
@@ -110,6 +119,11 @@ CONCEPTS: dict[str, tuple[Kind, list[str]]] = {
     ]),
     "long_term_debt_total": ("balance", ["LongTermDebt"]),
     "equity": ("balance", ["StockholdersEquity"]),
+    "retained_earnings": ("balance", ["RetainedEarningsAccumulatedDeficit"]),
+    "ppe_net": ("balance", [
+        "PropertyPlantAndEquipmentNet",
+        "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization",
+    ]),
 }  # fmt: skip
 
 # Tags that only approximate their concept: the value is used, with this note.
@@ -122,6 +136,11 @@ FLAGGED_TAGS: dict[str, str] = {
     "AccountsPayableAndOtherAccruedLiabilitiesCurrent": "includes accrued liabilities",
     "LongTermDebtAndCapitalLeaseObligationsCurrent": "includes finance leases",
     "LongTermDebtAndCapitalLeaseObligations": "includes finance leases",
+    "GeneralAndAdministrativeExpense": "general and administrative only",
+    "PaymentsToAcquireProductiveAssets": "all productive assets",
+    "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization": (  # noqa: E501
+        "includes finance-lease assets"
+    ),
 }
 
 TAXONOMY = "us-gaap"

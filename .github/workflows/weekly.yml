@@ -1,5 +1,6 @@
 # Sunday maintenance (SPEC §4): roll old daily bars into weekly bars, prune news older than
-# 3 years and filings older than 10 years. Then the week's blog draft (SPEC §5.7), which an
+# 3 years and filings older than 10 years. Then the risk and outlook scores for every stock
+# (SPEC §6.7) and a page rebuild so members see them. Then the week's blog draft (SPEC §5.7), which an
 # admin publishes from /admin/articles. Two Claude requests (web research, then the article); a
 # no-op without ANTHROPIC_API_KEY. Run it by hand with "force" to write this week's draft again.
 name: Weekly
@@ -28,10 +29,14 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+      SITE_URL: ${{ vars.SITE_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --project jobs --locked
       - run: uv run --project jobs python -m jobs.migrate
       - run: uv run --project jobs python -m jobs.compact
+      - run: uv run --project jobs python -m jobs.scores
+      - run: uv run --project jobs python -m jobs.revalidate
       - run: uv run --project jobs python -m jobs.blog ${{ inputs.force && '--force' || '' }}

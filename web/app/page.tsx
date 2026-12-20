@@ -48,6 +48,7 @@ export default async function Home() {
         {stock ? (
           <StockView
             stock={stock}
+            premium={premium}
             headerAction={watch}
             sponsor={premium ? null : sponsorFor("stock", stock.ticker)}
             belowHeader={votes && <VoteBox ticker={stock.ticker} initial={votes} signedIn={!!user} />}
