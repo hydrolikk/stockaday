@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { type Account, hasPremium, isAdminEmail } from "./access";
+import { type Account, hasPremium, isAdminEmail, sessionBlock } from "./access";
 import { accountsSql } from "./accountsDb";
 import { type SessionUser, accountsEnabled, getSessionUser } from "./session";
 
@@ -12,6 +12,8 @@ export interface Viewer {
   account: Account | null;
   admin: boolean;
   premium: boolean;
+  /** Signed in, but suspended or signed out everywhere by an admin: treated as a visitor. */
+  blocked?: { kind: "suspended" | "signed-out"; reason: string | null };
 }
 
 const OPEN: Viewer = { accounts: false, user: null, account: null, admin: false, premium: true };
@@ -20,6 +22,8 @@ type Row = {
   user_id: string; email: string; name: string | null; approved: boolean; premium_override: boolean;
   stripe_customer_id: string | null; subscription_status: string | null;
   current_period_end: Date | null; created_at: Date; last_seen_at: Date;
+  custom_title: string | null; suspended_at: Date | null; suspended_reason: string | null;
+  sessions_revoked_at: Date | null;
 };
 
 export function toAccount(r: Row): Account {
@@ -29,6 +33,8 @@ export function toAccount(r: Row): Account {
     subscriptionStatus: r.subscription_status,
     currentPeriodEnd: r.current_period_end?.toISOString() ?? null,
     createdAt: r.created_at.toISOString(), lastSeenAt: r.last_seen_at.toISOString(),
+    customTitle: r.custom_title, suspendedAt: r.suspended_at?.toISOString() ?? null,
+    suspendedReason: r.suspended_reason, sessionsRevokedAt: r.sessions_revoked_at?.toISOString() ?? null,
   };
 }
 
@@ -67,6 +73,13 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   if (!user) return { accounts: true, user: null, account: null, admin: false, premium: false };
   const admin = isAdminEmail(user.email, process.env.ADMIN_EMAILS);
   const account = await ensureAccount(user, admin);
+  const block = sessionBlock(account, user.sessionStart, admin);
+  if (block) {
+    return {
+      accounts: true, user: null, account: null, admin: false, premium: false,
+      blocked: { kind: block, reason: block === "suspended" ? account.suspendedReason : null },
+    };
+  }
   return { accounts: true, user, account, admin, premium: hasPremium(account, admin) };
 });
 

@@ -89,7 +89,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <NicknameForm nickname={player.nickname} fallback={player.fallback} />
           <section className={styles.level} id="level" aria-labelledby="level-heading">
             <h2 id="level-heading" className={styles.subheading}>Your level</h2>
-            <LevelCard xp={xp} streaks={streaks} rulesHref="/leaderboard?h=xp#levels" />
+            <LevelCard xp={xp} streaks={streaks} rulesHref="/leaderboard?h=xp#levels" title={player.title} />
           </section>
           <section className={styles.level} id="achievements" aria-labelledby="achievements-heading">
             <h2 id="achievements-heading" className={styles.subheading}>Achievements</h2>

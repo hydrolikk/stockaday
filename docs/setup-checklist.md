@@ -27,6 +27,9 @@ Legend: [ ] to do, [x] done, (Claude) = Claude can do it once you say so.
 - [ ] Application name: `Stockaday` (capital S).
 - [ ] Turn on "Revoke sessions on password reset".
 - [ ] Click "Acknowledge and dismiss" on the sign-up banner.
+- [x] Give your own sign-in the Neon Auth role `admin` (Users list, or ask Claude). The admin
+      dashboard's suspend, sign-out-everywhere and delete buttons run through Neon Auth as you,
+      and Neon Auth refuses them otherwise (the dashboard says so; nothing is deleted).
 - At launch: see section 7 (Resend SMTP, Allow Localhost off).
 
 ## 3. Public demo (demo.stockaday.app)

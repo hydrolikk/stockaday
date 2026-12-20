@@ -15,6 +15,23 @@ export interface Account {
   currentPeriodEnd: string | null;
   createdAt: string;
   lastSeenAt: string;
+  customTitle: string | null;
+  suspendedAt: string | null;
+  suspendedReason: string | null;
+  sessionsRevokedAt: string | null;
+}
+
+/**
+ * Why a signed-in user counts as signed out (SPEC §5.6): their account is suspended, or an admin
+ * signed them out everywhere after this session began. Admins (ADMIN_EMAILS) are never blocked.
+ */
+export function sessionBlock(
+  a: Pick<Account, "suspendedAt" | "sessionsRevokedAt"> | null, sessionStart: string | null, admin: boolean,
+): "suspended" | "signed-out" | null {
+  if (!a || admin) return null;
+  if (a.suspendedAt) return "suspended";
+  if (a.sessionsRevokedAt && (!sessionStart || sessionStart < a.sessionsRevokedAt)) return "signed-out";
+  return null;
 }
 
 /** Stripe subscription statuses that keep access: past_due while Stripe retries the card. */

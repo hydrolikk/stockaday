@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { signValue } from "@/lib/auth";
 import { authLimit, hit, tooManyResponse } from "@/lib/rateLimit";
-import { FAKE_CODE, FAKE_COOKIE, fakeAuth, getSessionUser } from "@/lib/session";
+import { FAKE_CODE, FAKE_COOKIE, fakeAuth, fakeCookieValue, getSessionUser } from "@/lib/session";
 
 // e2e only (AUTH_FAKE=1, never on Vercel): stands in for Neon Auth's email codes. No email is
 // sent; the code is always FAKE_CODE.
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
     const res = NextResponse.json({ ok: true });
-    res.cookies.set(FAKE_COOKIE, await signValue(process.env.SESSION_SECRET ?? "", `${user.email}|verified`), {
+    res.cookies.set(FAKE_COOKIE, await signValue(process.env.SESSION_SECRET ?? "", fakeCookieValue(user.email, true)), {
       httpOnly: true, sameSite: "lax", path: "/",
     });
     return res;

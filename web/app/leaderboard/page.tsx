@@ -57,7 +57,7 @@ function Board({ title, note, rows, rank, me, testId }: {
             {rows.map((p) => (
               <tr key={p.userId} className={p.userId === me ? styles.mine : undefined} data-me={p.userId === me || undefined}>
                 <td className={styles.rank}>{rank(p)}</td>
-                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} /><LevelBadge xp={p.xp} /></td>
+                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} /><LevelBadge xp={p.xp} title={p.title} /></td>
                 <td>{p.right}<span className={styles.of}>/{p.right + p.wrong}</span></td>
                 <td>{pct(p.accuracy)}</td>
               </tr>
@@ -85,7 +85,7 @@ function XpBoardCard({ rows, me, season }: { rows: XpPlayer[]; me: string | null
             {rows.map((p) => (
               <tr key={p.userId} className={p.userId === me ? styles.mine : undefined} data-me={p.userId === me || undefined}>
                 <td className={styles.rank}>{p.rank}</td>
-                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} /><LevelBadge xp={p.totalXp} /></td>
+                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} /><LevelBadge xp={p.totalXp} title={p.title} /></td>
                 <td className={`${styles.num} ${styles.nowrap}`}>{formatXp(p.xp)}</td>
               </tr>
             ))}
@@ -209,13 +209,13 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                   {name.nickname ? "Change your leaderboard name" : "Pick a leaderboard name"}
                 </Link>
               </div>
-              <LevelCard xp={myXp} streaks={streaks} />
+              <LevelCard xp={myXp} streaks={streaks} title={name?.title} />
             </section>
           ) : v.user && name && board ? (
             <section className={`card ${styles.me}`} data-testid="my-record">
               <div>
                 <p className={styles.meName}>{name.name}</p>
-                <LevelBadge xp={myXp} />
+                <LevelBadge xp={myXp} title={name.title} />
                 <p className={styles.small} style={{ margin: "0 0 4px" }}>{HORIZON_ADJECTIVE[horizon]} votes, {where}</p>
                 <Link href="/account#leaderboard-name" className={styles.small}>
                   {name.nickname ? "Change your leaderboard name" : "Pick a leaderboard name"}

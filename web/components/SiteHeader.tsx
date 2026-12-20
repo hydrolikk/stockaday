@@ -89,6 +89,13 @@ export async function SiteHeader() {
         </nav>
         {v.premium && <div className={styles.search}><SearchBox /></div>}
       </HeaderFit>
+      {v.blocked && (
+        <p className={`container ${styles.blocked}`} role="status" data-testid="blocked-notice">
+          {v.blocked.kind === "suspended"
+            ? <>Your account is suspended{v.blocked.reason ? `: ${v.blocked.reason}` : "."} You can still read today&rsquo;s free stock.</>
+            : <>You were signed out on every device. <Link href="/auth/sign-in">Log in again</Link>.</>}
+        </p>
+      )}
     </header>
   );
 }

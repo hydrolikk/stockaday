@@ -9,7 +9,7 @@ import { neonAuth } from "./neonAuth";
 // test cookie instead (AUTH_FAKE=1), which is refused on Vercel whatever the variable says.
 export const FAKE_COOKIE = "sad_fake_user";
 
-export { FAKE_CODE, fakeUser, type SessionUser } from "./fakeUser";
+export { FAKE_CODE, fakeCookieValue, fakeUser, type SessionUser } from "./fakeUser";
 
 export function fakeAuth(): boolean {
   return process.env.AUTH_FAKE === "1" && !process.env.VERCEL;
@@ -28,7 +28,12 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   }
   const { data } = await neonAuth().getSession();
   const u = data?.user;
-  return u ? { id: u.id, email: u.email, name: u.name || null, emailVerified: !!u.emailVerified } : null;
+  if (!u) return null;
+  const started = data?.session?.createdAt;
+  return {
+    id: u.id, email: u.email, name: u.name || null, emailVerified: !!u.emailVerified,
+    sessionStart: started ? new Date(started).toISOString() : null,
+  };
 }
 
 /**

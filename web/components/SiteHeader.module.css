@@ -68,3 +68,5 @@
   .auth { gap: 8px; }
   .boardIcon { width: 18px; height: 18px; }
 }
+/* A signed-in user who is suspended, or was signed out everywhere (SPEC §5.6). */
+.blocked { margin: 0 auto; padding-top: 8px; padding-bottom: 8px; font-size: 0.85rem; color: var(--text-secondary); border-top: 1px solid var(--border); }

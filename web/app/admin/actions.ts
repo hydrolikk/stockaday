@@ -12,7 +12,7 @@ async function requireAdmin(): Promise<string> {
   return v.user.email;
 }
 
-const done = () => revalidatePath("/admin");
+const done = () => revalidatePath("/admin", "layout"); // the list and each user's page
 
 export async function setSignupsOpen(form: FormData): Promise<void> {
   await requireAdmin();
