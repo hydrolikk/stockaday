@@ -29,7 +29,8 @@ export default function About() {
       <main className="container">
         <h1 className={styles.heading}>How the analytics are calculated</h1>
         <p className={styles.intro}>
-          Every number on a stock page is computed nightly from daily closing prices, dividends,
+          Every number on a stock page is computed nightly (the members&apos; risk and outlook
+          section weekly) from daily closing prices, dividends,
           the S&amp;P 500 index and SEC filings (including the financial statements companies
           file with them). This page gives the exact formulas.
         </p>
@@ -42,6 +43,8 @@ export default function About() {
           <li><a href="#drawdown">Drawdown</a></li>
           <li><a href="#volume">Volume spikes</a></li>
           <li><a href="#ratios">Financial ratios</a></li>
+          <li><a href="#correlation">Stocks that move alike</a></li>
+          <li><a href="#risk-outlook">Risk and outlook (members)</a></li>
         </ul>
 
         {isDemo() && (
@@ -285,6 +288,148 @@ export default function About() {
               Only listed NYSE stocks in our universe are compared.</li>
           </ul>
           <p>A correlation describes the past year only and says nothing about cause.</p>
+        </Section>
+        <Section id="risk-outlook" title="Risk and outlook (members)">
+          <p>
+            Members see a further section on each stock page, computed every Sunday from the
+            same prices and SEC financial statements. Each model below comes from published
+            research and is applied as written. None of them is a rating, a price target or a
+            forecast: they measure the past, or what today&apos;s price implies.
+          </p>
+          <ul>
+            <li><b>FY0</b> is the latest fiscal year in the company&apos;s annual reports,
+              <b> FY1</b> the year before. <b>TTM</b> is the latest twelve months, when a
+              quarterly report followed the annual one.</li>
+            <li>Altman, Beneish and the reverse DCF are not computed for banks, insurers and other
+              financial companies (SIC codes 6000–6799): their balance sheets do not fit these
+              models. Companies that file outside the SEC&apos;s US forms have no statement-based
+              scores.</li>
+          </ul>
+        </Section>
+
+        <Section id="altman" title="8. Bankruptcy risk (Altman)">
+          <p>
+            Edward Altman&apos;s Z-score (1968) combines five ratios that separated manufacturers
+            that went bankrupt within two years from those that did not. We use it for
+            manufacturers (SIC 2000–3999), from FY0:
+          </p>
+          <F>Z = 1.2·X₁ + 1.4·X₂ + 3.3·X₃ + 0.6·X₄ + 1.0·X₅</F>
+          <p>
+            X₁ = (current assets − current liabilities) / total assets; X₂ = retained earnings /
+            total assets; X₃ = operating income (EBIT) / total assets; X₄ = market capitalisation /
+            total liabilities; X₅ = revenue / total assets. Above 2.99: safe zone; below 1.81:
+            distress zone; between: grey zone.
+          </p>
+          <p>
+            Every other company gets the Z″-score (Altman, Hartzell and Peck, 1995), built for
+            non-manufacturers, which drops the sales ratio and uses book equity:
+          </p>
+          <F>Z″ = 6.56·X₁ + 3.26·X₂ + 6.72·X₃ + 1.05·(equity / total liabilities)</F>
+          <p>Above 2.60: safe zone; below 1.10: distress zone.</p>
+        </Section>
+
+        <Section id="piotroski" title="9. Financial strength (Piotroski)">
+          <p>
+            Joseph Piotroski&apos;s F-score (2000) awards one point for each of nine tests on FY0
+            against FY1. Return on assets (ROA) is net income over total assets at the start of
+            the year.
+          </p>
+          <ul>
+            <li>Profitability: ROA &gt; 0; operating cash flow &gt; 0; ROA higher than FY1;
+              operating cash flow / assets above ROA.</li>
+            <li>Funding: long-term debt / average assets not higher; current ratio higher; shares
+              outstanding not more than 0.5% higher (split-adjusted).</li>
+            <li>Efficiency: gross margin higher; revenue / assets at the start of the year
+              higher.</li>
+          </ul>
+          <p>7 to 9: strong; 4 to 6: middle; 0 to 3: weak. If any test lacks an input, no score is
+            shown, rather than counting it as a fail.</p>
+        </Section>
+
+        <Section id="beneish" title="10. Earnings quality (Beneish)">
+          <p>
+            Messod Beneish&apos;s M-score (1999) compares FY0 with FY1 through eight indices that
+            were higher, on average, at companies later found to have manipulated earnings:
+          </p>
+          <F>M = −4.84 + 0.920·DSRI + 0.528·GMI + 0.404·AQI + 0.892·SGI + 0.115·DEPI − 0.172·SGAI + 4.679·TATA − 0.327·LVGI</F>
+          <p>
+            DSRI: receivables / revenue, this year over last; GMI: last year&apos;s gross margin
+            over this year&apos;s; AQI: the share of assets that are neither current nor property,
+            plant and equipment, this year over last; SGI: revenue growth; DEPI: last year&apos;s
+            depreciation rate over this year&apos;s; SGAI: SG&amp;A / revenue, this year over
+            last; TATA: (net income − operating cash flow) / total assets; LVGI: (current liabilities
+            + long-term debt) / total assets, this year over last. The depreciation rate is
+            depreciation / (depreciation + net property, plant and equipment). When a company does not report depreciation, SG&amp;A
+            or gross profit, that index is set to 1 (no change).
+          </p>
+          <p>
+            Above −1.78 is flagged as &ldquo;worth a closer look&rdquo;. The model was fitted on
+            manufacturers in the 1980s and flags many honest fast-growing companies: a flag is a
+            reason to read the filing, not evidence.
+          </p>
+        </Section>
+
+        <Section id="market-risk" title="11. Bad days and volatility regime">
+          <p>Over the last 756 sessions (about 3 years; at least 250 are needed), from daily total returns rₜ:</p>
+          <ul>
+            <li><b>VaR 95%</b> (historical value at risk): the 5th percentile of rₜ, the loss
+              exceeded on 1 day in 20.</li>
+            <li><b>CVaR</b> (expected shortfall): the average rₜ on the days at or below the VaR.</li>
+            <li><b>Worst day</b>: the lowest rₜ.</li>
+            <li><b>Downside deviation</b>: √(mean of min(rₜ, 0)²) × √252, volatility counting only
+              falls.</li>
+            <li><b>Regime</b>: σ over the last 63 sessions divided by σ over the last 252 (both
+              from log returns, annualised). Below 0.8: calmer than usual; above 1.25: stressed;
+              otherwise normal.</li>
+          </ul>
+        </Section>
+
+        <Section id="factors" title="12. Factor profile">
+          <p>
+            Each input is ranked among all the stocks we follow that have it, as a percentile from
+            0 to 100. A factor is the average of its inputs&apos; percentiles (at least two
+            inputs), ranked again. Inputs use TTM figures when available, else FY0, and today&apos;s
+            market capitalisation.
+          </p>
+          <ul>
+            <li><b>Value</b> (Fama and French, 1992): net income, revenue, book equity and free
+              cash flow, each divided by market capitalisation.</li>
+            <li><b>Quality</b> (Novy-Marx, 2013; Sloan, 1996): gross profit / total assets (not
+              for financial companies); net income / total assets; (operating cash flow − net
+              income) / total assets; and lower debt / total assets.</li>
+            <li><b>Momentum</b> (Jegadeesh and Titman, 1993): the total return from 12 months ago
+              to 1 month ago (TR 21 sessions ago / TR 252 sessions ago − 1).</li>
+            <li><b>Low volatility</b> (Ang et al., 2006): lower annualised volatility over the
+              last 252 sessions ranks higher.</li>
+          </ul>
+        </Section>
+
+        <Section id="reverse-dcf" title="13. What the price implies (reverse DCF)">
+          <p>
+            A discounted-cash-flow model asks what a company is worth given a growth rate. The
+            reverse DCF (Mauboussin and Rappaport, <i>Expectations Investing</i>) asks the
+            opposite: what growth rate makes the model equal today&apos;s price.
+          </p>
+          <F>EV = market cap + debt − cash − short-term investments</F>
+          <F>FCF₀ = operating cash flow − capital expenditure (TTM, else FY0)</F>
+          <F>EV = Σₜ₌₁…₁₀ FCF₀·(1+g)ᵗ / (1+k)ᵗ + FCF₀·(1+g)¹⁰·(1+gₜ) / ((k − gₜ)·(1+k)¹⁰)</F>
+          <p>
+            The discount rate k = 4.3% + β × 5% (CAPM, β from the analytics, held between 0.5 and
+            2; 1 when unknown), and terminal growth gₜ = 2.5%. g is solved for between −50% and +100% a year.
+            Without positive free cash flow there is nothing to solve. The result depends
+            strongly on k and gₜ: read it as the scale of growth the price needs, not as a
+            precise figure.
+          </p>
+        </Section>
+
+        <Section id="trend" title="14. Trend">
+          <p>
+            Up to four fiscal years from the annual reports: revenue growth, operating margin
+            (operating income / revenue) and free cash flow. The compound growth is
+            (revenue FY0 / revenue of the oldest year)^(1/years) − 1. Growth is called
+            &ldquo;sped up&rdquo; or &ldquo;slowed&rdquo; when the latest year&apos;s growth is
+            more than 2 points above or below the average of the earlier years.
+          </p>
         </Section>
       </main>
       <SiteFooter />

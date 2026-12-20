@@ -1,0 +1,228 @@
+// Risk and outlook (SPEC §6.7): the weekly scores job's output and the words that describe it.
+// Members only. Every figure describes the past or what the price implies; none is a rating,
+// a price target or a forecast.
+
+import { formatPercent } from "@/lib/format";
+
+type Missing = { status: "missing" | "foreign" | "financial" | "insufficient"; missing?: string[] };
+
+export type AltmanScore = Missing | {
+  status: "ok"; model: "z" | "z2"; z: number; zone: "safe" | "grey" | "distress";
+  safe: number; distress: number; parts: Record<string, number>;
+};
+
+export const F_SIGNALS = [
+  ["roa_positive", "Profitable (return on assets above 0)"],
+  ["cfo_positive", "Operating cash flow above 0"],
+  ["roa_up", "Return on assets higher than the year before"],
+  ["cfo_above_income", "Operating cash flow above net income"],
+  ["leverage_down", "Long-term debt / assets not higher"],
+  ["current_ratio_up", "Current ratio higher"],
+  ["no_new_shares", "No new shares issued"],
+  ["gross_margin_up", "Gross margin higher"],
+  ["asset_turnover_up", "Asset turnover higher"],
+] as const;
+export type FSignal = (typeof F_SIGNALS)[number][0];
+
+export type PiotroskiScore = Missing | {
+  status: "ok"; score: number; band: "strong" | "middle" | "weak";
+  signals: Record<FSignal, boolean>;
+};
+
+export const M_INDICES = [
+  ["dsri", "Days' sales in receivables"],
+  ["gmi", "Gross margin"],
+  ["aqi", "Asset quality"],
+  ["sgi", "Sales growth"],
+  ["depi", "Depreciation"],
+  ["sgai", "SG&A expenses"],
+  ["tata", "Total accruals / assets"],
+  ["lvgi", "Leverage"],
+] as const;
+export type MIndex = (typeof M_INDICES)[number][0];
+
+export type BeneishScore = Missing | {
+  status: "ok"; m: number; flag: boolean; threshold: number;
+  indices: Record<MIndex, number>; neutral: MIndex[];
+};
+
+export type MarketRisk = Missing | {
+  status: "ok"; obs: number; var95: number; cvar95: number; downside: number;
+  sigma_3m: number; sigma_1y: number; regime_ratio: number;
+  regime: "calm" | "normal" | "stressed"; worst_day: number;
+};
+
+type DcfBase = {
+  discount_rate: number; risk_free: number; equity_premium: number; terminal_growth: number;
+  years: number; fcf: number | null; ev: number | null;
+};
+export type ReverseDcf =
+  | { status: "financial" | "foreign" }
+  | (DcfBase & {
+    status: "ok" | "below_range" | "above_range" | "missing" | "negative_fcf" | "negative_ev";
+    implied_growth?: number;
+  });
+
+export type TrendYear = {
+  fy: number; revenue: number | null; growth: number | null; op_margin: number | null;
+  net_margin: number | null; fcf: number | null;
+};
+export type Trend = Missing | {
+  status: "ok"; years: TrendYear[]; cagr: number | null;
+  pace: "accelerating" | "slowing" | "steady" | null; margin_change: number | null;
+};
+
+export const FACTORS = [
+  ["value", "Value", "Cheap against earnings, sales, book value and free cash flow"],
+  ["quality", "Quality", "Profitable, cash-backed and lightly indebted"],
+  ["momentum", "Momentum", "Return over the past year, leaving out the last month"],
+  ["low_volatility", "Low volatility", "Calm price over the past year"],
+] as const;
+export type Factor = (typeof FACTORS)[number][0];
+
+export const FACTOR_PARTS: Record<string, string> = {
+  earnings_yield: "Earnings yield",
+  sales_yield: "Sales / market cap",
+  book_to_market: "Book / market cap",
+  fcf_yield: "Free-cash-flow yield",
+  gross_profitability: "Gross profit / assets",
+  roa: "Return on assets",
+  cash_conversion: "(Cash flow − earnings) / assets",
+  low_leverage: "Debt / assets (lower ranks higher)",
+  momentum_12_1: "12-1 month return",
+  low_vol: "1-year volatility (lower ranks higher)",
+};
+
+export type FactorScore = { status: "missing" } | {
+  status: "ok"; pct: number; peers: number; parts: Record<string, { value: number; pct: number }>;
+};
+
+export type ScoresDoc = {
+  as_of: string;
+  period?: { fy0: number; fy0_end: string; ttm_end: string | null };
+  altman: AltmanScore; piotroski: PiotroskiScore; beneish: BeneishScore; risk: MarketRisk;
+  dcf: ReverseDcf; trend: Trend; factors?: Partial<Record<Factor, FactorScore>>;
+};
+
+export type Scores = { asOf: string; scores: ScoresDoc };
+
+export const SCORES_ABOUT = {
+  altman: "/about#altman",
+  piotroski: "/about#piotroski",
+  beneish: "/about#beneish",
+  risk: "/about#market-risk",
+  factors: "/about#factors",
+  dcf: "/about#reverse-dcf",
+  trend: "/about#trend",
+} as const;
+
+/** Why a model has no figure, in words; null when it has one. */
+export function scoreUnavailable(s: { status: string } | undefined): string | null {
+  switch (s?.status) {
+    case "ok": case "below_range": case "above_range": return null;
+    case "financial":
+      return "Not meaningful for banks, insurers and other financial companies: their balance "
+        + "sheets work differently.";
+    case "foreign": return "Not available: the company files its accounts outside the SEC's US forms.";
+    case "insufficient": return "Not enough trading history yet (a year of sessions is needed).";
+    case "negative_fcf":
+      return "Free cash flow over the latest twelve months is negative, so there is no growth "
+        + "rate to solve for.";
+    case "negative_ev": return "The company holds more cash than its market value plus debt.";
+    default: return "Not enough data in the company's filings.";
+  }
+}
+
+export const ZONE_LABEL = { safe: "Safe zone", grey: "Grey zone", distress: "Distress zone" };
+
+export function altmanSentence(a: AltmanScore): string | null {
+  if (a.status !== "ok") return null;
+  const name = a.model === "z" ? "Z" : "Z″";
+  const where = a.zone === "safe" ? `above ${a.safe}` : a.zone === "distress"
+    ? `below ${a.distress}` : `between ${a.distress} and ${a.safe}`;
+  const meaning = a.zone === "safe"
+    ? "a profile that has rarely preceded bankruptcy"
+    : a.zone === "distress"
+      ? "a profile shared by many companies that later went bankrupt"
+      : "a mixed profile";
+  return `${name} = ${a.z.toFixed(2)}, ${where}: ${meaning}.`;
+}
+
+export const BAND_LABEL = { strong: "Strong", middle: "Middle", weak: "Weak" };
+
+export function beneishSentence(b: BeneishScore): string | null {
+  if (b.status !== "ok") return null;
+  return b.flag
+    ? `M = ${b.m.toFixed(2)}, above ${b.threshold}: the year's figures look like those of `
+      + "companies that later restated their earnings. It is a reason to read the filing, not "
+      + "proof of anything."
+    : `M = ${b.m.toFixed(2)}, below ${b.threshold}: nothing in the year's figures looks like `
+      + "earnings manipulation.";
+}
+
+export const REGIME_LABEL = { calm: "Calmer than usual", normal: "Normal", stressed: "Stressed" };
+
+export function riskSentence(r: MarketRisk): string | null {
+  if (r.status !== "ok") return null;
+  return `On 1 day in 20 over the last ${Math.round(r.obs / 252)} years, the stock fell by `
+    + `${pct(-r.var95)} or more; on those days it fell by ${pct(-r.cvar95)} on average.`;
+}
+
+function pct(v: number, digits = 1): string {
+  return `${(v * 100).toFixed(digits)}%`;
+}
+
+/** 0.0734 -> "7.3%", -0.02 -> "−2.0%" (no plus sign: growth rates in sentences). */
+export function rate(v: number | null | undefined, digits = 1): string {
+  if (v == null || !Number.isFinite(v)) return "—";
+  return v < 0 ? `−${pct(-v, digits)}` : pct(v, digits);
+}
+
+export function dcfSentence(d: ReverseDcf, cagr: number | null): string | null {
+  if (!("implied_growth" in d) || d.implied_growth == null) return null;
+  const g = d.implied_growth;
+  let lead: string;
+  if (d.status === "below_range") {
+    lead = `The price assumes free cash flow shrinks by more than ${rate(-g, 0)} a year`;
+  } else if (d.status === "above_range") {
+    lead = `The price assumes free cash flow grows by more than ${rate(g, 0)} a year`;
+  } else {
+    lead = `The price assumes free cash flow ${g < 0 ? "shrinks" : "grows"} by about `
+      + `${rate(Math.abs(g))} a year`;
+  }
+  let out = `${lead} for the next ${d.years} years, then ${rate(d.terminal_growth)} forever.`;
+  if (cagr != null) {
+    out += ` Revenue grew ${rate(cagr)} a year over the fiscal years shown below.`;
+  }
+  return out;
+}
+
+export function paceSentence(t: Trend): string | null {
+  if (t.status !== "ok") return null;
+  const parts: string[] = [];
+  if (t.pace === "accelerating") parts.push("Revenue growth sped up in the latest year");
+  else if (t.pace === "slowing") parts.push("Revenue growth slowed in the latest year");
+  else if (t.pace === "steady") parts.push("Revenue growth held steady in the latest year");
+  if (t.margin_change != null && Math.abs(t.margin_change) >= 0.005) {
+    parts.push(`the operating margin ${t.margin_change > 0 ? "widened" : "narrowed"} by `
+      + `${(Math.abs(t.margin_change) * 100).toFixed(1)} points over the period`);
+  }
+  if (!parts.length) return null;
+  const s = parts.join(", and ");
+  return `${s}.`;
+}
+
+/** A factor percentile in words: 83 -> "Top 20%". */
+export function factorWords(p: number): string {
+  if (p >= 80) return "Top 20%";
+  if (p >= 60) return "Above middle";
+  if (p > 40) return "Middle";
+  if (p > 20) return "Below middle";
+  return "Bottom 20%";
+}
+
+export function formatFactorValue(part: string, v: number): string {
+  if (part === "momentum_12_1") return formatPercent(v, 1);
+  if (part === "low_vol" || part === "low_leverage") return rate(-v);
+  return rate(v);
+}

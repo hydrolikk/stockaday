@@ -267,6 +267,7 @@ provider_fundamentals (       -- the price provider's market cap and EPS, for th
 )
 
 analytics_latest (security_id PK, as_of_session date, metrics jsonb, series jsonb)
+stock_scores (security_id PK, as_of_session date, scores jsonb, updated_at timestamptz)  -- §6.7, weekly
 sector_index (sector text, session_date date, level double precision, n_constituents smallint,
               PRIMARY KEY (sector, session_date))
 
@@ -332,6 +333,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | after summary | `nightly` → `revalidate` + `health` | Asks Vercel to rebuild cached pages and runs the health checks (§4.3). |
 | 00:07 | `pick-guard` | Makes sure today's row exists, writing it with the fallback hash if not. This guards against the scheduler skipping or delaying the nightly run. Then runs `summary`, which writes a summary only if today's pick has none, and `bots`, the robot players' votes on today's pick (§5.11). |
 | Sunday 03:00 | `weekly` → `compact` | Rolls daily rows older than 5 years + 30 days into `weekly_prices`, then deletes them. Prunes news older than 3 years and filings older than 10 years. |
+| after compact | `weekly` → `scores` + `revalidate` | Recomputes `stock_scores` (§6.7) for all active stocks, then asks Vercel to rebuild cached pages. Then the blog draft (§5.7). |
 | manual | `backfill` | One-time price backfill, resumable (§4.1). |
 
 ### 4.1 Prices: backfill and nightly
@@ -1167,6 +1169,22 @@ Two short paragraphs on the stock page (§5.3), written by Claude for the stock 
 - Post-earnings drift.
 - Financial ratios for foreign filers, from the `ifrs-full` taxonomy.
 - Ratios from average balances (opening + closing) / 2, as an option beside ending balances.
+
+### 6.7 Risk and outlook (members only)
+A section on the stock page, after the analytics, for members only. Free visitors on today's pick see a locked teaser listing what it holds, with a link to `/pricing`. `/about` gives every formula and its source.
+
+- **Job:** `python -m jobs.scores` (pure models in `jobs/scores/models.py`), weekly, in the `Weekly` workflow. One `stock_scores` row per active stock (`scores` jsonb, each model with a `status`: `ok`, or why it cannot be computed: `missing`, `financial`, `foreign`, `insufficient`, `negative_fcf`, ...). Rows of stocks no longer active are deleted.
+- **Inputs:** the FY rows of `financial_statements` (up to 4 years, newest first), the TTM row when present, `key_stats.market_cap`, the beta from `analytics_latest`, and total returns from `daily_prices`. Migration 0025 adds the statement items `retained_earnings`, `ppe_net`, `sga` and `capex` (new XBRL tags), and sets `needs_facts` so the next `sec` run downloads every companyfacts again.
+- **Models:**
+  - **Bankruptcy risk:** Altman Z (1968) for manufacturers (SIC 2000–3999): safe above 2.99, distress below 1.81. Z″ (Altman, Hartzell and Peck 1995) for the rest: safe above 2.60, distress below 1.10. From FY0.
+  - **Financial strength:** Piotroski F (2000), nine tests FY0 against FY1, assets at the start of each year. Strong 7–9, weak 0–3. Any test without its inputs leaves the score out.
+  - **Earnings quality:** Beneish M (1999), eight indices; DEPI, SGAI and GMI are 1 when not reported. Flagged above −1.78, shown as "worth a closer look", never as a finding.
+  - **Bad days:** over the last 756 sessions (at least 250): historical VaR and CVaR at 95%, the worst day, downside deviation, and the regime (σ of the last 63 sessions over σ of the last 252: calm below 0.8, stressed above 1.25).
+  - **Factor profile:** percentiles among the stocks with data. Value: earnings, sales, book and FCF over market cap. Quality: gross profit / assets (not for financials), ROA, (CFO − net income) / assets, lower debt / assets. Momentum: total return from 252 to 21 sessions ago. Low volatility: lower 1-year σ. A factor is the mean of its parts' percentiles (at least 2), ranked again.
+  - **Reverse DCF:** the yearly FCF growth over 10 years, then 2.5% forever, that makes the DCF equal the enterprise value. FCF = CFO − capex (TTM, else FY0); EV = market cap + debt − cash − short-term investments; discount rate 4.3% + β × 5% (β held in [0.5, 2], 1 if unknown). Solved by bisection in [−50%, +100%]. Not for financials, nor when FCF or EV is not positive.
+  - **Trend:** revenue growth, operating and net margin and FCF per fiscal year, compound revenue growth, and whether growth sped up or slowed (latest year more than 2 points from the earlier years' mean).
+- **Not advice:** the section shows measurements and what the price implies. No buy or sell rating, score out of 100, price target or forecast. It says so under its title.
+- **Statuses:** financial companies (SIC 6000–6799) get `financial` for Altman, Beneish and the DCF; foreign filers get `foreign` for every statement-based model.
 
 ---
 

@@ -5,6 +5,7 @@ import type { ChartEvent } from "@/lib/events";
 import type { Fundamentals, FundamentalsStatus } from "@/lib/fundamentals";
 import type { Point } from "@/lib/ranges";
 import type { ItemSource, StatementRow } from "@/lib/ratios";
+import type { Scores, ScoresDoc } from "@/lib/scores";
 
 export interface Stock {
   id: number;
@@ -223,6 +224,18 @@ export async function getAnalytics(id: number): Promise<Analytics | null> {
     FROM analytics_latest WHERE security_id = ${id}`;
   if (!rows.length) return null;
   return { asOf: rows[0].as_of, metrics: rows[0].metrics, series: rows[0].series };
+}
+
+/** The weekly risk and outlook scores (SPEC §6.7), or null before the job has run. */
+export async function getScores(id: number): Promise<Scores | null> {
+  try {
+    const rows = await sql<{ as_of: string; scores: ScoresDoc }[]>`
+      SELECT as_of_session::text AS as_of, scores FROM stock_scores WHERE security_id = ${id}`;
+    return rows.length ? { asOf: rows[0].as_of, scores: rows[0].scores } : null;
+  } catch (e) {
+    if ((e as { code?: string }).code === "42P01") return null; // undefined_table
+    throw e;
+  }
 }
 
 /** Names and sectors of the stocks in the correlation lists, by security id. */

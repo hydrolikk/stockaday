@@ -1,0 +1,50 @@
+.members {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
+  font-size: 0.7rem; font-weight: 600; vertical-align: middle; letter-spacing: 0.02em;
+  color: var(--accent); border: 1px solid var(--accent);
+}
+.badge {
+  display: inline-block; padding: 3px 10px; border-radius: 6px; font-weight: 600;
+  font-size: 0.9rem;
+}
+.good { background: var(--gain-fill); color: var(--gain); }
+.bad { background: var(--loss-fill); color: var(--loss); }
+.mid { background: var(--grid); color: var(--text-primary); }
+
+.checks { list-style: none; margin: 0 0 6px; padding: 0; font-size: 0.85rem; }
+.checks li { display: flex; gap: 8px; padding: 2px 0; }
+.pass > span:first-child { color: var(--gain); font-weight: 700; }
+.fail { color: var(--text-secondary); }
+.fail > span:first-child { color: var(--loss); font-weight: 700; }
+
+.factors { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 12px; }
+.factorHead {
+  display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap;
+  font-size: 0.9rem;
+}
+.help { color: var(--text-muted); font-size: 0.8rem; }
+.track { height: 8px; border-radius: 4px; background: var(--grid); margin: 4px 0; overflow: hidden; }
+.fill { height: 100%; border-radius: 4px; background: var(--series-1); }
+.parts {
+  display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.scroll { overflow-x: auto; margin: 0 0 6px; }
+.trend { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.trend th, .trend td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+.trend th:first-child, .trend td:first-child { text-align: left; }
+.trend th { font-weight: 600; color: var(--text-secondary); }
+
+.locked { position: relative; }
+.teaser {
+  margin: 0 0 14px; padding-left: 20px; color: var(--text-secondary); font-size: 0.92rem;
+  columns: 2 260px; column-gap: 24px;
+}
+.teaser li { padding: 2px 0; break-inside: avoid; }
+.unlock { margin: 0; }
+.primary {
+  font-weight: 600; padding: 10px 16px; border-radius: 8px; text-decoration: none;
+  background: var(--text-primary); color: var(--surface-1); min-height: 44px;
+  display: inline-flex; align-items: center;
+}

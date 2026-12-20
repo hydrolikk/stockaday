@@ -36,6 +36,7 @@ uv run --project jobs python -m jobs.news
 uv run --project jobs python -m jobs.stats              # also asks Yahoo for sectors and missing market cap/EPS; --no-fetch
 uv run --project jobs python -m jobs.financials         # statement items per FY + TTM; prints tag coverage
 uv run --project jobs python -m jobs.analytics
+uv run --project jobs python -m jobs.scores             # risk and outlook (SPEC §6.7); weekly, Sundays
 uv run --project jobs python -m jobs.summary            # AI summary for today's/tomorrow's pick; --tickers KO --dry-run
 uv run --project jobs python -m jobs.blog               # weekly blog draft (Sundays); --dry-run, --force, --date
 uv run --project jobs python -m jobs.pick              # today's row if missing, then tomorrow's

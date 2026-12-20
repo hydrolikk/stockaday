@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import {
+  type BeneishScore, type ReverseDcf, altmanSentence, beneishSentence, dcfSentence, factorWords, formatFactorValue,
+  paceSentence, rate, riskSentence, scoreUnavailable,
+} from "@/lib/scores";
+
+const base = {
+  discount_rate: 0.0595, risk_free: 0.043, equity_premium: 0.05, terminal_growth: 0.025,
+  years: 10, fcf: 100, ev: 2000,
+};
+
+describe("risk and outlook words", () => {
+  it("rates", () => {
+    expect(rate(0.0734)).toBe("7.3%");
+    expect(rate(-0.02)).toBe("−2.0%");
+    expect(rate(null)).toBe("—");
+  });
+
+  it("altman zones", () => {
+    const z = { status: "ok", model: "z", z: 1.5, zone: "distress", safe: 2.99, distress: 1.81, parts: {} } as const;
+    expect(altmanSentence(z)).toBe("Z = 1.50, below 1.81: a profile shared by many companies that later went bankrupt.");
+    expect(altmanSentence({ ...z, model: "z2", z: 2, zone: "grey", safe: 2.6, distress: 1.1 }))
+      .toBe("Z″ = 2.00, between 1.1 and 2.6: a mixed profile.");
+    expect(altmanSentence({ status: "financial" })).toBeNull();
+  });
+
+  it("beneish flag never claims a finding", () => {
+    const m: BeneishScore = {
+      status: "ok", m: -1.2, flag: true, threshold: -1.78, indices: {} as never, neutral: [],
+    };
+    expect(beneishSentence(m)).toContain("not proof");
+    expect(beneishSentence({ ...m, m: -2.5, flag: false } as BeneishScore)).toContain("nothing in the year's figures");
+  });
+
+  it("risk sentence", () => {
+    expect(riskSentence({
+      status: "ok", obs: 756, var95: -0.0152, cvar95: -0.0231, downside: 0.11, sigma_3m: 0.1,
+      sigma_1y: 0.15, regime_ratio: 0.7, regime: "calm", worst_day: -0.05,
+    })).toBe("On 1 day in 20 over the last 3 years, the stock fell by 1.5% or more; on those days it fell by 2.3% on average.");
+  });
+
+  it("reverse DCF sentences", () => {
+    const ok: ReverseDcf = { status: "ok", implied_growth: 0.0612, ...base };
+    expect(dcfSentence(ok, 0.0413)).toBe(
+      "The price assumes free cash flow grows by about 6.1% a year for the next 10 years, then 2.5% forever. "
+      + "Revenue grew 4.1% a year over the fiscal years shown below.",
+    );
+    expect(dcfSentence({ ...ok, implied_growth: -0.03 }, null)).toContain("shrinks by about 3.0% a year");
+    expect(dcfSentence({ ...ok, status: "above_range", implied_growth: 1 }, null))
+      .toContain("grows by more than 100% a year");
+    expect(dcfSentence({ ...ok, status: "below_range", implied_growth: -0.5 }, null))
+      .toContain("shrinks by more than 50% a year");
+    expect(dcfSentence({ status: "negative_fcf", ...base }, null)).toBeNull();
+    expect(dcfSentence({ status: "financial" }, null)).toBeNull();
+  });
+
+  it("unavailable reasons", () => {
+    expect(scoreUnavailable({ status: "ok" })).toBeNull();
+    expect(scoreUnavailable({ status: "above_range" })).toBeNull();
+    expect(scoreUnavailable({ status: "financial" })).toMatch(/banks/);
+    expect(scoreUnavailable({ status: "foreign" })).toMatch(/outside the SEC/);
+    expect(scoreUnavailable({ status: "insufficient" })).toMatch(/trading history/);
+    expect(scoreUnavailable({ status: "missing" })).toMatch(/Not enough data/);
+    expect(scoreUnavailable(undefined)).toMatch(/Not enough data/);
+  });
+
+  it("pace", () => {
+    expect(paceSentence({ status: "ok", years: [], cagr: 0.04, pace: "slowing", margin_change: 0.043 }))
+      .toBe("Revenue growth slowed in the latest year, and the operating margin widened by 4.3 points over the period.");
+    expect(paceSentence({ status: "ok", years: [], cagr: null, pace: null, margin_change: 0.001 })).toBeNull();
+  });
+
+  it("factor words and values", () => {
+    expect(factorWords(86.5)).toBe("Top 20%");
+    expect(factorWords(60)).toBe("Above middle");
+    expect(factorWords(50)).toBe("Middle");
+    expect(factorWords(38)).toBe("Below middle");
+    expect(factorWords(5)).toBe("Bottom 20%");
+    expect(formatFactorValue("low_vol", -0.158)).toBe("15.8%");
+    expect(formatFactorValue("low_leverage", -0.402)).toBe("40.2%");
+    expect(formatFactorValue("momentum_12_1", 0.094)).toBe("+9.4%");
+    expect(formatFactorValue("earnings_yield", 0.0412)).toBe("4.1%");
+  });
+});

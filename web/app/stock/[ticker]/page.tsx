@@ -45,7 +45,7 @@ export default async function StockPage({ params }: Props) {
       <SiteHeader />
       <main className="container">
         {allowed ? <StockView
-          stock={stock} headerAction={watch}
+          stock={stock} premium={viewer.premium} headerAction={watch}
           sponsor={viewer.premium ? null : sponsorFor("stock", stock.ticker)}
         /> : (
           <Paywall viewer={viewer} title={`${companyName(stock.securityName)} (${stock.ticker})`}>
