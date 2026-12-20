@@ -115,8 +115,10 @@ links until the IDs below are set; then they earn.
 
 ## 6c. Sponsored cards (stock pages and articles, SPEC §5.13)
 
-The cards stay hidden until a link is set. Apply with the public pages (`/blog`, `/lifestyle`):
-the rest of the site is behind the password until launch.
+The cards stay hidden until a link is set. Until launch (`PUBLIC_SITE=1`) only `/lifestyle` is
+open without the password, so a program's reviewer can't see the stock pages or the blog: apply
+at launch, or apply with `https://stockaday.app/lifestyle` and describe the stock pages and
+weekly articles where the card will go.
 - [ ] Simply Wall St: apply at simplywall.st/affiliate-program (run through Impact; 55% of the
       first payment, per its page). Copy your tracking link into Vercel as
       `SIMPLY_WALL_ST_AFFILIATE_URL`. If Impact gives deep links, a link to a stock's page with
