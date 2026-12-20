@@ -8,6 +8,8 @@ import { checkNickname } from "@/lib/nickname";
 import { requestOrigin } from "@/lib/origin";
 import { TOO_MANY, hit, voteLimit } from "@/lib/rateLimit";
 import { emailVerifiedNow } from "@/lib/session";
+import { removeStream } from "@/lib/streams";
+import { isPlatform } from "@/lib/streamRules";
 import { applyEvent, billingConfigured, fakeStripe, stripe } from "@/lib/stripe";
 import { getViewer, signupsOpen } from "@/lib/viewer";
 import { setNickname } from "@/lib/votes";
@@ -97,4 +99,15 @@ export async function saveNickname(_prev: NicknameReply, form: FormData): Promis
   }
   revalidatePath("/leaderboard");
   return { ok: true, message: "Saved.", value: check.value };
+}
+
+/** Unlinks the player's Twitch or Kick channel (SPEC §5.11). */
+export async function disconnectStream(form: FormData): Promise<void> {
+  const v = await getViewer();
+  if (!v.account) redirect("/auth/sign-in?next=/account");
+  const platform = form.get("platform");
+  if (!isPlatform(platform)) redirect("/account#streaming");
+  await removeStream(v.account.userId, platform);
+  revalidatePath("/leaderboard");
+  redirect("/account?stream=unlinked#streaming");
 }

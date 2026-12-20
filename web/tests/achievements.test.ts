@@ -5,6 +5,7 @@ const none: AchievementStats = {
   votes: 0, bothWays: false, bestDaily: 0, right: 0, bestRight: 0, right90: 0, contrarian: 0,
   upRight: 0, downRight: 0, sectorsRight: 0, bestSector: 0, scored: 0, accuracy: 0,
   bestFinish: null, xp: 0, named: false, hosts: false, boardMembers: 0,
+  wrong: 0, bestWrong: 0, fortuneRight: 0, streams: 0,
 };
 const earned = (s: Partial<AchievementStats>) =>
   evaluate({ ...none, ...s }).filter((x) => x.earned).map((x) => x.achievement.code);
@@ -31,6 +32,24 @@ describe("achievements", () => {
     expect(earned({ bestDaily: 7 })).toEqual(["warm-up", "week-strong"]);
     expect(earned({ bestRight: 15 })).toEqual(expect.arrayContaining(["hat-trick", "hot-hand", "unstoppable"]));
     expect(earned({ right: 1, right90: 1 })).toEqual(["on-the-board", "long-view"]);
+  });
+
+  it("keeps Unstoppable at 15 and Insider Trader at 20 right in a row", () => {
+    expect(earned({ bestRight: 19 })).not.toContain("insider-trader");
+    expect(earned({ bestRight: 20 })).toEqual(expect.arrayContaining(["unstoppable", "insider-trader"]));
+    expect(state("insider-trader", { bestRight: 12 })).toMatchObject({ have: 12, need: 20 });
+  });
+
+  it("rewards wrong calls too: Rainy Day for the first, Cramer for 5 in a row", () => {
+    expect(earned({ wrong: 1, bestWrong: 1 })).toEqual(["rainy-day"]);
+    expect(earned({ wrong: 9, bestWrong: 4 })).toEqual(["rainy-day"]);
+    expect(earned({ wrong: 5, bestWrong: 5 })).toEqual(["rainy-day", "cramer"]);
+  });
+
+  it("gives Fortune for a right call on a big US company and Streamer for a linked channel", () => {
+    expect(earned({ fortuneRight: 1 })).toEqual(["fortune"]);
+    expect(earned({ streams: 1 })).toEqual(["streamer"]);
+    expect(earned({ streams: 2 })).toEqual(["streamer"]);
   });
 
   it("needs both directions for Both Sides", () => {

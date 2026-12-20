@@ -9,7 +9,7 @@ test.describe("achievements", () => {
     await withDb((db) => db`DELETE FROM pick_votes WHERE user_id = ${`fake:${email}`}`);
     await login(page, "/account", { as: email }); // creates the account; this visit records what is earned
     const section = page.locator("#achievements");
-    await expect(page.getByTestId("achievement-count")).toContainText("0 of 31 earned");
+    await expect(page.getByTestId("achievement-count")).toContainText("0 of 36 earned");
     const first = section.locator('[data-code="first-call"]');
     await expect(first).toContainText("First Call");
     await expect(first).toContainText("Easy · locked");
@@ -25,7 +25,7 @@ test.describe("achievements", () => {
     await expect(notice).toContainText("Achievement unlocked!");
     await expect(notice).toContainText("First Call");
     await expect(first).toHaveAttribute("data-earned", "true");
-    await expect(page.getByTestId("achievement-count")).toContainText("1 of 31 earned");
+    await expect(page.getByTestId("achievement-count")).toContainText("1 of 36 earned");
     await expect(section.locator('[data-code="regular"]')).toContainText("1 of 10 votes");
     await notice.getByRole("button", { name: "Close" }).click();
     await section.screenshot({ path: `e2e/screenshots/achievements-account-${info.project.name}.png` });
@@ -40,12 +40,12 @@ test.describe("achievements", () => {
     await login(page, `/player/${no}`, { as: null });
     const card = page.getByTestId("profile-achievements");
     // Bull Run: votes on both horizons of one pick, a 60-day best streak, 3 right in a row,
-    // a right 90-day call, a name and 1,885 XP.
-    await expect(card.getByTestId("achievement-count")).toHaveText("11 of 31 earned.");
+    // a right 90-day call, a right call on a big company, a name, a Twitch channel and 1,885 XP.
+    await expect(card.getByTestId("achievement-count")).toHaveText("13 of 36 earned.");
     const codes = await card.getByTestId("achievement").evaluateAll((els) => els.map((e) => e.getAttribute("data-code")));
     expect(codes).toEqual([
       "first-call", "both-ways", "warm-up", "week-strong", "month-strong", "on-the-board", "hat-trick",
-      "long-view", "promoted", "analyst", "named",
+      "long-view", "fortune", "promoted", "analyst", "named", "streamer",
     ]);
     await expect(card).not.toContainText("locked");
     await card.screenshot({ path: `e2e/screenshots/achievements-profile-${info.project.name}.png` });

@@ -45,6 +45,12 @@ export default function Privacy() {
           Members of a private leaderboard see its members&rsquo; leaderboard names and scores, and
           anyone with the join link sees its name, its owner&rsquo;s leaderboard name and how many
           members it has.</li>
+        <li><strong>Streaming channel:</strong> if you link your Twitch or Kick channel, its name
+          and the platform&rsquo;s ID for it. You link it by signing in to Twitch or Kick, which tells
+          us only who you are there; we use that once to read the channel and then cancel the
+          access, so we keep no password or token. The channel&rsquo;s icon then shows publicly
+          next to your leaderboard name and on your player page, linking to the channel. Unlinking
+          it, from your account page, deletes it.</li>
         <li><strong>Watchlist:</strong> for members, the stocks you add to your watchlist, when you
           added them and which ones you compare. Only you see it, and it is deleted with your
           account.</li>
@@ -76,8 +82,10 @@ export default function Privacy() {
 
       <h2>Cookies</h2>
       <p>
-        We use only cookies the site needs: a sign-in cookie that keeps you logged in, and, while
-        the site is in private testing, a cookie for the access password. No advertising or
+        We use only cookies the site needs: a sign-in cookie that keeps you logged in; while you link
+        a Twitch or Kick channel, a cookie that lasts at most 10 minutes and checks that the answer
+        from the platform is for you; and, while the site is in private testing, a cookie for the
+        access password. No advertising or
         tracking cookies, and no third-party trackers. Your display preferences (colour theme and
         chart type), the last level the site showed you and the achievements it has already
         announced (so it can say &ldquo;Level up!&rdquo; or &ldquo;Achievement unlocked!&rdquo; once) are kept in your browser&rsquo;s local storage and are never sent to us.
@@ -97,6 +105,10 @@ export default function Privacy() {
         <li><strong>Sentry</strong>: error reports.</li>
       </ul>
       <p>
+        When you link a channel, Twitch (Twitch Interactive) or Kick (Kick Streaming) signs you in
+        and tells us your channel; their own privacy policies apply to that sign-in.
+      </p>
+      <p>
         They act on our instructions and may process data in the United States and other countries,
         under safeguards such as standard contractual clauses. We share data with no one else,
         unless the law requires it.
@@ -104,7 +116,7 @@ export default function Privacy() {
 
       <h2>How long we keep it</h2>
       <ul>
-        <li>Account data, votes, XP and leaderboard name: until you ask us to delete the account, or we
+        <li>Account data, votes, XP, leaderboard name and linked channels: until you ask us to delete the account, or we
           delete it under the terms; deleting it removes them, your sign-in and your watchlist at once. A private
           leaderboard: until its owner deletes it or the account; your membership: until you leave or are removed.</li>
         <li>Billing records: as long as tax law requires (often 6 to 10 years), at Stripe.</li>

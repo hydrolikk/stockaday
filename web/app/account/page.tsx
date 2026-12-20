@@ -15,6 +15,8 @@ import { myBoards } from "@/lib/privateBoards";
 import { todayUtc } from "@/lib/picks";
 import { emailVerifiedNow, fakeAuth } from "@/lib/session";
 import { billingConfigured } from "@/lib/stripe";
+import { myStreams, streamClient } from "@/lib/streams";
+import { PLATFORMS } from "@/lib/streamRules";
 import { getViewer, signupsOpen } from "@/lib/viewer";
 import { playerName, playerStreaks, playerXp } from "@/lib/votes";
 import { openBillingPortal, startCheckout } from "./actions";
@@ -22,23 +24,24 @@ import styles from "./account.module.css";
 import { NicknameForm } from "./NicknameForm";
 import { PrivateBoards } from "./PrivateBoards";
 import { SignOutButton } from "./SignOutButton";
+import { Streaming } from "./Streaming";
 import { VerifyEmail } from "./VerifyEmail";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your account" };
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ checkout?: string; verified?: string; verify?: string }> }) {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ checkout?: string; verified?: string; verify?: string; stream?: string }> }) {
   const v = await getViewer();
   if (!v.accounts) redirect("/");
   if (!v.user || !v.account) redirect("/auth/sign-in?next=/account");
   const a = v.account;
-  const { checkout, verified: justVerified, verify } = await searchParams;
+  const { checkout, verified: justVerified, verify, stream } = await searchParams;
   const verified = await emailVerifiedNow(v.user);
   const canSubscribe = !v.premium && billingConfigured() && maySubscribe(a, await signupsOpen(), v.admin)
     && (verified || v.admin);
-  const [player, xp, streaks, boards, origin, achievements] = await Promise.all([
+  const [player, xp, streaks, boards, origin, achievements, streams] = await Promise.all([
     playerName(a.userId), playerXp(a.userId), playerStreaks(a.userId, todayUtc()), myBoards(a.userId),
-    requestOrigin(), achievementsFor(a.userId, todayUtc()),
+    requestOrigin(), achievementsFor(a.userId, todayUtc()), myStreams(a.userId),
   ]);
   const earned = achievements.filter((x) => x.earned);
   const renews = isPaying(a) && a.currentPeriodEnd ? formatDate(a.currentPeriodEnd.slice(0, 10)) : null;
@@ -87,6 +90,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <SignOutButton fake={fakeAuth()} className={styles.secondary} />
           </div>
           <NicknameForm nickname={player.nickname} fallback={player.fallback} />
+          <Streaming
+            links={streams} enabled={PLATFORMS.filter((p) => streamClient(p))} result={stream} name={player.name}
+          />
           <section className={styles.level} id="level" aria-labelledby="level-heading">
             <h2 id="level-heading" className={styles.subheading}>Your level</h2>
             <LevelCard xp={xp} streaks={streaks} rulesHref="/leaderboard?h=xp#levels" title={player.title} />

@@ -7,6 +7,7 @@ import { Avatar, LevelCard } from "@/components/Level";
 import { achievementsFor } from "@/lib/achievementStats";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { StreamIcons } from "@/components/StreamIcons";
 import { VoteTable } from "@/components/VoteRow";
 import { todayUtc } from "@/lib/picks";
 import { headToHead, profileByNumber, sectorMin, type Tally } from "@/lib/profile";
@@ -14,6 +15,7 @@ import { type Season, seasonOf } from "@/lib/seasons";
 import { HORIZONS, HORIZON_LABEL } from "@/lib/voteDates";
 import { getViewer } from "@/lib/viewer";
 import { leaderboard, playerStreaks, playerXp, xpBoard } from "@/lib/votes";
+import { streamsOf } from "@/lib/streams";
 import { levelFor } from "@/lib/xp";
 import styles from "./player.module.css";
 
@@ -60,8 +62,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
   const own = me === p.userId;
   const current: Season = seasonOf(today);
 
-  const [xp, streaks, achievements, h2h, ...boards] = await Promise.all([
-    playerXp(p.userId), playerStreaks(p.userId, today), achievementsFor(p.userId, today),
+  const [xp, streaks, achievements, streams, h2h, ...boards] = await Promise.all([
+    playerXp(p.userId), playerStreaks(p.userId, today), achievementsFor(p.userId, today), streamsOf([p.userId]),
     me && !own ? headToHead(me, p.userId, today) : null,
     xpBoard(p.userId, current), xpBoard(p.userId, null),
     ...HORIZONS.flatMap((h) => [leaderboard(p.userId, h, current), leaderboard(p.userId, h, null)]),
@@ -104,7 +106,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
           <section className={`card ${styles.head}`} data-testid="profile-head">
             <Avatar name={p.name} xp={xp} />
             <div className={styles.headText}>
-              <h1 className={styles.name} data-testid="profile-name">{p.name}</h1>
+              <h1 className={styles.name}><span data-testid="profile-name">{p.name}</span><StreamIcons links={streams.get(p.userId)} name={p.name} /></h1>
               <p className={styles.sub}>Level {level.level} · {p.title || level.name}</p>
               <p className={styles.sub}>Player since {MONTH.format(new Date(`${p.memberSince}T00:00:00Z`))}</p>
             </div>

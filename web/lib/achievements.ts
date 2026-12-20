@@ -13,7 +13,7 @@ export type Shape =
   | "circle" | "split" | "square" | "pentagon" | "hexagon" | "octagon" | "drop" | "flame" | "sun"
   | "check" | "triangle" | "bolt" | "hourglass" | "tree" | "star" | "swap" | "wolf" | "diamond"
   | "compass" | "target" | "eye" | "podium" | "trophy" | "chevron" | "chevrons" | "shield" | "medal"
-  | "crown" | "tag" | "house" | "people";
+  | "crown" | "tag" | "house" | "people" | "cloud" | "falling" | "key" | "tower" | "broadcast";
 
 /** What the rules read: one player's totals. */
 export interface AchievementStats {
@@ -35,7 +35,14 @@ export interface AchievementStats {
   named: boolean;              // picked a leaderboard name
   hosts: boolean;              // owns a private leaderboard
   boardMembers: number;        // members of the private leaderboard they own
+  wrong: number;               // wrong calls, both horizons
+  bestWrong: number;           // best run of 1-week calls wrong in a row
+  fortuneRight: number;        // right calls on a Fortune 500-sized US company
+  streams: number;             // Twitch or Kick channels linked
 }
+
+/** Annual revenue of the smallest Fortune 500 company (2025 list), in USD. */
+export const FORTUNE_REVENUE = 7.4e9;
 
 export interface Achievement {
   code: string;
@@ -74,6 +81,11 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   { code: "hot-hand", name: "Hot Hand", description: "Get 7 one-week calls right in a row.", difficulty: "hard", shape: "bolt", progress: (s) => [s.bestRight, 7], unit: "in a row" },
   { code: "patient-capital", name: "Patient Capital", description: "Get 10 calls of 90 days right.", difficulty: "hard", shape: "tree", progress: (s) => [s.right90, 10], unit: "right 90-day calls" },
   { code: "unstoppable", name: "Unstoppable", description: "Get 15 one-week calls right in a row.", difficulty: "super", shape: "star", progress: (s) => [s.bestRight, 15], unit: "in a row" },
+  { code: "insider-trader", name: "Insider Trader", description: "Get 20 one-week calls right in a row.", difficulty: "super", shape: "key", progress: (s) => [s.bestRight, 20], unit: "in a row" },
+  { code: "fortune", name: "Fortune", description: "Be right on a Fortune 500-sized US company: $7.4 billion or more of yearly revenue.", difficulty: "medium", shape: "tower", progress: (s) => [s.fortuneRight, 1], unit: "right call" },
+  // Wrong calls
+  { code: "rainy-day", name: "Rainy Day", description: "Make your first wrong call.", difficulty: "easy", shape: "cloud", progress: (s) => [s.wrong, 1], unit: "wrong call" },
+  { code: "cramer", name: "Cramer", description: "Get 5 one-week calls wrong in a row.", difficulty: "medium", shape: "falling", progress: (s) => [s.bestWrong, 5], unit: "wrong in a row" },
   // The crowd
   { code: "contrarian", name: "Contrarian", description: "Be right when most voters said the other way.", difficulty: "medium", shape: "swap", progress: (s) => [s.contrarian, 1], unit: "contrarian call" },
   { code: "lone-wolf", name: "Lone Wolf", description: "Be right against the crowd 10 times.", difficulty: "hard", shape: "wolf", progress: (s) => [s.contrarian, 10], unit: "contrarian calls" },
@@ -94,6 +106,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   // Social
   { code: "named", name: "Named", description: "Pick a leaderboard name.", difficulty: "easy", shape: "tag", progress: (s) => flag(s.named), unit: "" },
   { code: "host", name: "Host", description: "Create a private leaderboard.", difficulty: "easy", shape: "house", progress: (s) => flag(s.hosts), unit: "" },
+  { code: "streamer", name: "Streamer", description: "Link your Twitch or Kick channel to your account.", difficulty: "easy", shape: "broadcast", progress: (s) => [s.streams, 1], unit: "channel" },
   { code: "full-house", name: "Full House", description: "Have 50 members in your private leaderboard.", difficulty: "hard", shape: "people", progress: (s) => [s.boardMembers, 50], unit: "members" },
 ];
 

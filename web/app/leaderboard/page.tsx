@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LevelBadge, LevelCard, TierList, XpRules } from "@/components/Level";
 import { PlayerLink } from "@/components/PlayerLink";
+import { StreamIcons } from "@/components/StreamIcons";
 import { SiteFooter } from "@/components/SiteFooter";
 import { VoteTable } from "@/components/VoteRow";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -58,7 +59,7 @@ function Board({ title, note, rows, rank, me, testId }: {
             {rows.map((p) => (
               <tr key={p.userId} className={p.userId === me ? styles.mine : undefined} data-me={p.userId === me || undefined}>
                 <td className={styles.rank}>{rank(p)}</td>
-                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} /><LevelBadge xp={p.xp} title={p.title} /></td>
+                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} /><StreamIcons links={p.streams} name={p.name} /><LevelBadge xp={p.xp} title={p.title} /></td>
                 <td>{p.right}<span className={styles.of}>/{p.right + p.wrong}</span></td>
                 <td>{pct(p.accuracy)}</td>
               </tr>
@@ -86,7 +87,7 @@ function XpBoardCard({ rows, me, season }: { rows: XpPlayer[]; me: string | null
             {rows.map((p) => (
               <tr key={p.userId} className={p.userId === me ? styles.mine : undefined} data-me={p.userId === me || undefined}>
                 <td className={styles.rank}>{p.rank}</td>
-                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} /><LevelBadge xp={p.totalXp} title={p.title} /></td>
+                <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} /><StreamIcons links={p.streams} name={p.name} /><LevelBadge xp={p.totalXp} title={p.title} /></td>
                 <td className={`${styles.num} ${styles.nowrap}`}>{formatXp(p.xp)}</td>
               </tr>
             ))}

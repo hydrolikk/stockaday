@@ -51,7 +51,7 @@ uv run --project jobs python -m jobs.demo              # public demo: simulated 
 
 ## Rules
 - Run every command from the repo root (`python -m jobs.x` imports `jobs` from there).
-- The website reads market data only via the read-only role (`web/lib/db.ts`). Its only writes are the account tables, votes, private leaderboards, watchlists, blog posts, Lifestyle items and rate limits (SPEC §5.6), via the `web_app` role (`web/lib/accountsDb.ts`). It never calls Yahoo, SEC, Finnhub or Nasdaq; it calls only Neon Auth and Stripe, for accounts, and Sentry for errors (off without a DSN, never with personal data).
+- The website reads market data only via the read-only role (`web/lib/db.ts`). Its only writes are the account tables, votes, private leaderboards, watchlists, streaming links, blog posts, Lifestyle items and rate limits (SPEC §5.6), via the `web_app` role (`web/lib/accountsDb.ts`). It never calls Yahoo, SEC, Finnhub or Nasdaq; it calls only Neon Auth and Stripe, for accounts, Twitch and Kick, only when a player links a channel (SPEC §5.11: the token is revoked at once), and Sentry for errors (off without a DSN, never with personal data).
 - Only `jobs/providers/yahoo.py` imports `yfinance`; only `jobs/providers/finnhub.py` talks to Finnhub. Everything else uses the `PriceProvider` / `NewsProvider` interfaces.
 - `yfinance` is pinned to an exact version. Always pass `auto_adjust=False, actions=True`. Upgrade only after `pytest -m live` passes.
 - All SEC requests go through the shared client (≤ 5 req/s, `User-Agent` from `SEC_USER_AGENT`).

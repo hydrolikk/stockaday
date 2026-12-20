@@ -80,6 +80,20 @@ Legend: [ ] to do, [x] done, (Claude) = Claude can do it once you say so.
 - [ ] Optional: Settings → Auth Tokens for source maps (`SENTRY_AUTH_TOKEN`, org and project
       slugs).
 
+## 6a. Twitch and Kick (players link their channel, SPEC §5.11)
+
+Each platform's "Link" button on `/account` shows only once its two keys are in Vercel.
+- [ ] Twitch: dev.twitch.tv/console (two-factor sign-in required) → Applications → Register.
+      Name "Stock A Day", OAuth Redirect URL `https://stockaday.app/api/stream/twitch/callback`,
+      category "Website Integration", client type "Confidential". Copy the Client ID into
+      `TWITCH_CLIENT_ID`; "New Secret" → `TWITCH_CLIENT_SECRET`.
+- [ ] Kick: kick.com → Settings → Developer → create an app. Redirect URL
+      `https://stockaday.app/api/stream/kick/callback`, scopes `user:read` and `channel:read`.
+      Copy the Client ID and Client Secret into `KICK_CLIENT_ID` and `KICK_CLIENT_SECRET`.
+- [ ] Redeploy, then link your own channel from `/account` to check.
+- Note: migration 0022 gives `web_app` its rights on `stream_links` only if the role exists
+  when it runs.
+
 ## 6b. Affiliate links (Lifestyle page, SPEC §5.10)
 
 `/lifestyle` is open without the password, so the programs can review it. Links work as plain
