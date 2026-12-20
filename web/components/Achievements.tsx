@@ -51,6 +51,18 @@ const SHAPES: Record<Shape, { body: React.ReactNode; cut?: React.ReactNode }> = 
   tag: { body: <path d="M4 6h20l20 20-18 18L6 24z" />, cut: <circle cx="14" cy="15" r="3.5" strokeWidth="3" /> },
   house: { body: <path d="M24 3l21 18h-5v23H8V21H3z" /> },
   people: { body: <><circle cx="16" cy="14" r="8" /><circle cx="33" cy="16" r="7" /><path d="M2 44c0-11 6-18 14-18s14 7 14 18zM24 44c1-8 4-16 10-16 7 0 12 7 12 16z" /></> },
+  cloud: {
+    body: <><path d="M13 32a9 9 0 0 1-1-18 12 12 0 0 1 23 2 8 8 0 0 1 1 16z" /><path d="M15 36h4l-3 9h-4zM24 36h4l-3 9h-4zM33 36h4l-3 9h-4z" /></>,
+  },
+  falling: { body: <path d="M4 8l14 14 8-8 14 14v-8h6v20H26v-6h8L26 22l-8 8L0 12z" /> },
+  key: { body: <><circle cx="15" cy="24" r="12" /><path d="M24 20h22v8h-4v7h-6v-7h-4v5h-6v-5h-2z" /></>, cut: <circle cx="13" cy="24" r="4" strokeWidth="3" /> },
+  tower: {
+    body: <path d="M10 44V10l14-7v13h14v28z" />,
+    cut: <path d="M15 14v2M15 22v2M15 30v2M29 23v2M29 31v2M34 23v2M34 31v2" strokeWidth="3" />,
+  },
+  broadcast: {
+    body: <><circle cx="24" cy="22" r="6" /><path d="M20 30h8l5 15H15z" /><path d="M10 8a20 20 0 0 0 0 28l4-4a14 14 0 0 1 0-20zM38 8a20 20 0 0 1 0 28l-4-4a14 14 0 0 0 0-20z" /></>,
+  },
 };
 
 export function AchievementShape({ shape, difficulty, earned }: { shape: Shape; difficulty: string; earned: boolean }) {

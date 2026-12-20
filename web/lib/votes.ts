@@ -3,6 +3,8 @@ import { accountsSql } from "./accountsDb";
 import { sql } from "./db";
 import { displayName } from "./nickname";
 import type { Season } from "./seasons";
+import { streamsOf } from "./streams";
+import type { StreamLink } from "./streamRules";
 import { HORIZONS, type Horizon, voteWindow } from "./voteDates";
 
 export type { Horizon } from "./voteDates";
@@ -83,6 +85,7 @@ export interface Player {
   rightRank: number;
   accuracyRank: number | null; // null below minAccuracyVotes()
   xp: number;
+  streams: StreamLink[];       // linked Twitch or Kick channels
 }
 
 export interface Leaderboard {
@@ -136,11 +139,12 @@ export async function leaderboard(
     FROM ranked r LEFT JOIN player_xp x USING (user_id)
     WHERE right_rank <= ${BOARD_SIZE} OR acc_rank <= ${BOARD_SIZE} OR r.user_id = ${userId ?? ""}
     ORDER BY player_no`;
+  const streams = await streamsOf(rows.map((r) => r.user_id));
   const players = rows.map((r): Player => ({
     userId: r.user_id, playerNo: Number(r.player_no), name: displayName(r.nickname, r.player_no), nickname: r.nickname,
     title: r.custom_title,
     right: r.right_n, wrong: r.wrong_n, accuracy: r.right_n / (r.right_n + r.wrong_n),
-    rightRank: r.right_rank, accuracyRank: r.acc_rank, xp: r.xp,
+    rightRank: r.right_rank, accuracyRank: r.acc_rank, xp: r.xp, streams: streams.get(r.user_id) ?? [],
   }));
   return {
     byRight: players.filter((p) => p.rightRank <= BOARD_SIZE).sort((a, b) => a.rightRank - b.rightRank),
@@ -233,6 +237,7 @@ export interface XpPlayer {
   xp: number;             // in the season (or lifetime)
   totalXp: number;        // lifetime, for the level
   rank: number;
+  streams: StreamLink[];
 }
 
 /**
@@ -258,9 +263,10 @@ export async function xpBoard(userId: string | null, season: Season | null = nul
     SELECT user_id, nickname, player_no::text, custom_title, xp, total, rank, players FROM ranked
     WHERE rank <= ${BOARD_SIZE} OR user_id = ${userId ?? ""}
     ORDER BY rank, player_no`;
+  const streams = await streamsOf(rows.map((r) => r.user_id));
   const all = rows.map((r): XpPlayer => ({
     userId: r.user_id, playerNo: Number(r.player_no), name: displayName(r.nickname, r.player_no), title: r.custom_title,
-    xp: r.xp, totalXp: r.total, rank: r.rank,
+    xp: r.xp, totalXp: r.total, rank: r.rank, streams: streams.get(r.user_id) ?? [],
   }));
   return {
     rows: all.filter((p) => p.rank <= BOARD_SIZE), me: all.find((p) => p.userId === userId) ?? null,

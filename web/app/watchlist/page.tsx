@@ -66,7 +66,7 @@ export default async function WatchlistPage() {
               {rows.length ? "Tick stocks in your watchlist below to compare them." : "Add stocks to your watchlist below, then compare them here."}
             </p>
           ) : (
-            <div className={styles.scroll}>
+            <div className={styles.scroll} data-testid="compare-scroll">
               <table className={styles.grid} style={{ ["--cols" as string]: data.length }}>
                 <thead>
                   <tr>
@@ -141,8 +141,11 @@ function Section({ section, cols }: { section: CompareSection; cols: number }) {
     <tbody>
       <tr className={styles.sectionRow}>
         <th scope="colgroup" colSpan={cols + 1}>
-          {section.label}
-          {section.note && <span className={styles.note}>{section.note}</span>}
+          {/* The cell spans every column, so the title inside it is what stays put. */}
+          <span className={styles.sectionLabel} data-testid="compare-section">
+            {section.label}
+            {section.note && <span className={styles.note}>{section.note}</span>}
+          </span>
         </th>
       </tr>
       {section.rows.map((r) => (

@@ -334,6 +334,11 @@ INSERT INTO player_stats (user_id, daily_streak, best_daily_streak, right_streak
   ('fake:member@example.com', 2, 4, 1, 1, '2026-12-11'),
   ('fake:bull@example.com', 0, 60, 3, 3, '2026-12-11');
 
+-- Streaming channels (SPEC §5.11): made-up channel names.
+INSERT INTO stream_links (user_id, platform, channel_id, channel) VALUES
+  ('fake:bull@example.com', 'twitch', 'fake-twitch-bullrun_live', 'bullrun_live'),
+  ('fake:bear@example.com', 'kick', 'fake-kick-bearhug', 'bearhug');
+
 -- The blog (SPEC §5.7): one published article and this week's generated draft. Fake text.
 INSERT INTO blog_posts (slug, title, summary, body, status, week_start, week_end, tickers, model,
   created_at, updated_at, published_at) VALUES

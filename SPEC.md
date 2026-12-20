@@ -729,21 +729,39 @@ Registered users call the stock of the day twice: will it close higher or lower 
   so nobody can copy a call while voting is open; a player with none is a 404. A profile never
   shows an email, an account name or private leaderboards.
 - **Achievements** (`web/lib/achievements.ts`, the rules, pure and tested; totals from
-  `web/lib/achievementStats.ts`): 31, each with a name, a short description, its own shape and a
+  `web/lib/achievementStats.ts`): 36, each with a name, a short description, its own shape and a
   difficulty that sets the shape's colour: white easy, yellow medium, pink hard, purple super hard
   (`web/components/Achievements.tsx`). Groups: voting (1, 10, 100, 500 votes; both horizons on one
   pick), daily streaks (3, 7, 30, 100 days), right calls (first; first 90-day; 10 right 90-day; 3,
-  7, 15 one-week calls right in a row), the crowd (1 and 10 right calls against most voters),
+  7, 15 and 20 one-week calls right in a row; a right call on a Fortune 500-sized company: not a
+  foreign filer, latest fiscal year's revenue in `financial_statements` at least $7.4 billion,
+  `FORTUNE_REVENUE`), wrong calls (Rainy Day, the first; Cramer, 5 one-week calls wrong in a row,
+  in pick order, flat and void calls skipped), the crowd (1 and 10 right calls against most voters),
   skill (5 right Up and 5 right Down; right calls in 5 sectors; 10 right in one sector at 70%+;
   60% over 50 and 70% over 100 scored calls), seasons (a finished season's top 3, or first, on
   any public board), levels (Junior Analyst, Equity Analyst, Portfolio Manager, Market Legend)
-  and social (a leaderboard name; a private leaderboard; 50 members in it). All are worked out
-  at request time from stored data (votes, scores, `player_stats`, `player_xp`, seasons, names,
-  private leaderboards), so none can be lost and there is no table. `/account` lists all of them,
+  and social (a leaderboard name; a private leaderboard; 50 members in it; a linked Twitch or Kick
+  channel). All are worked out at request time from stored data (votes, scores, `player_stats`,
+  `player_xp`, seasons, names, private leaderboards, `stream_links`, and the market data's
+  `financial_statements`), so none can be lost and there is no table. `/account` lists all of them,
   earned first, with progress on locked ones ("42 of 100 votes"); a profile shows only the earned
   ones and the count. When the account page shows an achievement this browser has not seen earned
   (`stockaday.achievements` in localStorage; the first visit just records them), an "Achievement
   unlocked!" notice shows once.
+- **Streaming channels** (`web/lib/streams.ts`, rules in `web/lib/streamRules.ts`; table
+  `stream_links`). "Streaming" on `/account` links a Twitch or Kick channel by signing in to the
+  platform (OAuth: `/api/stream/<platform>/connect` then `/callback`), so only the channel's owner
+  can link it. Connect keeps a random state, the player's id and (Kick, which requires PKCE) the
+  code verifier in a signed, httpOnly cookie on `/api/stream` for 10 minutes; the callback checks
+  them against the signed-in player, trades the code for a token, reads the channel (Twitch
+  `helix/users`: id and login, no scope; Kick `public/v1/channels`: id and slug, scopes `user:read
+  channel:read`), revokes the token at once, and stores only the channel's id and name. A channel
+  belongs to one account (`UNIQUE (platform, channel_id)`); linking it again moves nothing and says
+  so. Unlinking deletes the row. A platform shows only when its keys are set (`TWITCH_CLIENT_ID`
+  and `TWITCH_CLIENT_SECRET`, `KICK_CLIENT_ID` and `KICK_CLIENT_SECRET`); with `AUTH_FAKE=1` the
+  sign-in is skipped and a made-up channel is linked, for the e2e tests. The leaderboards and the
+  player's profile show a small Twitch or Kick icon next to the name, opening the channel in a new
+  tab (`rel="nofollow noopener"`).
 - **Private leaderboards** (for streamers and friends; `web/lib/privateBoards.ts`, rules in
   `web/lib/boardRules.ts`). Any signed-in player may create one (at most one each) from
   "Private leaderboards" on `/account`: a name of 3–40 letters, digits, spaces and `' . ! & - _`,

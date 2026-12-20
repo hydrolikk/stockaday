@@ -9,7 +9,8 @@ import { postMeta } from "./PostDate";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "The week in stocks",
-  description: "A weekly look back at the stocks of the day, the market, sectors and the biggest movers.",
+  description:
+    "Every week, a closer look at a few of the stocks of the day: how they did against the market and their competitors, and why.",
 };
 
 export default async function BlogIndex() {
@@ -21,8 +22,8 @@ export default async function BlogIndex() {
         <div className={styles.wrap}>
           <h1 className={styles.heading}>The week in stocks</h1>
           <p className={styles.intro}>
-            Every week: the stocks of the day and how they did, the market and sectors, and the
-            biggest movers, from this site’s own data.
+            Every week, a closer look at two or three of the stocks of the day: how they did
+            against the market and their closest competitors over the last few months, and why.
           </p>
           {posts.length === 0 ? (
             <p className="card section muted" style={{ margin: 0 }}>No articles yet.</p>
