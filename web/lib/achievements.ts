@@ -2,12 +2,14 @@ import { TITLES } from "./xp";
 
 // Achievements (SPEC §5.11): worked out from what is already stored (votes, scores, streaks, XP,
 // seasons, names, private leaderboards), so none can be lost. Each has a name, a short
-// description, a shape, and a difficulty that sets the shape's colour.
+// description, a shape, and a difficulty that sets the shape's colour and the XP it is worth.
 
 export type Difficulty = "easy" | "medium" | "hard" | "super";
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   easy: "Easy", medium: "Medium", hard: "Hard", super: "Super hard",
 };
+/** XP an achievement is worth, by difficulty, awarded once when it is earned. */
+export const ACHIEVEMENT_XP: Record<Difficulty, number> = { easy: 25, medium: 75, hard: 200, super: 500 };
 
 export type Shape =
   | "circle" | "split" | "square" | "pentagon" | "hexagon" | "octagon" | "drop" | "flame" | "sun"
@@ -123,6 +125,13 @@ export function evaluate(s: AchievementStats): AchievementState[] {
     const [have, need] = a.progress(s);
     return { achievement: a, earned: have >= need, have: Math.min(have, need), need };
   });
+}
+
+/** The earned achievements not yet recorded as awards, with the XP each is worth. */
+export function newAwards(states: AchievementState[], recorded: ReadonlySet<string>): { code: string; xp: number }[] {
+  return states
+    .filter((st) => st.earned && !recorded.has(st.achievement.code))
+    .map((st) => ({ code: st.achievement.code, xp: ACHIEVEMENT_XP[st.achievement.difficulty] }));
 }
 
 /** "42 of 100 votes", for a locked achievement. Empty for yes-or-no ones. */

@@ -39,9 +39,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const verified = await emailVerifiedNow(v.user);
   const canSubscribe = !v.premium && billingConfigured() && maySubscribe(a, await signupsOpen(), v.admin)
     && (verified || v.admin);
-  const [player, xp, streaks, boards, origin, achievements, streams] = await Promise.all([
+  const achievements = await achievementsFor(a.userId, todayUtc()); // first: it may award XP
+  const [player, xp, streaks, boards, origin, streams] = await Promise.all([
     playerName(a.userId), playerXp(a.userId), playerStreaks(a.userId, todayUtc()), myBoards(a.userId),
-    requestOrigin(), achievementsFor(a.userId, todayUtc()), myStreams(a.userId),
+    requestOrigin(), myStreams(a.userId),
   ]);
   const earned = achievements.filter((x) => x.earned);
   const renews = isPaying(a) && a.currentPeriodEnd ? formatDate(a.currentPeriodEnd.slice(0, 10)) : null;
@@ -101,7 +102,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <h2 id="achievements-heading" className={styles.subheading}>Achievements</h2>
             <p className="muted" style={{ margin: "-4px 0 12px", fontSize: "0.9rem" }} data-testid="achievement-count">
               {earned.length} of {achievements.length} earned. Shape colours: white easy, yellow medium, pink
-              hard, purple super hard. Other players see the ones you have earned on your profile.
+              hard, purple super hard. Each is worth XP once: 25, 75, 200 or 500 by difficulty. Other players see the ones you have earned on your profile.
             </p>
             <AchievementGrid states={achievements} />
           </section>

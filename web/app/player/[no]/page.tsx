@@ -62,8 +62,9 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
   const own = me === p.userId;
   const current: Season = seasonOf(today);
 
-  const [xp, streaks, achievements, streams, h2h, ...boards] = await Promise.all([
-    playerXp(p.userId), playerStreaks(p.userId, today), achievementsFor(p.userId, today), streamsOf([p.userId]),
+  const achievements = await achievementsFor(p.userId, today); // first: it may award XP
+  const [xp, streaks, streams, h2h, ...boards] = await Promise.all([
+    playerXp(p.userId), playerStreaks(p.userId, today), streamsOf([p.userId]),
     me && !own ? headToHead(me, p.userId, today) : null,
     xpBoard(p.userId, current), xpBoard(p.userId, null),
     ...HORIZONS.flatMap((h) => [leaderboard(p.userId, h, current), leaderboard(p.userId, h, null)]),

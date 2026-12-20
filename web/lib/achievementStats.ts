@@ -1,6 +1,6 @@
 import "server-only";
 import { accountsSql } from "./accountsDb";
-import { type AchievementState, type AchievementStats, FORTUNE_REVENUE, evaluate } from "./achievements";
+import { type AchievementState, type AchievementStats, FORTUNE_REVENUE, evaluate, newAwards } from "./achievements";
 import { sql } from "./db";
 import { FIRST_SEASON, type Season, parseSeason, seasonOf, seasonsUpTo } from "./seasons";
 import { HORIZONS } from "./voteDates";
@@ -106,6 +106,45 @@ async function bestSeasonFinish(userId: string, today: string): Promise<number |
   return best;
 }
 
+/**
+ * The player's achievements, with any newly earned one recorded as an award (its XP counts at
+ * once). An award can lift the player's level, which can earn a level achievement: the rules run
+ * again until nothing new is earned. A player's first awards (accounts from before achievements
+ * gave XP) are the backfill: they have no day, so they count for no season.
+ */
 export async function achievementsFor(userId: string, today: string): Promise<AchievementState[]> {
-  return evaluate(await achievementStats(userId, today));
+  const db = accountsSql();
+  const [u] = await db<{ backfill: boolean }[]>`
+    SELECT achievement_backfill AS backfill FROM app_users WHERE user_id = ${userId}`;
+  const recorded = new Set((await db<{ code: string }[]>`
+    SELECT code FROM achievement_awards WHERE user_id = ${userId}`).map((r) => r.code));
+  const earnedOn = u?.backfill ? null : today;
+  let states = evaluate(await achievementStats(userId, today));
+  for (let round = 0; u && round < 4; round++) {
+    const fresh = newAwards(states, recorded);
+    if (!fresh.length) break;
+    await db`
+      INSERT INTO achievement_awards (user_id, code, xp, earned_on)
+      SELECT ${userId}, t.code, t.xp, ${earnedOn}::date
+      FROM unnest(${fresh.map((a) => a.code)}::text[], ${fresh.map((a) => a.xp)}::int[]) AS t(code, xp)
+      ON CONFLICT (user_id, code) DO NOTHING`;
+    for (const a of fresh) recorded.add(a.code);
+    states = evaluate(await achievementStats(userId, today));
+  }
+  if (u?.backfill) await db`UPDATE app_users SET achievement_backfill = false WHERE user_id = ${userId}`;
+  return states;
+}
+
+/** Records the awards of every player who has voted (the nightly revalidate call). */
+export async function syncAllAwards(today: string): Promise<{ players: number; awarded: number }> {
+  const db = accountsSql();
+  const users = await db<{ user_id: string }[]>`
+    SELECT user_id FROM app_users u
+    WHERE achievement_backfill OR EXISTS (SELECT 1 FROM pick_votes v WHERE v.user_id = u.user_id)
+       OR EXISTS (SELECT 1 FROM stream_links s WHERE s.user_id = u.user_id)
+    ORDER BY user_id`;
+  const [{ n: before }] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM achievement_awards`;
+  for (const u of users) await achievementsFor(u.user_id, today);
+  const [{ n: after }] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM achievement_awards`;
+  return { players: users.length, awarded: after - before };
 }

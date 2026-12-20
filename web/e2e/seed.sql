@@ -339,6 +339,46 @@ INSERT INTO stream_links (user_id, platform, channel_id, channel) VALUES
   ('fake:bull@example.com', 'twitch', 'fake-twitch-bullrun_live', 'bullrun_live'),
   ('fake:bear@example.com', 'kick', 'fake-kick-bearhug', 'bearhug');
 
+-- Achievement XP (SPEC §5.11): the awards for what the seeded players have earned, recorded as
+-- the backfill (no day: lifetime XP only), so no test changes another's XP by viewing a profile.
+-- Totals: Bull Run 750, BearHug 250, member 225, quiet 125, Lucky_7 100.
+INSERT INTO achievement_awards (user_id, code, xp) VALUES
+  ('fake:bear@example.com', 'both-ways', 25),
+  ('fake:bear@example.com', 'first-call', 25),
+  ('fake:bear@example.com', 'fortune', 75),
+  ('fake:bear@example.com', 'named', 25),
+  ('fake:bear@example.com', 'on-the-board', 25),
+  ('fake:bear@example.com', 'promoted', 25),
+  ('fake:bear@example.com', 'rainy-day', 25),
+  ('fake:bear@example.com', 'streamer', 25),
+  ('fake:bull@example.com', 'analyst', 75),
+  ('fake:bull@example.com', 'both-ways', 25),
+  ('fake:bull@example.com', 'first-call', 25),
+  ('fake:bull@example.com', 'fortune', 75),
+  ('fake:bull@example.com', 'hat-trick', 75),
+  ('fake:bull@example.com', 'long-view', 75),
+  ('fake:bull@example.com', 'month-strong', 200),
+  ('fake:bull@example.com', 'named', 25),
+  ('fake:bull@example.com', 'on-the-board', 25),
+  ('fake:bull@example.com', 'promoted', 25),
+  ('fake:bull@example.com', 'streamer', 25),
+  ('fake:bull@example.com', 'warm-up', 25),
+  ('fake:bull@example.com', 'week-strong', 75),
+  ('fake:lucky@example.com', 'first-call', 25),
+  ('fake:lucky@example.com', 'named', 25),
+  ('fake:lucky@example.com', 'on-the-board', 25),
+  ('fake:lucky@example.com', 'rainy-day', 25),
+  ('fake:member@example.com', 'both-ways', 25),
+  ('fake:member@example.com', 'first-call', 25),
+  ('fake:member@example.com', 'long-view', 75),
+  ('fake:member@example.com', 'on-the-board', 25),
+  ('fake:member@example.com', 'promoted', 25),
+  ('fake:member@example.com', 'rainy-day', 25),
+  ('fake:member@example.com', 'warm-up', 25),
+  ('fake:quiet@example.com', 'first-call', 25),
+  ('fake:quiet@example.com', 'fortune', 75),
+  ('fake:quiet@example.com', 'on-the-board', 25);
+
 -- The blog (SPEC §5.7): one published article and this week's generated draft. Fake text.
 INSERT INTO blog_posts (slug, title, summary, body, status, week_start, week_end, tickers, model,
   created_at, updated_at, published_at) VALUES

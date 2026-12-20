@@ -1,8 +1,9 @@
-import { type AchievementState, DIFFICULTY_LABEL, type Shape, progressText } from "@/lib/achievements";
+import { ACHIEVEMENT_XP, type AchievementState, DIFFICULTY_LABEL, type Shape, progressText } from "@/lib/achievements";
 import styles from "./Achievements.module.css";
 
 // Achievement badges (SPEC §5.11): each achievement's shape, filled in its difficulty's colour
-// (white easy, yellow medium, pink hard, purple super hard); grey while locked.
+// (white easy, yellow medium, pink hard, purple super hard); grey while locked. Each shows the
+// XP it is worth.
 
 const star = (cx: number, cy: number, r: number, inner: number, n = 5) =>
   Array.from({ length: n * 2 }, (_, i) => {
@@ -94,7 +95,7 @@ export function AchievementGrid({ states, onlyEarned = false }: { states: Achiev
               <p className={styles.name}>
                 {a.name}
                 <span className={styles.level}>
-                  {DIFFICULTY_LABEL[a.difficulty]}{st.earned ? "" : " · locked"}
+                  {DIFFICULTY_LABEL[a.difficulty]} · {st.earned ? "+" : ""}{ACHIEVEMENT_XP[a.difficulty]} XP{st.earned ? "" : " · locked"}
                 </span>
               </p>
               <p className={styles.desc}>{a.description}</p>
