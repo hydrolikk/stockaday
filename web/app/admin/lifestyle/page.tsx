@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { allItems } from "@/lib/adminLifestyle";
 import { affiliateIds } from "@/lib/affiliate";
+import { sponsorsSet } from "@/lib/sponsors";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type LifestyleItem } from "@/lib/lifestyle";
 import { getViewer } from "@/lib/viewer";
 import styles from "../admin.module.css";
@@ -61,6 +62,7 @@ export default async function LifestyleAdmin({ searchParams }: { searchParams: P
   if (!(await getViewer()).admin) notFound();
   const [items, q] = await Promise.all([allItems(), searchParams]);
   const ids = affiliateIds();
+  const sponsors = sponsorsSet();
   const flash = Object.keys(FLASH).find((k) => q[k as keyof Search]);
   const byCat = (c: Category) => items.filter((i) => i.category === c);
   return (
@@ -75,6 +77,10 @@ export default async function LifestyleAdmin({ searchParams }: { searchParams: P
         <p className={`muted ${styles.sub}`}>
           Amazon tag: {ids.amazonTag ? <strong>set</strong> : "not set"} · Booking.com ID: {ids.bookingAid ? <strong>set</strong> : "not set"}.
           {" "}Links work either way; they earn once the IDs are set.
+        </p>
+        <p className={`muted ${styles.sub}`} data-testid="sponsor-links">
+          Sponsored cards: Seeking Alpha {sponsors["seeking-alpha"] ? <strong>set</strong> : "not set"} · Simply
+          Wall St {sponsors["simply-wall-st"] ? <strong>set</strong> : "not set"}. A card shows only once its link is set.
         </p>
         {q.error && <p className={styles.flashError} role="alert" data-testid="flash">{ERRORS[q.error] ?? "Something went wrong."}</p>}
         {flash && <p className={styles.flash} role="status" data-testid="flash">{FLASH[flash]}</p>}

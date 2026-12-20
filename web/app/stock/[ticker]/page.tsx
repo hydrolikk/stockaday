@@ -8,6 +8,7 @@ import { canViewStock } from "@/lib/access";
 import { companyName } from "@/lib/names";
 import { getPick, todayUtc } from "@/lib/picks";
 import { findStock } from "@/lib/stocks";
+import { sponsorFor } from "@/lib/sponsors";
 import { getViewer } from "@/lib/viewer";
 import { isWatched } from "@/lib/watchlist";
 import { WatchButton } from "@/app/watchlist/WatchControls";
@@ -43,7 +44,10 @@ export default async function StockPage({ params }: Props) {
     <>
       <SiteHeader />
       <main className="container">
-        {allowed ? <StockView stock={stock} headerAction={watch} /> : (
+        {allowed ? <StockView
+          stock={stock} headerAction={watch}
+          sponsor={viewer.premium ? null : sponsorFor("stock", stock.ticker)}
+        /> : (
           <Paywall viewer={viewer} title={`${companyName(stock.securityName)} (${stock.ticker})`}>
             <p className="muted" style={{ margin: 0 }}>This stock page is for members.</p>
           </Paywall>

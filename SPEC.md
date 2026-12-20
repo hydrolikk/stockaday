@@ -837,6 +837,25 @@ Registered users call the stock of the day twice: will it close higher or lower 
 
 ---
 
+### 5.13 Sponsored cards
+One small affiliate card, for visitors without a membership, to earn from readers who want more
+research than the site gives. No ad network and no exit pages.
+- **Where:** stock pages and the homepage's stock, under the news and filings (Seeking Alpha
+  first, else Simply Wall St); blog articles, after the text (Simply Wall St first, else Seeking
+  Alpha). One card a page at most. Never next to the vote, on the leaderboard, the account
+  pages or the Lifestyle page.
+- **Who:** only visitors who don't have a membership (`viewer.premium` false): signed out,
+  signed in without a subscription. Members and admins never see one, nor does the demo (its
+  viewer is premium).
+- **Links** (`web/lib/sponsors.ts`): `SEEKING_ALPHA_AFFILIATE_URL` and
+  `SIMPLY_WALL_ST_AFFILIATE_URL`, the full https tracking links the programs give; `{ticker}` in
+  one becomes the stock's ticker. A card shows only when its link is set and https. `/admin/lifestyle`
+  says which are set.
+- **Card** (`web/components/Sponsor.tsx`): "Sponsored · affiliate link", our own text and a
+  coloured badge with the program's initials (no image, script or pixel from the program), a
+  button that opens the link in a new tab with `rel="sponsored noopener"`. `/privacy` and
+  `/terms` say what it is; it is an advertisement, not a recommendation.
+
 ## 6. Analytics definitions (exact formulas)
 
 **Notation, for one stock on trading sessions t:**

@@ -90,8 +90,10 @@ export default function Terms() {
         change, add or remove features.
       </p>
       <p>
-        The Lifestyle page links to other shops, some through affiliate programs: we may earn a
-        commission when you buy through them, at no extra cost to you. Those purchases are between
+        The Lifestyle page links to other shops, some through affiliate programs, and stock pages
+        and articles may show a card marked &ldquo;Sponsored&rdquo; for a research service: we may
+        earn a commission when you buy through them, at no extra cost to you. A sponsored card is
+        an advertisement, not a recommendation of that service or of any stock. Those purchases are between
         you and the shop, under its terms; we do not sell, ship or guarantee those products, and
         their prices and availability are set by the shop.
       </p>

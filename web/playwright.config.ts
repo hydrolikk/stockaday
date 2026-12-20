@@ -25,6 +25,8 @@ export default defineConfig({
       WEB_DATABASE_URL: readOnlyUrl(), SITE_PASSWORD, SESSION_SECRET, REVALIDATE_SECRET,
       ACCOUNTS_DATABASE_URL: accountsUrl(), AUTH_FAKE: "1", STRIPE_FAKE: "1",
       ADMIN_EMAILS: ADMIN_EMAIL, PLAN_PRICE_LABEL, AMAZON_ASSOCIATE_TAG: "test-20", BOOKING_AFFILIATE_ID: "1234567",
+      SEEKING_ALPHA_AFFILIATE_URL: "https://example.com/sa?symbol={ticker}&aff=e2e",
+      SIMPLY_WALL_ST_AFFILIATE_URL: "https://example.com/sws?aff=e2e",
       LEADERBOARD_MIN_VOTES: "3", PROFILE_SECTOR_MIN: "2",
     },
   },

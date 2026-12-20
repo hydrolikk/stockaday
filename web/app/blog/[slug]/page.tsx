@@ -3,7 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { Sponsor } from "@/components/Sponsor";
 import { publishedPost } from "@/lib/blog";
+import { sponsorFor } from "@/lib/sponsors";
+import { getViewer } from "@/lib/viewer";
 import { Article } from "../Article";
 import styles from "../blog.module.css";
 
@@ -28,6 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BlogPost({ params }: Props) {
   const post = await publishedPost((await params).slug);
   if (!post) notFound();
+  const { premium } = await getViewer();
   // Structured data for search engines and AI assistants (schema.org Article).
   const jsonLd = {
     "@context": "https://schema.org", "@type": "Article", headline: post.title,
@@ -45,6 +49,7 @@ export default async function BlogPost({ params }: Props) {
             dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
           />
           <Article post={post} />
+          <Sponsor card={premium ? null : sponsorFor("blog")} />
           <Link href="/blog" className={styles.back}>← All articles</Link>
         </div>
       </main>
