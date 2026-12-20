@@ -59,7 +59,7 @@ uv run --project jobs python -m jobs.demo              # public demo: simulated 
 - Schema changes go in a new numbered file in `db/migrations/`. Never edit a migration that has already been applied.
 - Never delete rows from `securities`. Delisted stocks get `is_active = false` and keep their history.
 - Never store article text or summaries of articles. Store only headline, source, timestamp and URL. The company summary (SPEC §6.5) is our own text from headlines, filings and prices: never send it article text.
-- Only `jobs/summary/service.py` talks to the Claude API (`ClaudeJson`; the weekly blog uses it too). Tests use a fake writer.
+- Only `jobs/summary/service.py` talks to the Claude API (`ClaudeJson`; the weekly blog uses it too, and `ClaudeResearch`, its web search, which only the blog uses). Its research notes are never stored. Tests use a fake writer.
 - Timestamps are `timestamptz` in UTC. Session dates are America/New_York trading days (SPEC §6.1). Pick dates are UTC dates.
 - The fallback-pick hash exists in Python and TypeScript. Change both together and keep `shared/fallback_vectors.json` passing in both test suites.
 - The repo is public: e2e tests and committed screenshots use fake seeded prices (`web/e2e/seed.sql`), never real market data.

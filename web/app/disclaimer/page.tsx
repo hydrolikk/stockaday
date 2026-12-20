@@ -53,8 +53,9 @@ export default function Disclaimer() {
       <h2>AI-written text</h2>
       <p>
         Company summaries and weekly blog articles are drafted by an AI model from prices, filings
-        and headlines, and are marked as such. AI can misread data or state things that are not
-        true. Treat this text as a starting point, never as a fact to trade on.
+        and headlines (the blog also from the model&rsquo;s web searches), and are marked as
+        such. AI can misread data or state things that are not true. Treat this text as a
+        starting point, never as a fact to trade on.
       </p>
 
       <h2>Past performance</h2>

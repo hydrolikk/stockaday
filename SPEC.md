@@ -23,7 +23,7 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 - User accounts, watchlists or portfolios. There is one shared site password.
 - Exchanges other than NYSE. ETFs, funds, preferreds, warrants, units, rights and pre-merger SPACs are excluded.
 - Market cap and P/E from SEC data for foreign issuers (ADRs) and multi-class companies. These come from Yahoo Finance instead when it has them (§6.2), and show "n/a" with an explanation when it doesn't.
-- Storing article text or article summaries. Only headline, source, timestamp and URL are stored. The company summary (§6.5) is our own text, written from headlines, filings and prices, never from articles.
+- Storing article text or article summaries. Only headline, source, timestamp and URL are stored. The company summary (§6.5) is our own text, written from headlines, filings and prices, never from articles. The weekly blog (§5.7) may use Claude's web search for context; its notes are never stored and articles are never quoted.
 - Investment advice, signals or recommendations.
 - Public launch or monetization. Both require swapping the data providers first (see §2.7).
 
@@ -578,18 +578,29 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   is set.
 
 ### 5.7 Weekly blog
-Weekly articles for readers and search engines, built from data only this site has.
+Weekly articles for readers and search engines, built from this site's data and web research.
 - **Draft.** `python -m jobs.blog` runs in the `Weekly` workflow (Sunday 03:00 UTC, after
-  `compact`). It gathers the trading week that ended on or before the run date
-  (`jobs/blog/facts.py`): the S&P 500 and each sector over the week, the week's stocks of the day
-  (the change since each pick date, the summary's moves against sector and market, key stats,
-  analytics, the week's filings and headlines), and the five biggest gainers and decliners among
-  companies worth $2 billion or more, with up to three headlines each. Claude writes a 600–900
-  word article from those facts only, through the same single Claude client as the summary
-  (`jobs/summary/service.py`, `ClaudeJson`). Headlines are titles only; no article text (§1); no
-  advice. The reply is cleaned to the site's Markdown subset (links only to the stocks in the
-  facts) and stored in `blog_posts` (migration 0012) as a **draft**: one per week; `--force`
-  writes it again unless it is published. Without `ANTHROPIC_API_KEY` the job does nothing.
+  `compact`; run by hand with `force` to write the week's draft again). The article takes two or
+  three of the week's stocks of the day (Monday to Sunday) and explains how each did over the
+  last three to six months against the market and against its closest competitors, and why. It
+  never refers to when a stock was featured. `jobs/blog/facts.py` chooses the stocks with the
+  biggest gap with the S&P 500 over three or six months, from different sectors where possible,
+  and gathers for each: its moves over 1, 3, 6 and 12 months against its sector and the S&P 500,
+  key stats, beta, its typical earnings-day move, ratios (TTM, last fiscal year, sector median and
+  percentile), revenue and net income, and six months of filings and headlines; the same, with
+  four months of news, for up to four companies in its SEC industry (largest first) and four of
+  the stocks that move most like it (correlation once the market is taken out, then raw, §6.3);
+  and the three that move least like it; plus the S&P 500 and each sector over 3 and 6 months.
+  Two Claude requests, through the single Claude client (`jobs/summary/service.py`): first
+  `ClaudeResearch` (the web search tool, at most 15 searches) researches each stock, its
+  competitors and the macroeconomic drivers and returns notes in its own words with sources
+  named; the notes are not stored, only the pages' titles and addresses with the draft. Then
+  `ClaudeJson` writes a 1,000–1,500 word article from the facts and the notes. If the research
+  fails the article is written from the facts alone. Headlines are titles only; no article text
+  is quoted or stored (§1); no advice. The reply is cleaned to the site's Markdown subset (links
+  only to the stocks in the facts) and stored in `blog_posts` (migration 0012) as a **draft**:
+  one per week; `--force` writes it again unless it is published. Without `ANTHROPIC_API_KEY`
+  the job does nothing.
 - **Review.** `/admin/articles` lists drafts first; `/admin/articles/<id>` edits the title,
   address (slug), summary and body (Markdown), with a preview of the saved version, and saves,
   publishes, unpublishes or deletes. "New article" starts a hand-written one. Writes go through

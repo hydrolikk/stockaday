@@ -13,7 +13,7 @@ export function Article({ post }: { post: Pick<Post, "title" | "summary" | "body
       {post.summary && <p className={styles.lede}>{post.summary}</p>}
       <Markdown source={post.body} className={styles.body} />
       <p className={styles.note}>
-        {post.model ? "Drafted with AI from this site’s own data, then reviewed and edited before publishing. " : ""}
+        {post.model ? "Drafted with AI from this site’s data and web research, then reviewed and edited before publishing. " : ""}
         For information only, not investment advice. Prices are split-adjusted closes; headlines
         are quoted as titles from their sources.
       </p>

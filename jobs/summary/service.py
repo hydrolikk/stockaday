@@ -130,6 +130,87 @@ class ClaudeJson:
         )
 
 
+@dataclass
+class ResearchReply:
+    text: str  # Claude's own notes, never stored
+    sources: list[tuple[str, str]]  # (title, url) of the pages its searches returned
+    searches: int
+    model: str
+    input_tokens: int
+    output_tokens: int
+
+
+class ClaudeResearch:
+    """One Claude request with the web search tool, answered in plain-text notes. Only the
+    weekly blog uses it (SPEC §5.7): the notes feed the article and are not stored; the
+    company summary never searches."""
+
+    MAX_RESUMES = 4  # a long search loop pauses; it is resumed this many times at most
+
+    def __init__(self, model: str = MODEL, max_searches: int = 15) -> None:
+        import anthropic  # only this module needs it
+
+        self.model = model
+        self.max_searches = max_searches
+        self.client: Any = anthropic.Anthropic(timeout=900)  # loosely typed: server tools
+
+    def research(self, system: str, prompt: str, max_tokens: int = 16000) -> ResearchReply:
+        messages: list[dict[str, Any]] = [{"role": "user", "content": prompt}]
+        tools = [
+            {"type": "web_search_20260318", "name": "web_search", "max_uses": self.max_searches}
+        ]
+        text: list[str] = []
+        sources: dict[str, str] = {}
+        searches = tin = tout = 0
+        model = self.model
+        paused: list[Any] = []  # every paused response's blocks, kept in order
+        container: str | None = None  # the web tools' filtering runs in a container
+        for _ in range(self.MAX_RESUMES + 1):
+            extra: dict[str, Any] = {"container": container} if container else {}
+            resp = self.client.beta.messages.create(
+                model=self.model,
+                max_tokens=max_tokens,
+                system=system,
+                messages=messages,
+                tools=tools,
+                output_config={"effort": "medium"},
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+                **extra,
+            )
+            if getattr(resp, "container", None):
+                container = resp.container.id
+            model = resp.model
+            tin += resp.usage.input_tokens
+            tout += resp.usage.output_tokens
+            if resp.stop_reason == "refusal":
+                category = resp.stop_details.category if resp.stop_details else None
+                raise SummaryRefused(f"research declined (category {category})")
+            for b in resp.content:
+                if b.type == "text":
+                    text.append(b.text)
+                elif b.type == "server_tool_use":
+                    searches += 1
+                elif b.type == "web_search_tool_result" and isinstance(b.content, list):
+                    for r in b.content:
+                        url = getattr(r, "url", None)
+                        if url:
+                            sources.setdefault(url, getattr(r, "title", "") or "")
+            if resp.stop_reason != "pause_turn":
+                break
+            # Resume the paused search loop: the response goes back unchanged.
+            paused += list(resp.content)
+            messages = [messages[0], {"role": "assistant", "content": paused}]
+        if resp.stop_reason == "max_tokens":
+            raise RuntimeError("the research was cut off at max_tokens")
+        notes = "".join(text).strip()
+        if not notes:
+            raise RuntimeError("the research has no notes")
+        return ResearchReply(
+            notes, [(t, u) for u, t in sources.items()], searches, model, tin, tout
+        )
+
+
 class ClaudeWriter:
     """Writes the company summary with the Claude API."""
 

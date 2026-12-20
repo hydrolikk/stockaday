@@ -1,12 +1,18 @@
 # Sunday maintenance (SPEC §4): roll old daily bars into weekly bars, prune news older than
 # 3 years and filings older than 10 years. Then the week's blog draft (SPEC §5.7), which an
-# admin publishes from /admin/articles. One Claude request; a no-op without ANTHROPIC_API_KEY.
+# admin publishes from /admin/articles. Two Claude requests (web research, then the article); a
+# no-op without ANTHROPIC_API_KEY. Run it by hand with "force" to write this week's draft again.
 name: Weekly
 
 on:
   schedule:
     - cron: "0 3 * * 0" # Sunday 03:00 UTC
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Write this week's draft again (never over a published article)"
+        type: boolean
+        default: false
 
 concurrency:
   group: data-jobs
@@ -28,4 +34,4 @@ jobs:
       - run: uv sync --project jobs --locked
       - run: uv run --project jobs python -m jobs.migrate
       - run: uv run --project jobs python -m jobs.compact
-      - run: uv run --project jobs python -m jobs.blog
+      - run: uv run --project jobs python -m jobs.blog ${{ inputs.force && '--force' || '' }}
