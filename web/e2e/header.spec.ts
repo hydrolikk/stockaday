@@ -28,7 +28,7 @@ for (const who of [
   test(`the ${who.name} header fits from 1280 down to 360 px`, async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "the desktop window is resized; phones have their own test");
     await login(page, "/", who.as === undefined ? {} : { as: who.as });
-    for (const width of [1280, 1000, 760, 640, 412, 360]) {
+    for (const width of [1280, 1000, 760, 640, 481, 480, 412, 360, 320]) {
       await page.setViewportSize({ width, height: 800 });
       const s = await layout(page);
       expect(s.overflow, `header overflow at ${width}px`).toBeLessThanOrEqual(0);

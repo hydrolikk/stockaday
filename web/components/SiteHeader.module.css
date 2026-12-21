@@ -85,6 +85,10 @@
   .tabs { font-size: 1.02rem; }
   .scroller { gap: 26px; }
 }
+/* Phones: visitors keep Register in the bar; Log in is the menu's first item. */
+@media (max-width: 480px) {
+  .actions a.signIn { display: none; }
+}
 /* Narrow phones: a smaller wordmark, so the account links still fit beside it. */
 @media (max-width: 400px) {
   .bar { padding-left: 12px; padding-right: 12px; }

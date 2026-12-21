@@ -12,9 +12,9 @@ async function todaysTicker(page: Page): Promise<string> {
   return t!;
 }
 
-/** The header's links sit on the logo's line and nothing spills sideways, down to a 360 px phone. */
+/** The header's links sit on the logo's line and nothing spills sideways, down to a 320 px phone. */
 async function headerFitsOneLine(page: Page) {
-  for (const width of [page.viewportSize()!.width, 360]) {
+  for (const width of [page.viewportSize()!.width, 360, 320]) {
     if (width > 640) continue;
     await page.setViewportSize({ width, height: page.viewportSize()!.height });
     const [logo, links] = await Promise.all([
@@ -31,9 +31,18 @@ test.describe("M13: free visitors", () => {
 
   test("see the stock of the day and nothing else", async ({ page }, info) => {
     const header = page.getByRole("banner");
-    await expect(header.getByRole("link", { name: "Log in" })).toBeVisible();
-    await expect(header.getByRole("link", { name: "Register" })).toBeVisible();
-    await expect(header.getByTestId("auth-links")).toBeVisible();
+    const bar = header.getByTestId("auth-links");
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("link", { name: "Register" })).toBeVisible();
+    // Log in is beside it on wide screens; on phones it is the menu's first item.
+    if (info.project.name === "desktop") {
+      await expect(bar.getByRole("link", { name: "Log in" })).toBeVisible();
+    } else {
+      await expect(bar.getByRole("link", { name: "Log in" })).toBeHidden();
+      await header.getByTestId("menu-button").click();
+      await expect(header.getByTestId("site-menu").getByRole("link").first()).toHaveText("Log in");
+      await page.keyboard.press("Escape");
+    }
     await expect(header.getByRole("link", { name: "Unlock every stock" })).toHaveCount(0);
     await page.screenshot({ path: `e2e/screenshots/header-visitor-${info.project.name}.png` });
     await headerFitsOneLine(page);
