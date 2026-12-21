@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  portfolioSentence,
   type BeneishScore, type ReverseDcf, altmanSentence, beneishSentence, dcfSentence, factorWords, formatFactorValue,
   paceSentence, rate, riskSentence, scoreUnavailable,
 } from "@/lib/scores";
@@ -80,5 +81,26 @@ describe("risk and outlook words", () => {
     expect(formatFactorValue("low_leverage", -0.402)).toBe("40.2%");
     expect(formatFactorValue("momentum_12_1", 0.094)).toBe("+9.4%");
     expect(formatFactorValue("earnings_yield", 0.0412)).toBe("4.1%");
+  });
+});
+
+describe("stocks that would have balanced it", () => {
+  const base = {
+    obs: 756, pool: 299, risk_free: 0.043, frontier: [] as [number, number][],
+    rows: [{ security_id: 1, ticker: "KO", weight: 0.3, ret: 0.07, vol: 0.16, corr: 1 }],
+    mix: { ret: 0.15, vol: 0.14, sharpe: 0.81 }, alone: { ret: 0.07, vol: 0.16, sharpe: 0.18 },
+  };
+  it("compares the mix with the stock alone, in the past tense", () => {
+    expect(portfolioSentence({ status: "ok", ...base })).toBe(
+      "Over the last 3 years, KO held with these four stocks in these weights, rebalanced daily, "
+      + "would have had a Sharpe ratio of 0.81, against 0.18 for KO alone, and a volatility of "
+      + "14.0% instead of 16.0%.",
+    );
+  });
+  it("says when the weights are the calmest ones instead", () => {
+    expect(portfolioSentence({ status: "min_variance", ...base })).toContain("lowest volatility");
+  });
+  it("has nothing to say without a mix", () => {
+    expect(portfolioSentence({ status: "insufficient", obs: 120 })).toBeNull();
   });
 });

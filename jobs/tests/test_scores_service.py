@@ -153,3 +153,60 @@ def test_scores_every_active_stock(conn: psycopg.Connection[Any]) -> None:
     # A second run replaces the rows.
     assert run(conn, LATEST).written == 4
     assert conn.execute("SELECT count(*) FROM stock_scores").fetchone() == (4,)
+    # Four stocks leave three partners for each: too few.
+    assert {doc["portfolio"]["status"] for doc in s.values()} == {"insufficient"}
+
+
+def test_portfolio_partners(conn: psycopg.Connection[Any]) -> None:
+    seed(conn)
+    extra = [  # id, ticker, cik, market cap, drift, vol
+        (10, "AAA", 1000, 9000.0, 0.0008, 0.012),
+        (11, "BBB", 1100, 8000.0, 0.0006, 0.018),
+        (12, "CCC", 1200, 7000.0, 0.0004, 0.010),
+        (13, "DDD", 1300, 6000.0, 0.0002, 0.025),
+        (14, "MFG.B", 100, 2500.0, 0.0010, 0.010),  # MFG's other share class
+        (15, "NEW", 1500, 9500.0, 0.0010, 0.010),  # listed too recently for the pool
+    ]
+    with conn.transaction():
+        for sid, t, cik, mc, drift, vol in extra:
+            if cik != 100:
+                conn.execute(
+                    "INSERT INTO sec_companies (cik, name, sic_code) VALUES (%s, %s, 3500)",
+                    (cik, t),
+                )
+            conn.execute(
+                "INSERT INTO securities (security_id, ticker, name, sector, is_active, cik,"
+                " first_listed_seen) VALUES (%s,%s,%s,'Industrials',true,%s,%s)",
+                (sid, t, f"{t} Inc.", cik, SESSIONS[0]),
+            )
+            conn.execute(
+                "INSERT INTO key_stats (security_id, market_cap, fundamentals_status)"
+                " VALUES (%s, %s, 'ok')",
+                (sid, mc),
+            )
+            days = SESSIONS[-300:] if t == "NEW" else SESSIONS
+            price = 40.0
+            for d in days:
+                price *= 1 + rng.normal(drift, vol)
+                conn.execute(
+                    "INSERT INTO daily_prices (security_id, session_date, open, high, low,"
+                    " close, volume) VALUES (%s,%s,%s,%s,%s,%s,1000)",
+                    (sid, d, price, price, price, price),
+                )
+    run(conn, LATEST)
+    s = scores(conn)
+    mfg = s["MFG"]["portfolio"]
+    assert mfg["status"] in ("ok", "min_variance")
+    rows = mfg["rows"]
+    assert rows[0]["ticker"] == "MFG" and rows[0]["weight"] >= 0.2
+    partners = [r["ticker"] for r in rows[1:]]
+    assert len(partners) == 4 and len(set(partners)) == 4
+    # Not itself, not its other share class, not a stock with under 700 sessions of returns.
+    assert not {"MFG", "MFG.B", "NEW"} & set(partners)
+    assert abs(sum(r["weight"] for r in rows) - 1) < 0.01
+    assert all(0.05 - 1e-3 <= r["weight"] <= 0.4 + 1e-3 for r in rows[1:])
+    # The pool: the 8 stocks with enough returns, one class of MFG; less MFG itself.
+    assert mfg["obs"] == 756 and mfg["pool"] == 7
+    assert set(mfg["mix"]) == {"ret", "vol", "sharpe"} and len(mfg["frontier"]) == 25
+    # NEW is too young for the pool and to get partners of its own.
+    assert s["NEW"]["portfolio"] == {"status": "insufficient", "obs": 299}

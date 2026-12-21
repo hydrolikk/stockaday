@@ -15,12 +15,14 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import psycopg
 
 from jobs.analytics import metrics as am
 from jobs.analytics.service import _frame
 from jobs.scores import models as sm
+from jobs.scores import portfolio as pf
 from jobs.stats.fundamentals import split_factor
 
 PRICE_DAYS = 1200  # calendar days of prices to load: a bit over three years of sessions
@@ -235,6 +237,43 @@ def percentiles(raw: dict[int, dict[str, float]]) -> dict[int, dict[str, Any]]:
     return out
 
 
+def portfolios(
+    conn: psycopg.Connection[Any],
+    stocks: dict[int, Stock],
+    returns: dict[int, pd.Series],
+    scores: dict[int, dict[str, Any]],
+) -> None:
+    """Adds each stock's "portfolio" (jobs.scores.portfolio) to its doc: the pool of large
+    stocks is built once, on the last three years of S&P 500 sessions."""
+    sessions = [
+        r[0]
+        for r in conn.execute(
+            "SELECT session_date FROM benchmark_prices ORDER BY session_date DESC LIMIT %s",
+            (pf.WINDOW,),
+        ).fetchall()
+    ][::-1]
+    pool = pf.build_pool(
+        returns,
+        sessions,
+        {sid: s.market_cap for sid, s in stocks.items()},
+        {sid: s.ticker for sid, s in stocks.items()},
+        {sid: s.cik for sid, s in stocks.items()},
+    )
+    index = pd.DatetimeIndex(sessions)
+    for sid, doc in scores.items():
+        r = returns.get(sid)
+        if r is None or len(pool.ids) <= pf.PARTNERS:
+            doc["portfolio"] = {"status": "insufficient", "obs": 0 if r is None else len(r)}
+            continue
+        s = stocks[sid]
+        try:
+            doc["portfolio"] = pf.partners(
+                sid, s.ticker, s.cik, r.reindex(index).to_numpy(float), pool
+            )
+        except np.linalg.LinAlgError:
+            doc["portfolio"] = {"status": "insufficient", "obs": int(r.reindex(index).count())}
+
+
 def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
     started = time.monotonic()
     result = ScoresResult()
@@ -271,6 +310,7 @@ def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
 
     scores: dict[int, dict[str, Any]] = {}
     raw: dict[int, dict[str, float]] = {}
+    returns: dict[int, pd.Series] = {}
     price_groups = {int(str(k)): g for k, g in prices.groupby("id", sort=False)}
     for sid, s in stocks.items():
         doc: dict[str, Any] = {"as_of": latest.isoformat()}
@@ -280,6 +320,7 @@ def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
             close = pd.Series(g["close"].to_numpy(float), index=pd.DatetimeIndex(g["d"]))
             tr = am.total_return_index(close, divs.get(sid, empty))
             r = am.simple_returns(tr)
+            returns[sid] = r
             doc["risk"] = sm.market_risk(r)
             mom = sm.momentum(tr)
             if mom is not None:
@@ -298,7 +339,9 @@ def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
     ranked = percentiles(raw)
     for sid, doc in scores.items():
         doc["factors"] = ranked.get(sid) or {f: {"status": "missing"} for f in FACTORS}
-        for key in ("altman", "piotroski", "beneish", "risk", "dcf", "trend"):
+    portfolios(conn, stocks, returns, scores)
+    for doc in scores.values():
+        for key in ("altman", "piotroski", "beneish", "risk", "dcf", "trend", "portfolio"):
             result.status[key][doc.get(key, {}).get("status", "missing")] += 1
 
     with conn.transaction():

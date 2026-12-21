@@ -48,3 +48,29 @@
   background: var(--text-primary); color: var(--surface-1); min-height: 44px;
   display: inline-flex; align-items: center;
 }
+
+.balance {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 12px 24px;
+  align-items: start; margin-bottom: 8px;
+}
+@media (max-width: 760px) { .balance { grid-template-columns: minmax(0, 1fr); } }
+.frontier { margin: 0; }
+.frontier svg { width: 100%; height: auto; display: block; }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+.zero { stroke: var(--text-muted); stroke-width: 1; }
+.tick { fill: var(--text-muted); font-size: 10px; }
+.axis { fill: var(--text-secondary); font-size: 11px; }
+.curve { fill: none; stroke: var(--text-muted); stroke-width: 2; stroke-dasharray: 4 3; }
+.pointLabel { fill: var(--text-primary); font-size: 11px; font-weight: 600; }
+.partner circle { fill: var(--text-muted); stroke: var(--surface-1); stroke-width: 2; }
+.self circle { fill: var(--series-2); stroke: var(--surface-1); stroke-width: 2; }
+.mix rect { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; }
+.legend {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.78rem; color: var(--text-secondary);
+  margin-top: 4px;
+}
+.legend i { display: inline-block; vertical-align: middle; margin-right: 4px; }
+.keyMix { width: 9px; height: 9px; background: var(--series-1); transform: rotate(45deg); border-radius: 1px; }
+.keySelf { width: 10px; height: 10px; border-radius: 50%; background: var(--series-2); }
+.keyPartner { width: 9px; height: 9px; border-radius: 50%; background: var(--text-muted); }
+.keyCurve { width: 16px; border-top: 2px dashed var(--text-muted); }

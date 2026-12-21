@@ -431,6 +431,41 @@ export default function About() {
             more than 2 points above or below the average of the earlier years.
           </p>
         </Section>
+
+        <Section id="balance" title="15. Stocks that would have balanced it">
+          <p>
+            Modern portfolio theory (Markowitz, &ldquo;Portfolio Selection&rdquo;, 1952) says that
+            stocks which do not move together reduce each other&apos;s swings: a mix can be calmer
+            than any of its parts for the same return. Among all the mixes, the one with the
+            highest Sharpe ratio (Sharpe, 1966) gives the most return above cash per unit of
+            volatility:
+          </p>
+          <F>Sharpe = (return − 4.3%) / volatility, yearly</F>
+          <p>
+            For each stock, the job looks at the last 756 sessions (about 3 years; at least 500
+            for the stock) and at the 300 largest stocks we follow by market value that have
+            returns on at least 700 of those sessions, keeping one share class per company. It
+            looks for the mix with the highest expected Sharpe ratio, holding the stock at 20% or
+            more and no other stock above 40%, keeps the four partners with the largest weights,
+            then solves again for those five, with each partner at 5% or more.
+          </p>
+          <p>
+            Fed raw history, an optimizer piles into whatever happened to rise the most. Two
+            published corrections damp this. The covariances are shrunk toward a common variance
+            (Ledoit and Wolf, 2004), and each stock&apos;s average return is pulled toward the
+            return of the lowest-volatility mix, more so when the averages are noisy (Jorion&apos;s
+            Bayes-Stein estimator, 1986). When no mix is expected to beat cash, the weights are
+            the ones with the lowest volatility instead.
+          </p>
+          <p>
+            The card then shows what that mix actually did over the same years, rebalanced daily,
+            next to the stock alone. Because the weights were chosen knowing those years, the mix
+            looks better than anyone could have done in real time. The dashed curve is the
+            efficient frontier of the five stocks: the lowest volatility for each return, short
+            sales allowed (Merton, 1972). It is a measure of past diversification, not advice to
+            buy any of these stocks.
+          </p>
+        </Section>
       </main>
       <SiteFooter />
     </>
