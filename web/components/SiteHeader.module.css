@@ -1,74 +1,104 @@
 .header { background: var(--surface-1); border-bottom: 1px solid var(--border); position: relative; z-index: 20; }
-.inner { display: flex; align-items: center; min-height: 56px; gap: 8px 20px; flex-wrap: nowrap; }
-.brand { font-weight: 700; color: var(--text-primary); text-decoration: none; letter-spacing: -0.01em; }
-.logo { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.mark { flex: none; filter: var(--logo-glow, none); }
-.nav { font-size: 0.9rem; display: flex; align-items: center; gap: 6px 16px; flex-wrap: nowrap; white-space: nowrap; }
-.nav a { color: var(--text-secondary); text-decoration: none; }
-.nav a:hover { color: var(--text-primary); text-decoration: underline; }
-.nav a.upgrade { color: var(--text-primary); font-weight: 600; }
-.short { display: none; }
-.nav a.board { display: inline-flex; align-items: center; }
-.boardIcon { display: none; flex: none; }
-.auth { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
-.nav a.signUp {
-  color: var(--surface-1); background: var(--text-primary); padding: 6px 12px; border-radius: 8px;
-  font-weight: 600;
-}
-.nav a.signUp:hover { color: var(--surface-1); text-decoration: none; opacity: 0.9; }
-.search { margin-left: auto; flex: 0 1 360px; min-width: 200px; display: flex; justify-content: flex-end; }
-.nav:last-child { margin-left: auto; }
 
-/* When the row doesn't fit, HeaderFit hides things in this order (data-hide). The search
-   box shrinks first, down to 200 px. */
-.inner[data-hide~="label"] [data-theme-label] { display: none; }
-.inner[data-hide~="board"] .boardText { display: none; }
-.inner[data-hide~="board"] .boardIcon { display: block; }
-.inner[data-hide~="name"] .name { display: none; }
-.inner[data-hide~="name"] .mark { width: 34px; height: 34px; }
-.inner[data-hide~="stack"] { flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; }
-.inner[data-hide~="stack"] .nav { margin-left: auto; }
-.inner[data-hide~="stack"] .search { flex: 1 0 100%; margin-left: 0; }
-.inner[data-hide~="stack"] .search > * { max-width: none; }
-/* Before the script runs (first paint), the same steps by window width. */
-@media (max-width: 1100px) { .inner:not([data-hide]) [data-theme-label] { display: none; } }
-@media (max-width: 1000px) {
-  .inner:not([data-hide]) .boardText { display: none; }
-  .inner:not([data-hide]) .boardIcon { display: block; }
+/* The bar: the logo on the left; search, account links and the menu on the right. */
+.bar { display: flex; align-items: center; flex-wrap: wrap; min-height: 60px; gap: 8px 14px; }
+.brand { color: var(--text-primary); text-decoration: none; margin-right: auto; }
+.logo { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.mark { flex: none; width: 32px; height: 32px; filter: var(--logo-glow, none); }
+.name { font-size: 1.55rem; line-height: 1; padding-right: 0.08em; /* room for the italic dot */ }
+.actions { display: flex; align-items: center; gap: 4px 12px; white-space: nowrap; font-size: 0.95rem; }
+.actions a { color: var(--text-secondary); text-decoration: none; }
+.actions a:hover { color: var(--text-primary); text-decoration: underline; }
+.actions a.upgrade { color: var(--text-primary); font-weight: 600; }
+.short { display: none; }
+.auth { display: inline-flex; align-items: center; gap: 12px; }
+.actions a.signUp {
+  color: var(--surface-1); background: var(--text-primary); padding: 7px 13px; border-radius: 8px; font-weight: 600;
 }
-@media (max-width: 900px) {
-  .inner:not([data-hide]) .name { display: none; }
-  .inner:not([data-hide]) .mark { width: 34px; height: 34px; }
+.actions a.signUp:hover { color: var(--surface-1); text-decoration: none; opacity: 0.9; }
+
+.iconButton {
+  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
+  padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-primary); cursor: pointer;
 }
+.iconButton:hover { background: var(--surface-0); }
+.iconButton:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+
+/* Members' search: in the bar on wide screens, behind the magnifier on phones. */
+.search { flex: 0 1 340px; min-width: 200px; display: flex; justify-content: flex-end; }
+.searchButton { display: none; }
+
+/* The menu: a panel under the bar, at its right edge. */
+.menuBox { position: relative; display: inline-flex; margin-right: -8px; }
+.panel {
+  position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; width: 240px;
+  display: grid; gap: 2px; padding: 6px; background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+  white-space: normal;
+}
+.panel > a {
+  display: flex; align-items: center; min-height: 40px; padding: 8px 10px; border-radius: 6px;
+  color: var(--text-primary); text-decoration: none; font-size: 0.95rem;
+}
+.panel > a:hover { background: var(--surface-0); color: var(--text-primary); text-decoration: none; }
+.panelLabel {
+  margin: 6px 0 0; padding: 8px 10px 4px; border-top: 1px solid var(--border);
+  font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted);
+}
+.panel > .panelLabel:first-child { border-top: 0; margin-top: 0; }
+
+/* The tab strip: one row that scrolls sideways when it doesn't fit, without a scroll bar. */
+.tabs { border-top: 1px solid var(--border); }
+.scroller {
+  display: flex; gap: 28px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.scroller::-webkit-scrollbar { display: none; }
+.scroller[data-fade="right"] { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.scroller[data-fade="left"] { mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.scroller[data-fade="both"] {
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+}
+.tab {
+  position: relative; flex: none; padding: 12px 2px 13px; white-space: nowrap; font-size: 1rem;
+  color: var(--text-secondary); text-decoration: none;
+}
+.tab:hover { color: var(--text-primary); text-decoration: none; }
+.tab[aria-current="page"] { color: var(--text-primary); font-weight: 700; }
+.tab[aria-current="page"]::after {
+  content: ""; position: absolute; left: -6px; right: -6px; bottom: 0; height: 4px; border-radius: 2px 2px 0 0;
+  background: var(--logo-yellow);
+}
+.tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 4px; }
+
 @media (max-width: 760px) {
-  .inner:not([data-hide]):has(.search) { flex-wrap: wrap; }
-  .inner:not([data-hide]) .search { flex: 1 0 100%; margin-left: 0; }
+  .searchButton { display: inline-flex; }
+  .search { display: none; }
+  .search[data-open] { display: flex; order: 10; flex: 1 0 100%; min-width: 0; padding-bottom: 10px; }
+  .search[data-open] > * { max-width: none; }
 }
 @media (max-width: 640px) {
-  .inner { padding-top: 10px; padding-bottom: 10px; flex-wrap: nowrap; gap: 8px 12px; }
-  /* Phones: the mark alone, a little bigger, so the links stay on the logo's line.
-     The link keeps its accessible name from aria-label. */
-  .name { display: none; }
+  .bar { min-height: 58px; gap: 8px 10px; }
+  .name { font-size: 1.45rem; }
   .long { display: none; }
   .short { display: inline; }
-  .boardText { display: none; }
-  .boardIcon { display: block; }
-  .mark { width: 34px; height: 34px; }
-  /* No room for every link: the homepage strip links to the market page instead. */
-  .nav a.market { display: none; }
-  .nav { margin-left: auto; gap: 6px 12px; flex-wrap: nowrap; white-space: nowrap; }
-  .inner:has(.search) { flex-wrap: wrap; }
-  .search { flex: 1 0 100%; margin-left: 0; }
-  .search > * { max-width: none; }
+  .tabs { font-size: 1.02rem; }
+  .scroller { gap: 26px; }
 }
-/* Narrow phones (and wide fallback fonts): a little tighter so the links still fit. */
+/* Phones: visitors keep Register in the bar; Log in is the menu's first item. */
+@media (max-width: 480px) {
+  .actions a.signIn { display: none; }
+}
+/* Narrow phones: a smaller wordmark, so the account links still fit beside it. */
 @media (max-width: 400px) {
-  .inner { gap: 8px 10px; padding-left: 10px; padding-right: 10px; }
-  .mark { width: 30px; height: 30px; }
-  .nav { gap: 6px 8px; font-size: 0.85rem; }
-  .nav a.signUp { padding: 6px 10px; }
+  .bar { padding-left: 12px; padding-right: 12px; }
+  .mark { width: 28px; height: 28px; }
+  .logo { gap: 6px; }
+  .name { font-size: 1.25rem; }
+  .actions { gap: 4px 8px; font-size: 0.9rem; }
   .auth { gap: 8px; }
-  .boardIcon { width: 18px; height: 18px; }
+  .actions a.signUp { padding: 6px 10px; }
+  .scroller { gap: 22px; padding-left: 12px; padding-right: 12px; }
 }
 /* A signed-in user who is suspended, or was signed out everywhere (SPEC §5.6). */
 .blocked { margin: 0 auto; padding-top: 8px; padding-bottom: 8px; font-size: 0.85rem; color: var(--text-secondary); border-top: 1px solid var(--border); }

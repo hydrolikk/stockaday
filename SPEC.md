@@ -439,7 +439,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | `/api/search?q=` | Returns the top 8 matches: the exact ticker, then tickers starting with `q`, then company names containing words that start with `q`. Within each group, active stocks come first, then by average dollar volume. Delisted stocks are included and flagged. Cached for 1 hour. Requires the session cookie (401 otherwise). |
 
 ### 5.3 `StockPage` components, top to bottom
-1. **`SiteHeader`:** site name, `SearchBox` and links (Market, Blog, ...).
+1. **`SiteHeader`:** the logo, `SearchBox` (members), account links and the menu, then the tab strip (§5.4).
    - The search box queries `/api/search` 200 ms after you stop typing.
    - Results can be chosen with the keyboard (arrow keys and Enter) and show "Delisted" badges.
 2. **`StockHeader`:**
@@ -484,8 +484,9 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 10. **`SiteFooter`:** the attributions and disclaimer from §2.6.
 
 ### 5.4 Design
-- **Logo** ("candle sunrise"): red candlesticks rising toward a yellow sun on the horizon, next to the name "Stock A Day" with a red A. It replaces the text name at the top left and links to today's stock (`/`). Its colours follow the theme (`--logo-red`, `--logo-yellow`; deeper on Light, with a soft glow on Miami). The browser-tab icon (`app/icon.svg`, `favicon.ico`) and the home-screen icon (`apple-icon.png`, on anthracite) use the same drawing.
-- A clean, neutral layout with three colour themes, picked from a button in the header and kept in the browser (`localStorage`): **Dark** (the default for everyone), **Light**, and **Miami** (anthracite surfaces with neon red headings and price line and neon yellow links and accents, brighter cousins of midnight cherry #430107 and amber yellow #FECD00). Every text and chart colour keeps at least 4.5:1 contrast on its theme's surfaces.
+- **Logo** ("candle sunrise"): red candlesticks rising toward a yellow sun on the horizon, next to the wordmark "stockaday." in heavy italic, the "a" between "stock" and "day" in the logo's red and the full stop in its yellow (`Logo` in `web/components/LogoMark.tsx`). It sits at the top left and links to today's stock (`/`). Page titles and text keep the name "Stock A Day". Its colours follow the theme (`--logo-red`, `--logo-yellow`; deeper on Light, with a soft glow on Miami). The browser-tab icon (`app/icon.svg`, `favicon.ico`) and the home-screen icon (`apple-icon.png`, on anthracite) use the same drawing.
+- **Header** (`web/components/SiteHeader.tsx`): a bar with the logo on the left and, on the right, the search box (members; on screens of 760 px or less a magnifier opens it on its own row under the bar), "Unlock every stock" (signed-in non-members; "Unlock all" on phones) or Register and Log in (visitors; at 480 px or less only Register, as Log in heads the menu), and a menu button. The menu opens a panel under the bar: Account, or Log in and Register; Admin (admins); Membership (non-members); About; and the colour themes. Escape, a click outside, a link or a new page closes it. Under the bar, the **tab strip** (`HeaderTabs.tsx`, rules in `web/lib/tabs.ts`): Today, Archive (`/past-picks`, members), Watchlist (members), Leaderboard (accounts on), Market, Blog and Lifestyle (not on the demo). It is one row that scrolls sideways when the tabs don't fit, never the page, fading at the edge that has more; the current page's tab is bold with a yellow bar under it and is scrolled into view. A tab is current on its page and the pages under it; player profiles are under Leaderboard; stock pages have none.
+- A clean, neutral layout with three colour themes, picked in the header's menu and kept in the browser (`localStorage`): **Dark** (the default for everyone), **Light**, and **Miami** (anthracite surfaces with neon red headings and price line and neon yellow links and accents, brighter cousins of midnight cherry #430107 and amber yellow #FECD00). Every text and chart colour keeps at least 4.5:1 contrast on its theme's surfaces.
 - Readable at a 360 px width.
 - Numbers use tabular figures (all digits equal width) and compact formatting ($312.4B, 12.3M).
 - Charts follow the `dataviz` skill conventions.
@@ -881,7 +882,7 @@ Registered users call the stock of the day twice: will it close higher or lower 
 ### 5.12 Watchlist and comparator
 
 - **Members only.** `/watchlist` (noindex) sends a visitor to log in and shows a free account the
-  paywall. The header has a Watchlist link (a star when the row is short of room), and every stock
+  paywall. The header has a Watchlist tab, and every stock
   page, the homepage included, has an "Add to watchlist" / "On your watchlist" button, for members.
 - **Watchlist.** Up to 50 stocks (`MAX_WATCH`), oldest first: ticker, name, sector, last close,
   1-day change, a Compare box and Remove. A search box adds a stock (choosing a result adds it, it
@@ -925,7 +926,7 @@ research than the site gives. No ad network and no exit pages.
 
 ### 5.14 The market page
 `/market` (`web/app/market/page.tsx`), for every reader, rendered per request from `market_breadth`
-and `sector_index` through `web_ro`. Linked as "Market" in the header (not on phones, where the links would not fit on one line); the homepage shows the latest
+and `sector_index` through `web_ro`. A Market tab in the header; the homepage also shows the latest
 breadth in one line under the banner ("62% of stocks are above their 200-day average · 41 new highs,
 12 new lows"), linking to it.
 - **Breadth** (§6.9): a sentence on the latest session against 3 months earlier, a line chart of the

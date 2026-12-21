@@ -12,16 +12,16 @@ async function todaysTicker(page: Page): Promise<string> {
   return t!;
 }
 
-/** The header's links sit on the logo's line and nothing spills sideways, down to a 360 px phone. */
+/** The header's links sit on the logo's line and nothing spills sideways, down to a 320 px phone. */
 async function headerFitsOneLine(page: Page) {
-  for (const width of [page.viewportSize()!.width, 360]) {
+  for (const width of [page.viewportSize()!.width, 360, 320]) {
     if (width > 640) continue;
     await page.setViewportSize({ width, height: page.viewportSize()!.height });
-    const [logo, nav] = await Promise.all([
-      page.getByTestId("logo").boundingBox(), page.getByRole("navigation", { name: "Site" }).boundingBox(),
+    const [logo, links] = await Promise.all([
+      page.getByTestId("logo").boundingBox(), page.getByTestId("header-actions").boundingBox(),
     ]);
-    expect(Math.abs(logo!.y + logo!.height / 2 - (nav!.y + nav!.height / 2))).toBeLessThan(8);
-    expect(nav!.x + nav!.width).toBeLessThanOrEqual(width);
+    expect(Math.abs(logo!.y + logo!.height / 2 - (links!.y + links!.height / 2))).toBeLessThan(8);
+    expect(links!.x + links!.width).toBeLessThanOrEqual(width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 }
@@ -31,14 +31,23 @@ test.describe("M13: free visitors", () => {
 
   test("see the stock of the day and nothing else", async ({ page }, info) => {
     const header = page.getByRole("banner");
-    await expect(header.getByRole("link", { name: "Log in" })).toBeVisible();
-    await expect(header.getByRole("link", { name: "Register" })).toBeVisible();
-    await expect(header.getByTestId("auth-links")).toBeVisible();
+    const bar = header.getByTestId("auth-links");
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("link", { name: "Register" })).toBeVisible();
+    // Log in is beside it on wide screens; on phones it is the menu's first item.
+    if (info.project.name === "desktop") {
+      await expect(bar.getByRole("link", { name: "Log in" })).toBeVisible();
+    } else {
+      await expect(bar.getByRole("link", { name: "Log in" })).toBeHidden();
+      await header.getByTestId("menu-button").click();
+      await expect(header.getByTestId("site-menu").getByRole("link").first()).toHaveText("Log in");
+      await page.keyboard.press("Escape");
+    }
     await expect(header.getByRole("link", { name: "Unlock every stock" })).toHaveCount(0);
     await page.screenshot({ path: `e2e/screenshots/header-visitor-${info.project.name}.png` });
     await headerFitsOneLine(page);
     await page.setViewportSize(info.project.use.viewport!);
-    await expect(header.getByRole("link", { name: "Past picks" })).toHaveCount(0);
+    await expect(header.getByRole("link", { name: "Archive" })).toHaveCount(0);
     await expect(page.getByRole("combobox")).toHaveCount(0);
 
     const today = await todaysTicker(page);
@@ -78,10 +87,13 @@ test.describe("M13: members", () => {
   test("a member sees every stock, the search and the past picks", async ({ page }, info) => {
     await login(page, "/stock/KO");
     await expect(page.getByTestId("paywall")).toHaveCount(0);
-    await expect(page.getByRole("banner").getByRole("link", { name: "Past picks" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Archive" })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: "Unlock every stock" })).toHaveCount(0);
     await page.screenshot({ path: `e2e/screenshots/header-member-${info.project.name}.png` });
-    await expect(page.getByRole("banner").getByRole("link", { name: "Admin" })).toHaveCount(0);
+    await page.getByTestId("menu-button").click();
+    await expect(page.getByTestId("site-menu").getByRole("link", { name: "Account" })).toBeVisible();
+    await expect(page.getByTestId("site-menu").getByRole("link", { name: "Admin" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
     expect((await page.request.get("/api/search?q=coca")).status()).toBe(200);
     await page.goto("/account");
     await expect(page.getByTestId("plan")).toHaveText("Member (free access)");
@@ -110,8 +122,11 @@ test.describe("M13: sign up, approval and subscription", () => {
     await expect(page.getByTestId("waitlist")).toBeVisible();
     const header = page.getByRole("banner");
     await expect(header.getByRole("link", { name: "Unlock every stock" })).toBeVisible();
-    await expect(header.getByRole("link", { name: "Account" })).toBeVisible();
     await expect(header.getByTestId("auth-links")).toHaveCount(0);
+    await page.getByTestId("menu-button").click();
+    await expect(page.getByTestId("site-menu").getByRole("link", { name: "Account" })).toBeVisible();
+    await expect(page.getByTestId("site-menu").getByRole("link", { name: "Membership" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await page.goto("/");
     await page.screenshot({ path: `e2e/screenshots/header-free-${info.project.name}.png` });
     await headerFitsOneLine(page);

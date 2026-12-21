@@ -18,14 +18,18 @@ export function LogoMark({ size = 28, className }: { size?: number; className?: 
   );
 }
 
-/** The mark with the name beside it, as the header shows it. */
+/** The mark with the wordmark beside it: "stockaday." in heavy italic, the "a" between "stock"
+ *  and "day" in the logo's red and the full stop in its yellow (SPEC §5.4). */
 export function Logo({ className, markClassName, nameClassName }: {
   className?: string; markClassName?: string; nameClassName?: string;
 }) {
   return (
     <span className={className}>
       <LogoMark className={markClassName} />
-      <span className={nameClassName}>Stock <span style={{ color: "var(--logo-red)" }}>A</span> Day</span>
+      <span className={nameClassName} data-wordmark
+        style={{ fontStyle: "italic", fontWeight: 800, letterSpacing: "-0.03em" }}>
+        stock<span style={{ color: "var(--logo-red)" }}>a</span>day<span style={{ color: "var(--logo-yellow)" }}>.</span>
+      </span>
     </span>
   );
 }
