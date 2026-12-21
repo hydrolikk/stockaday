@@ -19,13 +19,14 @@ export const metadata: Metadata = { title: "Lifestyle · Admin", robots: { index
 const ERRORS: Record<string, string> = {
   title: "Give the item a title.",
   url: "The link must be a full https:// address, or empty.",
+  cover: "The cover must be a full https:// image address, or empty.",
   category: "Unknown category.",
 };
 const FLASH: Record<string, string> = { added: "Item added.", saved: "Saved.", deleted: "Item deleted." };
 
 type Search = { error?: string; added?: string; saved?: string; deleted?: string };
 
-function Fields({ item, idPrefix }: { item?: LifestyleItem; idPrefix: string }) {
+function Fields({ item, idPrefix, category }: { item?: LifestyleItem; idPrefix: string; category: Category }) {
   const f = (name: string) => `${idPrefix}-${name}`;
   return (
     <div className={own.fields}>
@@ -47,6 +48,13 @@ function Fields({ item, idPrefix }: { item?: LifestyleItem; idPrefix: string }) 
         <input id={f("url")} name="url" type="url" className={styles.textInput} defaultValue={item?.url ?? ""} placeholder="https://" />
         <span className={styles.hint}>Paste the plain product or search link. The affiliate ID is added when the page shows it. Without a link the item stays hidden.</span>
       </div>
+      {category === "books" && (
+        <div className={`${styles.field} ${own.wide}`}>
+          <label htmlFor={f("cover")}>Cover image</label>
+          <input id={f("cover")} name="cover" type="url" className={styles.textInput} defaultValue={item?.coverUrl ?? ""} placeholder="https://" />
+          <span className={styles.hint}>Leave empty to use the Amazon cover of the product in the link. Paste an image address if it is missing or wrong.</span>
+        </div>
+      )}
       <div className={styles.field}>
         <label htmlFor={f("position")}>Order</label>
         <input id={f("position")} name="position" type="number" min={0} max={9999} className={styles.textInput} defaultValue={item?.position ?? 0} />
@@ -99,7 +107,7 @@ export default async function LifestyleAdmin({ searchParams }: { searchParams: P
                     </summary>
                     <form action={saveItem} className={own.form}>
                       <input type="hidden" name="id" value={i.id} />
-                      <Fields item={i} idPrefix={`i${i.id}`} />
+                      <Fields item={i} idPrefix={`i${i.id}`} category={c} />
                       <div className={styles.actionsRow}>
                         <button type="submit" className={styles.primary}>Save</button>
                       </div>
@@ -116,7 +124,7 @@ export default async function LifestyleAdmin({ searchParams }: { searchParams: P
               <summary>Add to {CATEGORY_LABELS[c].title.toLowerCase()}</summary>
               <form action={addItem}>
                 <input type="hidden" name="category" value={c} />
-                <Fields idPrefix={`new-${c}`} />
+                <Fields idPrefix={`new-${c}`} category={c} />
                 <button type="submit" className={styles.primary}>Add</button>
               </form>
             </details>

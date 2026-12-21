@@ -402,7 +402,13 @@ INSERT INTO blog_posts (slug, title, summary, body, status, week_start, week_end
 -- show one destination so every group appears.
 INSERT INTO lifestyle_items (category, title, subtitle, note, url, position) VALUES
   ('books', 'The Intelligent Investor', 'Benjamin Graham', 'The classic on value investing.',
-   'https://www.amazon.com/s?k=the+intelligent+investor', 1);
+   'https://www.amazon.com/s?k=the+intelligent+investor', 1),
+  -- Fake ASINs: the e2e tests answer Amazon's image server themselves (lifestyle.spec.ts).
+  ('books', 'Example Book Two', 'A. Writer', 'A cover from the link.', 'https://www.amazon.com/Example-Two/dp/0000000002/ref=sr_1_1', 2),
+  ('books', 'Example Book Three', 'B. Writer', 'A cover from the link.', 'https://www.amazon.com/dp/B000000003/?k=x', 3),
+  ('books', 'Example Book Four', 'C. Writer', 'Amazon has no cover for it.', 'https://www.amazon.com/dp/B000000004', 4),
+  ('books', 'Example Book Five', 'D. Writer', 'A cover from the link.', 'https://www.amazon.com/gp/product/0000000005', 5),
+  ('books', 'Example Book Six', 'E. Writer', 'A cover from the link.', 'https://www.amazon.com/dp/0000000006', 6);
 UPDATE lifestyle_items SET visible = true, url = 'https://flights.booking.com/' WHERE category = 'flights' AND title = 'New York';
 
 -- Robot players (SPEC §5.11): one robot with a vote on the pick whose week is still open, so it
