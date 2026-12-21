@@ -420,3 +420,27 @@ INSERT INTO app_users (user_id, email, name, approved, nickname, is_bot, bot_vot
   ('bot:001', 'bot-001@bots.invalid', 'Tin Oracle', false, 'Tin Oracle', true, 0.6, 'random',
    '2026-11-06 12:00+00');
 INSERT INTO pick_votes (user_id, pick_date, direction) VALUES ('bot:001', '2026-12-10', 'up');
+
+-- Insider trades (SPEC §6.8): fake Form 4 reports for KO, with made-up names, dated relative to
+-- today so they stay inside the 12-month window.
+INSERT INTO insider_filings (accession_no, cik, accepted_at, document, fetched_at) VALUES
+  ('0000021344-26-800001', 21344, now() - interval '20 days', 'form4.xml', now()),
+  ('0000021344-26-800002', 21344, now() - interval '45 days', 'form4.xml', now()),
+  ('0000021344-26-800003', 21344, now() - interval '90 days', 'form4.xml', now()),
+  ('0000021344-26-800004', 21344, now() - interval '150 days', 'form4.xml', now()),
+  ('0000021344-26-800005', 21344, now() - interval '200 days', 'form4.xml', now()),
+  ('0000021344-26-800006', 21344, now() - interval '260 days', 'form4.xml', now());
+INSERT INTO insider_trades (accession_no, seq, cik, owner_name, owner_role, trade_date, code, shares,
+                            price, shares_after, planned, after_exercise) VALUES
+  ('0000021344-26-800001', 1, 21344, 'EXAMPLE JANE Q', 'Director', current_date - 21, 'P',
+   5000, 61.20, 25000, false, false),
+  ('0000021344-26-800002', 1, 21344, 'SAMPLE ROBERT T', 'EVP and CFO', current_date - 46, 'S',
+   40000, 63.80, 120000, true, false),
+  ('0000021344-26-800003', 1, 21344, 'PLACEHOLDER ANA', 'President and COO', current_date - 91,
+   'S', 150000, 62.10, 310000, false, true),
+  ('0000021344-26-800004', 1, 21344, 'SAMPLE ROBERT T', 'EVP and CFO', current_date - 151, 'S',
+   40000, 60.40, 160000, true, false),
+  ('0000021344-26-800005', 1, 21344, 'DEMO HOLDINGS LLC', '10% owner', current_date - 201, 'P',
+   20000, 58.75, 900000, false, false),
+  ('0000021344-26-800006', 1, 21344, 'FICTIVE MARK', 'SVP, General Counsel', current_date - 261,
+   'S', 12000, 59.90, 48000, false, false);

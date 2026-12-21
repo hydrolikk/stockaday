@@ -3,6 +3,7 @@ import { AnalyticsSection } from "@/components/AnalyticsSection";
 import { Correlations } from "@/components/Correlations";
 import { peerIds } from "@/lib/correlation";
 import { EventLinks } from "@/components/EventLinks";
+import { InsiderTrades } from "@/components/InsiderTrades";
 import { KeyStats } from "@/components/KeyStats";
 import { PriceChart } from "@/components/PriceChart";
 import { RiskOutlook, RiskOutlookLocked } from "@/components/RiskOutlook";
@@ -11,7 +12,7 @@ import { StockHeader } from "@/components/StockHeader";
 import { StockSummary } from "@/components/StockSummary";
 import {
   type Stock, getAnalytics, getClassification, getFilingEvents, getFundamentals, getKeyStats,
-  getNewsEvents, getPeerNames, getPriceHistory, getScores, getStatements, getSummary,
+  getInsiderTrades, getNewsEvents, getPeerNames, getPriceHistory, getScores, getStatements, getSummary,
 } from "@/lib/stocks";
 import type { SponsorCard } from "@/lib/sponsors";
 
@@ -27,12 +28,13 @@ export async function StockView({ stock, premium, belowHeader, headerAction, spo
 }) {
   const [
     stats, history, fundamentals, filings, news, analytics, statements, summary, classification,
-    scores,
+    scores, insiders,
   ] = await Promise.all([
     getKeyStats(stock.id), getPriceHistory(stock.id), getFundamentals(stock.id),
     getFilingEvents(stock.cik), getNewsEvents(stock.id),
     getAnalytics(stock.id), getStatements(stock.cik), getSummary(stock.id),
     getClassification(stock.id, stock.cik), premium ? getScores(stock.id) : null,
+    getInsiderTrades(stock.cik),
   ]);
   const events = [...filings, ...news];
   const correlation = analytics?.metrics.correlation;
@@ -57,6 +59,10 @@ export async function StockView({ stock, premium, belowHeader, headerAction, spo
       />
       {premium ? <RiskOutlook scores={scores} /> : <RiskOutlookLocked />}
       <Correlations ticker={stock.ticker} metrics={correlation} names={peerNames} />
+      <InsiderTrades
+        trades={insiders} cik={stock.cik}
+        foreign={fundamentals?.status === "foreign_filer"}
+      />
       <EventLinks events={events} />
       <Sponsor card={sponsor} />
     </>

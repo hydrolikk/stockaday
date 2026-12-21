@@ -1,4 +1,4 @@
-# The nightly data update (SPEC §4): universe, prices, pick, SEC, news, stats, analytics,
+# The nightly data update (SPEC §4): universe, prices, pick, votes, SEC, insiders, news, stats, analytics,
 # revalidate, health. Runs against Neon with the read/write role. A failed step fails the run,
 # and GitHub emails whoever last edited this schedule.
 name: Nightly

@@ -53,6 +53,7 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"  new filings          {result.new_filings:>6}  (earnings releases {result.new_earnings})"
     )
+    print(f"  new Form 4s listed   {result.new_form4:>6}  (read by jobs.insiders)")
     print(f"  older history pages  {result.older_pages:>6}")
     print(f"  companyfacts fetched {result.facts_fetched:>6}  ({result.facts_rows} facts)")
     print(

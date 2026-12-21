@@ -289,6 +289,34 @@ export default function About() {
           </ul>
           <p>A correlation describes the past year only and says nothing about cause.</p>
         </Section>
+        <Section id="insiders" title="Insider trades">
+          <p>
+            Officers, directors and owners of more than 10% of a US company must report each
+            trade in its shares to the SEC on Form 4, within two business days. Every night we
+            read the Form 4 reports filed in the last 12 months for the companies we follow,
+            from SEC EDGAR, and show them as filed, names included (last name first).
+          </p>
+          <ul>
+            <li>Only open-market <b>purchases</b> (code P) and <b>sales</b> (code S) are kept.
+              Grants, option exercises, gifts, tax withholding and conversions are left out:
+              they are not decisions to buy or sell at the market price.</li>
+            <li><b>Value</b> is shares × the price reported on the form; when a form reports
+              several fills, each is a row.</li>
+            <li><b>Planned</b>: the insider says the sale was made under a Rule 10b5-1 plan,
+              set up months in advance, so its timing was not chosen at the time.</li>
+            <li><b>After option exercise</b>: the same report exercised options, which is how many
+              executives turn their option pay into cash.</li>
+            <li>A report about another company (an insider of KO filing about a fund, say) is
+              skipped. Companies that file as foreign issuers (20-F, 40-F) are exempt from Form 4.</li>
+          </ul>
+          <p>
+            Insiders sell for many reasons: taxes, a house, spreading their wealth. Purchases with
+            their own money are rarer, and studies find them more informative than sales
+            (Lakonishok and Lee, 2001), especially the ones that break an insider&apos;s routine
+            (Cohen, Malloy and Pomorski, 2012). This is a record of what was reported, not a
+            signal to trade.
+          </p>
+        </Section>
         <Section id="risk-outlook" title="Risk and outlook (members)">
           <p>
             Members see a further section on each stock page, computed every Sunday from the
@@ -444,7 +472,7 @@ export default function About() {
           </p>
         </Section>
 
-        <Section id="beta-path" title="16. Market sensitivity over time">
+        <Section id="beta-path" title="15. Market sensitivity over time">
           <p>
             Beta measures how much the stock moved with the S&amp;P 500 (see Volatility and beta
             above), but one number over three years hides change. Here beta may drift each day,
@@ -461,7 +489,7 @@ export default function About() {
           </p>
         </Section>
 
-        <Section id="moves" title="17. Daily moves">
+        <Section id="moves" title="16. Daily moves">
           <p>
             The daily total returns of the last 756 sessions (at least 500), in 25 bins over ±4
             standard deviations from their mean (days beyond go into the end bins), next to the
@@ -476,7 +504,7 @@ export default function About() {
           </p>
         </Section>
 
-        <Section id="balance" title="15. Stocks that would have balanced it">
+        <Section id="balance" title="17. Stocks that would have balanced it">
           <p>
             Modern portfolio theory (Markowitz, &ldquo;Portfolio Selection&rdquo;, 1952) says that
             stocks which do not move together reduce each other&apos;s swings: a mix can be calmer

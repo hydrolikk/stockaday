@@ -5,6 +5,7 @@ import type { ChartEvent } from "@/lib/events";
 import type { Fundamentals, FundamentalsStatus } from "@/lib/fundamentals";
 import type { Point } from "@/lib/ranges";
 import type { ItemSource, StatementRow } from "@/lib/ratios";
+import type { InsiderTrade } from "@/lib/insiders";
 import type { Scores, ScoresDoc } from "@/lib/scores";
 
 export interface Stock {
@@ -289,4 +290,33 @@ export async function getStatements(cik: number | null): Promise<{
     })),
     urls: Object.fromEntries(links.map((l) => [l.accession_no, l.url])),
   };
+}
+
+/**
+ * Open-market purchases and sales reported on Form 4 over the last 12 months (SPEC §6.8),
+ * newest first. Empty when jobs.insiders has not run yet (42P01: the table is missing).
+ */
+export async function getInsiderTrades(cik: number | null): Promise<InsiderTrade[]> {
+  if (cik == null) return [];
+  try {
+    const rows = await sql<{
+      accession_no: string; seq: number; owner_name: string; owner_role: string;
+      trade_date: string; code: "P" | "S"; shares: number; price: number | null;
+      shares_after: number | null; planned: boolean; after_exercise: boolean;
+    }[]>`
+      SELECT accession_no, seq, owner_name, owner_role, trade_date::text AS trade_date, code,
+             shares, price, shares_after, planned, after_exercise
+      FROM insider_trades
+      WHERE cik = ${cik} AND trade_date >= current_date - 365
+      ORDER BY trade_date DESC, accession_no DESC, seq
+      LIMIT 200`;
+    return rows.map((r) => ({
+      accessionNo: r.accession_no, seq: r.seq, ownerName: r.owner_name, ownerRole: r.owner_role,
+      tradeDate: r.trade_date, code: r.code, shares: r.shares, price: r.price,
+      sharesAfter: r.shares_after, planned: r.planned, afterExercise: r.after_exercise,
+    }));
+  } catch (e) {
+    if ((e as { code?: string }).code === "42P01") return [];
+    throw e;
+  }
 }

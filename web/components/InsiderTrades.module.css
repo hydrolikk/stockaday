@@ -1,0 +1,41 @@
+.lead { margin: 0 0 10px; color: var(--text-secondary); font-size: 0.92rem; }
+.fine { margin: 10px 0 0; font-size: 0.8rem; color: var(--text-muted); }
+.scroll { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.table th, .table td {
+  text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top;
+}
+.table th { font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+.num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.date { white-space: nowrap; }
+.name { display: block; font-weight: 600; }
+.role { display: block; font-size: 0.78rem; color: var(--text-muted); }
+.buy, .sell { font-weight: 600; margin-right: 6px; }
+.buy { color: var(--gain); }
+.sell { color: var(--loss); }
+.tag {
+  display: inline-block; margin: 2px 4px 0 0; padding: 0 6px; border-radius: 999px;
+  font-size: 0.72rem; border: 1px solid var(--grid); color: var(--text-secondary);
+  white-space: nowrap;
+}
+.phone { display: none; }
+
+/* Phones: each trade becomes a small card, so nothing hides off to the side. */
+@media (max-width: 600px) {
+  .table thead { display: none; }
+  .table, .table tbody { display: block; }
+  .table tr {
+    display: grid; grid-template-columns: 1fr auto; column-gap: 12px;
+    grid-template-areas: "who when" "what value" "shares link";
+    padding: 8px 0; border-bottom: 1px solid var(--grid);
+  }
+  .table td { border: 0; padding: 1px 0; }
+  .who { grid-area: who; }
+  .when { grid-area: when; text-align: right; color: var(--text-secondary); }
+  .what { grid-area: what; }
+  .value { grid-area: value; font-weight: 600; }
+  .shares { grid-area: shares; text-align: left !important; color: var(--text-secondary); }
+  .link { grid-area: link; justify-self: end; }
+  .price { display: none; }
+  .phone { display: inline; }
+}

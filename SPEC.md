@@ -268,6 +268,11 @@ provider_fundamentals (       -- the price provider's market cap and EPS, for th
 
 analytics_latest (security_id PK, as_of_session date, metrics jsonb, series jsonb)
 stock_scores (security_id PK, as_of_session date, scores jsonb, updated_at timestamptz)  -- §6.7, weekly
+insider_filings (accession_no PK, cik int, accepted_at timestamptz, document text,     -- §6.8, migration 0027
+                 fetched_at timestamptz, error text)  -- Form 4s listed by `sec`, read by `insiders`
+insider_trades (accession_no FK → insider_filings ON DELETE CASCADE, seq smallint, cik int, owner_name text,
+                owner_role text, trade_date date, code char(1) CHECK IN ('P','S'), shares, price, shares_after,
+                planned bool, after_exercise bool, PRIMARY KEY (accession_no, seq))  -- web_ro may SELECT
 sector_index (sector text, session_date date, level double precision, n_constituents smallint,
               PRIMARY KEY (sector, session_date))
 
@@ -326,8 +331,9 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | ~23:00 | `nightly` → `prices` | See §4.1. |
 | after prices | `nightly` → `pick` | Writes tomorrow's (UTC) `stock_of_the_day` row if it is missing. If **today's** row is missing (the run was late), it first writes today's row using the fallback hash, so the stored pick matches what the site displayed. It runs before the slow news step, so the row is stored well before midnight, and the news backfill (featured stocks first) fetches the new pick's headlines the same night. Eligibility depends only on prices. |
 | after pick | `nightly` → `votes` | Scores the up-or-down votes (§5.11) of each pick whose week, or 90 days, are over: writes a `pick_results` row per horizon. Then awards the XP those scores and the streaks earn (`xp_events`) and updates `player_stats`. |
-| after votes | `nightly` → `sec` | Fetches submissions for every active CIK (~8 min at 5 requests/s) and upserts new filings. Fetches companyfacts only for CIKs with a new 10-K, 10-Q, 20-F or 40-F. Refreshes SIC and the foreign-filer flag. |
-| after sec | `nightly` → `news` | Fetches Finnhub news for every active stock from `fetched_through − 2 days` to today (~45 min at 50/min). Spends any remaining minutes on the 1-year backfill, about 300 stocks per night, prioritizing the next featured picks. |
+| after votes | `nightly` → `sec` | Fetches submissions for every active CIK (~8 min at 5 requests/s) and upserts new filings. Fetches companyfacts only for CIKs with a new 10-K, 10-Q, 20-F or 40-F. Refreshes SIC and the foreign-filer flag. Lists the Form 4s of the last 365 days in `insider_filings` (§6.8). |
+| after sec | `nightly` → `insiders` | Reads pending Form 4s, newest first, for up to 20 minutes (§6.8), and deletes those older than 400 days. The first backfill takes a few nights. |
+| after insiders | `nightly` → `news` | Fetches Finnhub news for every active stock from `fetched_through − 2 days` to today (~45 min at 50/min). Spends any remaining minutes on the 1-year backfill, about 300 stocks per night, prioritizing the next featured picks. |
 | after news | `nightly` → `stats` + `financials` + `analytics` | Recomputes `key_stats`, `financial_statements` (M9), `sector_index` and `analytics_latest` for all active stocks. |
 | after analytics | `nightly` → `summary` | Writes the company summary (§6.5) for tomorrow's pick, and today's if it has none: one Claude request each. Does nothing without `ANTHROPIC_API_KEY`. |
 | after summary | `nightly` → `revalidate` + `health` | Asks Vercel to rebuild cached pages and runs the health checks (§4.3). |
@@ -464,12 +470,13 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 6. **`AnalyticsSection`:** cards for metrics 1–5 (§6.3), each with its number, a small chart where useful, and a "How is this calculated?" link to `/about#<metric>`.
    - From M9 it ends with the **`FinancialRatios`** subsection (§6.4): ratio tables over 4 fiscal years with the sector median, the DuPont and leverage cards, and "Show the numbers".
 7. **`Correlations`** ("Stocks that move alike", metric 7, §6.3), below the analytics section: two rows, "All daily moves" and "With the market taken out", each with "Moves most like <ticker>" and "Moves most against <ticker>" side by side (stacked on phones). Each list has up to 10 stocks: ticker linking to its page, company name, a bar for |ρ| and ρ. When every stock in an "against" list has ρ ≥ 0, a line says so ("No stock moved against KO: these are the least related").
-8. **`EventLinks`:** every event that can appear on the chart, newest first.
+8. **`InsiderTrades`** ("Insider trades", §6.8), for every reader: one sentence on the last 12 months' open-market purchases and sales by insiders, then a table (date, insider and role, Bought/Sold with "Planned" and "After option exercise" tags, shares, price, value, a link to the Form 4 on EDGAR), 8 rows then "Show more (N)". Foreign filers and stocks without a CIK get one line instead.
+9. **`EventLinks`:** every event that can appear on the chart, newest first.
    - Events are grouped by calendar year, each under a header with its count that folds and unfolds it. The newest year is open; the years after it open too while fewer than 15 rows show (early January). Older years start folded.
    - A year shows its first 15 rows, then a "Show more (N)" link that reveals the rest of that year.
    - Each row shows date, type (News or the form name), title, source and link.
    - This list is also the accessible alternative to the dots, for keyboard and screen-reader users.
-8. **`SiteFooter`:** the attributions and disclaimer from §2.6.
+10. **`SiteFooter`:** the attributions and disclaimer from §2.6.
 
 ### 5.4 Design
 - **Logo** ("candle sunrise"): red candlesticks rising toward a yellow sun on the horizon, next to the name "Stock A Day" with a red A. It replaces the text name at the top left and links to today's stock (`/`). Its colours follow the theme (`--logo-red`, `--logo-yellow`; deeper on Light, with a soft glow on Miami). The browser-tab icon (`app/icon.svg`, `favicon.ico`) and the home-screen icon (`apple-icon.png`, on anthracite) use the same drawing.
@@ -1196,6 +1203,14 @@ A section on the stock page, after the analytics, for members only. Free visitor
   - **Stocks that would have balanced it** (`jobs/scores/portfolio.py`, numpy only): a Markowitz (1952) max-Sharpe mix of the stock and four partners. Window: the last 756 S&P 500 sessions (the stock needs 500 returns). Pool: the 300 largest active stocks by market cap with at least 700 returns in the window, one share class per CIK, built once per run; the stock and its other classes are left out. Estimates: daily covariance shrunk with Ledoit-Wolf (2004), means shrunk with Jorion's Bayes-Stein (1986), risk-free 4.3%. Long only, weights sum to 1, the stock ≥ 20%, each partner ≤ 40%: solved over the whole pool by projected gradient ascent, the four heaviest partners kept, then solved again with each partner ≥ 5%. When no mix beats cash, the minimum-variance weights instead (`status: min_variance`). Stored: the five rows (weight, past yearly return, volatility, correlation with the stock), the mix's and the stock's past return, volatility and Sharpe (in sample, rebalanced daily), and 25 points of the five stocks' efficient frontier (short sales allowed, closed form). Shown as past diversification with a hindsight caveat, never as a suggestion to buy.
 - **Not advice:** the section shows measurements and what the price implies. No buy or sell rating, score out of 100, price target or forecast. It says so under its title.
 - **Statuses:** financial companies (SIC 6000–6799) get `financial` for Altman, Beneish and the DCF; foreign filers get `foreign` for every statement-based model.
+
+### 6.8 Insider trades (everyone)
+The open-market trades that a company's officers, directors and 10% owners reported on SEC Form 4, shown on every stock page (`InsiderTrades`, §5.3). Public records, shown as filed; `/about#insiders` explains them and `/privacy` mentions them.
+
+- **Listing:** the `sec` job keeps, from each submissions file, the filings with form `4` (not `4/A`) accepted in the last 365 days whose `primaryDocument` is XML, as `insider_filings` rows (`ON CONFLICT DO NOTHING`; `document` is the file name without the XSL folder).
+- **Reading:** `python -m jobs.insiders` (`--limit`, `--max-minutes`) downloads each pending document from `https://www.sec.gov/Archives/edgar/data/<cik>/<accession without dashes>/<document>` through the shared SEC client, newest first, and parses it (`jobs/insiders/parse.py`, ElementTree). A 404 or unparsable XML marks the filing read with its error; other errors leave it pending for the next night. A report whose issuer CIK is not the filer's (an insider of one company filing about another) is marked `other issuer` and stores no trades. Filings older than 400 days are deleted with their trades.
+- **Kept:** non-derivative rows with transaction code `P` (open-market purchase) or `S` (open-market sale) only. Owner: the first reporting owner's name as filed, plus "and N other(s)" when several. Role: the officer title, then Director, 10% owner, Other. `planned`: the 10b5-1 checkbox (`aff10b5One`) or a footnote mentioning 10b5-1. `after_exercise`: a sale in a report that also exercises options (code M or X).
+- **Shown:** the last 365 days for the stock's CIK, newest first (at most 200). The sentence counts distinct insiders and sums shares × price: "In the last 12 months, 2 insiders bought $1.5M of shares; 3 insiders sold $15.0M ($5.0M under pre-arranged plans; $9.3M right after exercising options)." A note says sales have many motives, purchases are rarer and more telling (Lakonishok and Lee 2001; Cohen, Malloy and Pomorski 2012), and that this is not advice.
 
 ---
 
