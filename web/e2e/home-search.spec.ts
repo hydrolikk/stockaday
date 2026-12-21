@@ -91,8 +91,15 @@ test.describe("M5: stock of the day", () => {
   });
 });
 
+/** The header's search box; on a phone, behind the magnifier. */
+async function searchBox(page: Page) {
+  const button = page.getByTestId("search-button");
+  if (await button.isVisible() && (await button.getAttribute("aria-expanded")) === "false") await button.click();
+  return page.getByRole("banner").getByRole("combobox", { name: "Search stocks" });
+}
+
 async function search(page: Page, q: string) {
-  const box = page.getByRole("banner").getByRole("combobox", { name: "Search stocks" });
+  const box = await searchBox(page);
   await box.fill(q);
   const options = page.getByRole("banner").getByRole("option");
   await expect(options.first()).toBeVisible();
@@ -123,7 +130,8 @@ test.describe("M5: search", () => {
     await expect(box).toHaveAttribute("aria-activedescendant", (await options.nth(1).getAttribute("id"))!);
     await box.press("Enter");
     await expect(page).toHaveURL(/\/stock\/BRK\.A$/);
-    await expect(box).toHaveValue("");
+    // Emptied (on a phone, also closed again).
+    await expect(page.getByTestId("header-search").locator("input")).toHaveValue("");
   });
 
   test("delisted stocks are found and flagged", async ({ page }) => {
@@ -136,7 +144,7 @@ test.describe("M5: search", () => {
   });
 
   test("no match and Escape", async ({ page }) => {
-    const box = page.getByRole("banner").getByRole("combobox");
+    const box = await searchBox(page);
     await box.fill("zzzzqq");
     await expect(page.getByRole("banner").getByText("No NYSE stock matches “zzzzqq”.")).toBeVisible();
     await box.press("Escape");

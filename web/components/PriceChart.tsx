@@ -187,7 +187,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
       volumeColors.current = { bar: cssVar("--volume-bar"), spike: cssVar("--volume-spike") };
       setThemeTick((n) => n + 1);
     };
-    window.addEventListener(THEME_EVENT, onTheme); // the header's theme picker (lib/theme.ts)
+    window.addEventListener(THEME_EVENT, onTheme); // the theme choices in the header's menu (lib/theme.ts)
     chart.current = c;
     volume.current = v;
     return () => {

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { login } from "./helpers";
 
-// The logo (SPEC §5.4) replaces the text name at the top left and leads to today's stock.
+// The logo (SPEC §5.4): the mark and the "stockaday." wordmark at the top left, leading to today's stock.
 
 test("the logo leads to today's stock and follows the theme", async ({ page }, info) => {
   await login(page, "/stock/KO");

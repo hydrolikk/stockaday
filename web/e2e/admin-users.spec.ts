@@ -40,7 +40,7 @@ test("an admin renames, titles, signs out, suspends, levels and deletes a user",
   await expect(page.getByTestId("signout-form").getByRole("status")).toHaveText("Signed out everywhere.");
   await them.goto("/leaderboard");
   await expect(them.getByTestId("blocked-notice")).toContainText("signed out on every device");
-  await expect(them.getByTestId("account-link")).toHaveCount(0);
+  await expect(them.getByTestId("auth-links")).toBeVisible();
   await signInAs(them, email);
   await them.goto("/account");
   await expect(them.getByTestId("level-title")).toHaveText("Market Wizard");
@@ -51,7 +51,7 @@ test("an admin renames, titles, signs out, suspends, levels and deletes a user",
   await expect(page.getByTestId("suspended-badge")).toBeVisible();
   await them.goto("/leaderboard");
   await expect(them.getByTestId("blocked-notice")).toContainText("Your account is suspended: spam");
-  await expect(them.getByTestId("account-link")).toHaveCount(0);
+  await expect(them.getByTestId("auth-links")).toBeVisible();
 
   // A level, through an XP adjustment (the user already has 25 XP: Named, an achievement).
   await page.getByTestId("level-form").getByRole("combobox").selectOption("3");
