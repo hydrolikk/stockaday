@@ -52,7 +52,7 @@ def test_run_creates_the_robots_and_votes_once_a_day(conn: psycopg.Connection[An
         "INSERT INTO app_users (user_id, email, nickname) VALUES ('person', 'p@example.com', %s)",
         (roster()[0].name.upper(),),  # a person already has the first robot's name
     )
-    first = run(conn, day)
+    first = run(conn, day, models=False)
     assert first.created == COUNT and not first.pick and first.votes == 0
     assert first.renamed == [roster()[0].name]
     bots = conn.execute(
@@ -61,18 +61,18 @@ def test_run_creates_the_robots_and_votes_once_a_day(conn: psycopg.Connection[An
     assert bots == (COUNT, 1)
 
     _pick(conn, day)
-    second = run(conn, day)
+    second = run(conn, day, models=False)
     assert second.created == 0 and second.pick
     expected = sum(len(choices(b, day)) for b in roster())
     assert second.votes == expected and 50 < second.voted < COUNT
-    assert run(conn, day).votes == 0  # already voted
+    assert run(conn, day, models=False).votes == 0  # already voted
     n = conn.execute("SELECT count(*) FROM pick_votes WHERE user_id LIKE 'bot:%%'").fetchone()
     assert n == (expected,)
 
     # A suspended robot stops voting.
     conn.execute("UPDATE app_users SET suspended_at = now() WHERE user_id = 'bot:001'")
     _pick(conn, day + timedelta(days=1))
-    run(conn, day + timedelta(days=1))
+    run(conn, day + timedelta(days=1), models=False)
     assert conn.execute(
         "SELECT count(*) FROM pick_votes WHERE user_id = 'bot:001' AND pick_date = %s",
         (day + timedelta(days=1),),

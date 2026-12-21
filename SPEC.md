@@ -268,6 +268,8 @@ provider_fundamentals (       -- the price provider's market cap and EPS, for th
 
 analytics_latest (security_id PK, as_of_session date, metrics jsonb, series jsonb)
 stock_scores (security_id PK, as_of_session date, scores jsonb, updated_at timestamptz)  -- §6.7, weekly
+bot_models (name PK, horizon smallint, trained_on date, as_of date, params jsonb,  -- §5.11, weekly,
+            backtest jsonb, updated_at timestamptz)  -- migration 0029; jobs only
 insider_filings (accession_no PK, cik int, accepted_at timestamptz, document text,     -- §6.8, migration 0027
                  fetched_at timestamptz, error text)  -- Form 4s listed by `sec`, read by `insiders`
 insider_trades (accession_no FK → insider_filings ON DELETE CASCADE, seq smallint, cik int, owner_name text,
@@ -793,9 +795,10 @@ Registered users call the stock of the day twice: will it close higher or lower 
   tab (`rel="nofollow noopener"`).
 - **Robot players** (`jobs/bots/`, `python -m jobs.bots [--date]`; migration 0024). To make the
   game look used, 100 robot accounts vote on each day's pick, run by `pick-guard` once today's row
-  exists. They are always labelled: `app_users.is_bot`, and a robot icon ("Robot player: votes at
-  random") next to the name on every leaderboard and on the profile, which also says "Robot player:
-  votes at random on most days."; a note on `/leaderboard` explains them, and so do the terms.
+  exists. They are always labelled: `app_users.is_bot`, and a robot icon ("Robot player") next to
+  the name on every leaderboard and on the profile, which also says "Robot player: an automated
+  account."; a note on `/leaderboard` explains them, and so do the terms. Nothing says how a robot
+  votes.
   Otherwise they are players like any other: they rank, can top a board, earn XP and achievements,
   and their votes count in the crowd's totals and for Contrarian. Each has a fixed chance of voting
   on a given day (`bot_vote_chance`, evenly from 19 in 20 down to 5 in 20) and a style
@@ -806,6 +809,51 @@ Registered users call the stock of the day twice: will it close higher or lower 
   `bot-NNN@bots.invalid` addresses; robots cannot sign in. Suspending a robot in the database stops
   it voting. Robots can't be invited to private leaderboards, and the admin lists and counts them
   apart from accounts.
+- **Model robots** (`bot:101`–`bot:110`, `bot_style = 'model'`, `bot_vote_chance = 1`; migration
+  0029). Ten more robots vote every day on both horizons. Each specializes in one: its call there
+  comes from a model; on the other it flips a coin. Five specialize in the week, five in 90 days:
+  | Robot | Model (`jobs/bots/models.py`) | Inputs |
+  |---|---|---|
+  | Delta Hawk | `rebound_7` | the last 5 sessions' move over its volatility |
+  | Gamma Owl | `snapback_7` | the last day's move, the week's move against the S&P 500, the S&P 500's week |
+  | Sigma Fox | `kalman_7` | the price's distance from its Kalman level, and the Kalman slope |
+  | Vector Lynx | `montecarlo_7` | 2,000 bootstrapped 5-session paths |
+  | Tensor Wolf | `ensemble_7` | all eleven features |
+  | Alpha Bison | `momentum_90` | the return from 12 months to 1 month ago |
+  | Omega Tortoise | `trend_90` | distance from the 200-day average and the 52-week high, Kalman slope |
+  | Theta Elk | `reversal_90` | the month's move over its volatility, the volatility |
+  | Kappa Heron | `montecarlo_90` | 2,000 bootstrapped 62-session paths |
+  | Lambda Moose | `ensemble_90` | all eleven features |
+  - **Features** (`jobs/bots/features.py`), from split-adjusted closes up to the last session before
+    the pick date (what a player sees when voting opens), on the `^GSPC` calendar: z1, z5, z21 (the
+    last 1, 5 and 21 sessions' log move over the 63-session daily volatility × √n), rel5 (the
+    stock's 5-session move minus the S&P 500's, same scale), mkt5 (the S&P 500's 5 sessions over its
+    own volatility), mom (log close 21 sessions ago over 252 sessions ago, clipped to ±2), high (log
+    distance below the 252-session closing high), ma200 (log distance from the 200-day average),
+    vol (log yearly volatility), kdev and kslope (a local-linear-trend Kalman filter on the log
+    price, noises 0.05 and 0.0005 against 1 for the observation, in units of daily variance:
+    the price's distance from the filtered level over daily volatility, and the slope over a month
+    over monthly volatility). A stock needs 260 sessions; with fewer, a logistic model sees the
+    average stock (its intercept).
+  - **Logistic models:** P(up) = 1 / (1 + e^−(b₀ + b·z)) on standardized features, fitted by Newton's
+    method with a ridge penalty of 5 on b (not b₀). b₀ carries the market's upward drift, so a weak
+    signal leaves the call at up: over 2021–2026, "always up" was right in about 52% of weeks and 53%
+    of 90-day windows, more than any one signal alone.
+  - **Monte Carlo models:** the last 252 daily log returns, winsorized at median ± 5 × 1.4826 MAD,
+    demeaned and resampled with replacement into 2,000 paths of 5 or 62 sessions (seeded by model,
+    pick date and stock), plus a drift: the stock's mean return shrunk toward the market's long-run
+    mean with weight 0.0005² / (0.0005² + var(r)/n). P(up) is the share of paths that end higher.
+  - **Call:** up when P(up) ≥ 0.5, else down; the other horizon is a seeded coin flip.
+  - **Training** (`python -m jobs.bots --train`, in the `Weekly` workflow after `scores`): every
+    stock with prices, delisted ones included, one row every 5 sessions; the outcome is the vote's
+    own (§5.11 scoring windows; flat left out). Each logistic model is fitted on every known
+    outcome. A walk-forward backtest over the last 4 blocks of 126 sessions fits each block only on
+    outcomes known before it starts (Monte Carlo: 1,500 rows a block, 500 paths), and reports
+    accuracy, "always up" on the same rows, and the share of up calls. Stored in `bot_models`
+    (`params`, `backtest`), printed by the job and kept in `job_runs.stats`. If no model is stored
+    yet, the daily run trains first. About 10 seconds and 1 GB. If the models fail, the other
+    robots still vote, the model robots sit the day out, and the step fails (run `partial`) so the
+    failure shows; it runs last in `pick-guard`.
 - **Private leaderboards** (for streamers and friends; `web/lib/privateBoards.ts`, rules in
   `web/lib/boardRules.ts`). Any signed-in player may create one (at most one each) from
   "Private leaderboards" on `/account`: a name of 3–40 letters, digits, spaces and `' . ! & - _`,

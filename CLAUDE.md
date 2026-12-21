@@ -43,6 +43,7 @@ uv run --project jobs python -m jobs.blog               # weekly blog draft (Sun
 uv run --project jobs python -m jobs.pick              # today's row if missing, then tomorrow's
 uv run --project jobs python -m jobs.pick --guard      # pick-guard: today's row only
 uv run --project jobs python -m jobs.bots              # the robot players' votes on today's pick (pick-guard); --date
+uv run --project jobs python -m jobs.bots --train      # refits the model robots, prints their walk-forward backtest (weekly)
 uv run --project jobs python -m jobs.votes             # scores the votes whose week or 90 days are over, awards XP; --rebuild-xp
 uv run --project jobs python -m jobs.compact
 uv run --project jobs python -m jobs.revalidate         # asks SITE_URL to rebuild pages; no-op if unset

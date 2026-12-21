@@ -160,7 +160,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             streaks also earn XP and levels. Just for fun: not investment advice.
           </p>
           <p className={styles.botNote} data-testid="bot-note">
-            <BotIcon /> Robot players vote at random on most days. They rank, and count in the crowd&rsquo;s
+            <BotIcon /> Robot players are automated accounts. They rank, and count in the crowd&rsquo;s
             totals, like everyone else: see if you can beat them.
           </p>
           {priv && (

@@ -110,7 +110,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
             <div className={styles.headText}>
               <h1 className={styles.name}><span data-testid="profile-name">{p.name}</span>{p.bot && <BotIcon />}<StreamIcons links={streams.get(p.userId)} name={p.name} /></h1>
               <p className={styles.sub}>Level {level.level} · {p.title || level.name}</p>
-              {p.bot && <p className={styles.sub} data-testid="bot-label">Robot player: votes at random on most days.</p>}
+              {p.bot && <p className={styles.sub} data-testid="bot-label">Robot player: an automated account.</p>}
               <p className={styles.sub}>Player since {MONTH.format(new Date(`${p.memberSince}T00:00:00Z`))}</p>
             </div>
             {own && (
