@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  portfolioSentence,
+  betaSentence, garchSentence, movesSentence, portfolioSentence,
   type BeneishScore, type ReverseDcf, altmanSentence, beneishSentence, dcfSentence, factorWords, formatFactorValue,
   paceSentence, rate, riskSentence, scoreUnavailable,
 } from "@/lib/scores";
@@ -102,5 +102,32 @@ describe("stocks that would have balanced it", () => {
   });
   it("has nothing to say without a mix", () => {
     expect(portfolioSentence({ status: "insufficient", obs: 120 })).toBeNull();
+  });
+});
+
+describe("how the stock moves", () => {
+  it("places today's GARCH volatility against its usual level", () => {
+    const g = { status: "ok" as const, obs: 756, sigma_now: 0.30, sigma_long: 0.20, alpha: 0.08,
+      beta: 0.9, persistence: 0.98, half_life: 34.3 };
+    expect(garchSentence(g)).toBe("GARCH reads today's volatility at 30.0% a year, above its "
+      + "usual level of 20.0%. Past shocks to it faded by half in about 34 sessions.");
+    expect(garchSentence({ ...g, sigma_now: 0.15 })).toContain("below its usual level");
+    expect(garchSentence({ ...g, sigma_now: 0.21 })).toContain("close to its usual level");
+    expect(garchSentence({ status: "insufficient", obs: 100 })).toBeNull();
+    expect(garchSentence(undefined)).toBeNull();
+  });
+  it("gives the beta with its likely range, never below 0", () => {
+    const b = { status: "ok" as const, obs: 756, ols: 1.05, now: 0.2, now_sd: 0.15, low_1y: 0.1,
+      high_1y: 0.9, points: [] };
+    expect(betaSentence(b)).toContain("about 0.20× as much as the S&P 500 (likely between 0.00 and 0.49)");
+    expect(betaSentence(b)).toContain("one regression over the 3 years gives 1.05");
+  });
+  it("only calls tails fat when big days came at least twice as often", () => {
+    const m = { status: "ok" as const, obs: 756, mean: 0, sd: 0.01, skew: 0, kurtosis: 0,
+      edges: [], counts: [], normal: [], big_days: 3, big_expected: 2.0, worst: [], best: [] };
+    expect(movesSentence(m)).toBe("Over the last 3 years the stock had 3 days beyond 3 standard "
+      + "deviations; a normal curve expects about 2.");
+    expect(movesSentence({ ...m, big_days: 9 })).toContain("more often than the bell curve");
+    expect(movesSentence({ ...m, big_days: 1, big_expected: 0.4 })).toContain("1 day beyond");
   });
 });

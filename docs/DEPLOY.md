@@ -92,7 +92,7 @@ The workflows are already in the repo:
 
 | Workflow | When (UTC) | Does |
 |---|---|---|
-| `nightly.yml` | 22:30 daily | `jobs.migrate`, then `jobs.nightly`: universe, prices, pick, sec, news, stats, financials, analytics, revalidate, health |
+| `nightly.yml` | 22:30 daily | `jobs.migrate`, then `jobs.nightly`: universe, prices, pick, votes, sec, insiders, news, stats, financials, analytics, revalidate, health |
 | `pick-guard.yml` | 00:07 daily | `jobs.pick --guard`: today's row, if the nightly run missed it |
 | `weekly.yml` | Sunday 03:00 | `jobs.compact` |
 

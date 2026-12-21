@@ -64,6 +64,8 @@ class FakeSec:
             body = body()
         if isinstance(body, int):
             return httpx.Response(body, json={})
+        if isinstance(body, str):  # a document from www.sec.gov, such as a Form 4's XML
+            return httpx.Response(200, text=body)
         return httpx.Response(200, json=body)
 
     def client(self) -> SecClient:

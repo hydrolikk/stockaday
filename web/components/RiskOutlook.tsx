@@ -4,9 +4,10 @@ import { formatCompact, formatDate, formatPercent } from "@/lib/format";
 import {
   BAND_LABEL, F_SIGNALS, FACTOR_PARTS, FACTORS, M_INDICES, REGIME_LABEL, SCORES_ABOUT, type Scores,
   ZONE_LABEL, altmanSentence, beneishSentence, dcfSentence, factorWords, formatFactorValue,
-  type Portfolio, paceSentence, portfolioSentence, rate, riskSentence, scoreUnavailable,
+  type Portfolio, betaSentence, garchSentence, movesSentence, paceSentence, portfolioSentence, rate, riskSentence, scoreUnavailable,
 } from "@/lib/scores";
 import a from "./AnalyticsSection.module.css";
+import { BetaChart, MovesChart } from "./RiskCharts";
 import styles from "./RiskOutlook.module.css";
 
 function Card({ id, title, children, wide }: {
@@ -190,7 +191,8 @@ export function RiskOutlookLocked() {
         <li>Bankruptcy risk (Altman Z-score)</li>
         <li>Financial strength (Piotroski F-score, 9 tests)</li>
         <li>Earnings-quality check (Beneish M-score)</li>
-        <li>Bad-day losses and the volatility regime</li>
+        <li>Bad-day losses, the volatility regime and today&apos;s volatility (GARCH)</li>
+        <li>The stock&apos;s beta over time and the shape of its daily moves</li>
         <li>Value, quality, momentum and low-volatility percentiles</li>
         <li>The growth the price implies (reverse DCF) and the multi-year trend</li>
         <li>Stocks that would have balanced it (a Markowitz optimizer)</li>
@@ -216,6 +218,7 @@ export function RiskOutlook({ scores }: { scores: Scores | null }) {
   }
   const s = scores.scores;
   const { altman: z, piotroski: f, beneish: m, risk: r, dcf: d, trend: t } = s;
+  const g = s.garch, bp = s.beta_path, mv = s.moves;
   const cagr = t.status === "ok" ? t.cagr : null;
   return (
     <section className="card section" aria-labelledby="risk-title" data-testid="risk"
@@ -309,6 +312,9 @@ export function RiskOutlook({ scores }: { scores: Scores | null }) {
                 Regime compares the last 3 months&apos; volatility with the last year&apos;s
                 ({r.regime_ratio.toFixed(2)}×).
               </p>
+              {garchSentence(g) && (
+                <p className={a.lead} data-testid="garch-sentence">{garchSentence(g)}</p>
+              )}
             </>
           ) : <Na s={r} />}
         </Card>
@@ -349,6 +355,51 @@ export function RiskOutlook({ scores }: { scores: Scores | null }) {
             Factors describe the stock&apos;s character, not where it is headed. Value, quality and
             momentum come from Fama-French, Novy-Marx and Jegadeesh-Titman.
           </p>
+        </Card>
+
+        <Card id="beta_path" title="Market sensitivity over time" wide>
+          {bp?.status === "ok" ? (
+            <>
+              <p className={a.lead} data-testid="beta-path-sentence">{betaSentence(bp)}</p>
+              <BetaChart b={bp} />
+              <p className={a.fine}>
+                Beta 1 means the stock moved as much as the S&amp;P 500; 2, twice as much; 0.5,
+                half. Each point uses only the returns known on that date (a Kalman filter), so
+                the line shows how the stock&apos;s link to the market changed.
+              </p>
+            </>
+          ) : <p className={a.na}>Not enough trading history yet: two years of sessions are needed.</p>}
+        </Card>
+
+        <Card id="moves" title="Daily moves" wide>
+          {mv?.status === "ok" ? (
+            <>
+              <p className={a.lead} data-testid="moves-sentence">{movesSentence(mv)}</p>
+              <MovesChart m={mv} />
+              <Figures items={[
+                { label: "Typical day (standard deviation)", value: rate(mv.sd, 2) },
+                { label: "Skew", value: mv.skew.toFixed(2), testId: "moves-skew" },
+                { label: "Excess kurtosis", value: mv.kurtosis.toFixed(2), testId: "moves-kurtosis" },
+                { label: "Days beyond 3 SD", value: String(mv.big_days), testId: "moves-big" },
+                { label: "A normal curve expects", value: mv.big_expected.toFixed(1) },
+              ]} />
+              <div className={styles.days}>
+                <div>
+                  <h4>Worst days</h4>
+                  <ol>{mv.worst.map(([day, v]) => <li key={day}><span className="num">{formatPercent(v, 1)}</span> on {formatDate(day)}</li>)}</ol>
+                </div>
+                <div>
+                  <h4>Best days</h4>
+                  <ol>{mv.best.map(([day, v]) => <li key={day}><span className="num">{formatPercent(v, 1)}</span> on {formatDate(day)}</li>)}</ol>
+                </div>
+              </div>
+              <p className={a.fine}>
+                Skew below 0 means the big moves were more often down; excess kurtosis above 0
+                means more very calm and very wild days than a bell curve. Most stocks have fat
+                tails: a model that assumes a normal curve understates the risk of a big day.
+              </p>
+            </>
+          ) : <p className={a.na}>Not enough trading history yet: two years of sessions are needed.</p>}
         </Card>
 
         <Card id="dcf" title="What the price implies">

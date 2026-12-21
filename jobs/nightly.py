@@ -29,6 +29,7 @@ import psycopg
 from jobs import db
 
 NEWS_MAX_MINUTES = 120
+INSIDERS_MAX_MINUTES = 20  # the first year of Form 4s takes a few nights (SPEC §6.8)
 
 STEPS: list[tuple[str, list[str]]] = [
     ("universe", []),
@@ -36,6 +37,7 @@ STEPS: list[tuple[str, list[str]]] = [
     ("pick", []),
     ("votes", []),  # scores the up-or-down votes and awards their XP
     ("sec", []),
+    ("insiders", ["--max-minutes", str(INSIDERS_MAX_MINUTES)]),  # the Form 4s jobs.sec listed
     ("news", ["--max-minutes", str(NEWS_MAX_MINUTES)]),
     ("stats", []),
     ("financials", []),

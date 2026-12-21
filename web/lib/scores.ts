@@ -106,12 +106,30 @@ export type Portfolio = { status: "insufficient" | "missing"; obs?: number } | {
   rows: PortfolioRow[]; mix: PastStats; alone: PastStats; frontier: [number, number][];
 };
 
+type Short = { status: "insufficient" | "missing"; obs?: number };
+
+export type GarchFit = Short | {
+  status: "ok"; obs: number; sigma_now: number; sigma_long: number; alpha: number; beta: number;
+  persistence: number; half_life: number;
+};
+
+export type BetaPath = Short | {
+  status: "ok"; obs: number; ols: number; now: number; now_sd: number; low_1y: number;
+  high_1y: number; points: [string, number, number][];
+};
+
+export type Moves = Short | {
+  status: "ok"; obs: number; mean: number; sd: number; skew: number; kurtosis: number;
+  edges: number[]; counts: number[]; normal: number[]; big_days: number; big_expected: number;
+  worst: [string, number][]; best: [string, number][];
+};
+
 export type ScoresDoc = {
   as_of: string;
   period?: { fy0: number; fy0_end: string; ttm_end: string | null };
   altman: AltmanScore; piotroski: PiotroskiScore; beneish: BeneishScore; risk: MarketRisk;
   dcf: ReverseDcf; trend: Trend; factors?: Partial<Record<Factor, FactorScore>>;
-  portfolio?: Portfolio;
+  portfolio?: Portfolio; garch?: GarchFit; beta_path?: BetaPath; moves?: Moves;
 };
 
 export type Scores = { asOf: string; scores: ScoresDoc };
@@ -125,6 +143,8 @@ export const SCORES_ABOUT = {
   dcf: "/about#reverse-dcf",
   trend: "/about#trend",
   portfolio: "/about#balance",
+  beta_path: "/about#beta-path",
+  moves: "/about#moves",
 } as const;
 
 /** Why a model has no figure, in words; null when it has one. */
@@ -251,4 +271,36 @@ export function portfolioSentence(p: Portfolio): string | null {
     ? `${lead} No mix was expected to beat cash, so these are the weights with the lowest `
       + "volatility instead of the best Sharpe ratio."
     : lead;
+}
+
+/** GARCH in words: where volatility stands against its usual level, and how fast it returns. */
+export function garchSentence(g: GarchFit | undefined): string | null {
+  if (!g || g.status !== "ok") return null;
+  const ratio = g.sigma_now / g.sigma_long;
+  const where = ratio > 1.15 ? "above its usual level of" : ratio < 0.87 ? "below its usual level of"
+    : "close to its usual level of";
+  const days = Math.max(1, Math.round(g.half_life));
+  return `GARCH reads today's volatility at ${rate(g.sigma_now)} a year, ${where} `
+    + `${rate(g.sigma_long)}. Past shocks to it faded by half in about ${days} `
+    + `${days === 1 ? "session" : "sessions"}.`;
+}
+
+export function betaSentence(b: BetaPath): string | null {
+  if (b.status !== "ok") return null;
+  const lo = Math.max(0, b.now - 1.96 * b.now_sd), hi = b.now + 1.96 * b.now_sd;
+  return `Lately the stock has moved about ${b.now.toFixed(2)}× as much as the S&P 500 (likely `
+    + `between ${lo.toFixed(2)} and ${hi.toFixed(2)}). Over the past year this beta ranged from `
+    + `${b.low_1y.toFixed(2)} to ${b.high_1y.toFixed(2)}; one regression over the 3 years gives `
+    + `${b.ols.toFixed(2)}.`;
+}
+
+export function movesSentence(m: Moves): string | null {
+  if (m.status !== "ok") return null;
+  const exp = m.big_expected < 1 ? "less than 1" : `about ${Math.round(m.big_expected)}`;
+  const ratio = m.big_expected > 0 ? m.big_days / m.big_expected : 0;
+  const lead = `Over the last ${Math.round(m.obs / 252)} years the stock had ${m.big_days} `
+    + `${m.big_days === 1 ? "day" : "days"} beyond 3 standard deviations; a normal curve `
+    + `expects ${exp}.`;
+  if (ratio >= 2) return `${lead} Big surprises came more often than the bell curve suggests.`;
+  return lead;
 }

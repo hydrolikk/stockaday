@@ -67,6 +67,13 @@ export default function Privacy() {
           turned back into the address, and it is deleted within a day.</li>
         <li><strong>Emails you send us</strong>, if you write to us.</li>
       </ul>
+      <p>
+        Stock pages also show public records about other people: the insider trades that a
+        company&rsquo;s officers, directors and large owners reported to the SEC on Form 4, with
+        their names and roles as published on SEC EDGAR. We copy them from EDGAR every night,
+        keep them for about 13 months and show the last 12. To have an error corrected, write to
+        us; the record itself stays public at the SEC.
+      </p>
 
       <h2>Why we use it</h2>
       <ul>

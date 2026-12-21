@@ -21,6 +21,7 @@ import psycopg
 
 from jobs.analytics import metrics as am
 from jobs.analytics.service import _frame
+from jobs.scores import dynamics as dy
 from jobs.scores import models as sm
 from jobs.scores import portfolio as pf
 from jobs.stats.fundamentals import split_factor
@@ -307,6 +308,14 @@ def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
     ):
         splits[int(str(sid))].append((pd.Timestamp(d).date(), float(v)))
     empty = pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    bench_rows = conn.execute(
+        "SELECT session_date, close FROM benchmark_prices WHERE symbol = '^GSPC'"
+        " AND session_date >= %s ORDER BY session_date",
+        (since,),
+    ).fetchall()
+    market = pd.Series(
+        [float(c) for _, c in bench_rows], index=pd.DatetimeIndex([d for d, _ in bench_rows])
+    ).pct_change()
 
     scores: dict[int, dict[str, Any]] = {}
     raw: dict[int, dict[str, float]] = {}
@@ -322,13 +331,17 @@ def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
             r = am.simple_returns(tr)
             returns[sid] = r
             doc["risk"] = sm.market_risk(r)
+            doc["garch"] = dy.garch(r)
+            doc["beta_path"] = dy.beta_path(r, market)
+            doc["moves"] = dy.moves(r)
             mom = sm.momentum(tr)
             if mom is not None:
                 inputs["momentum_12_1"] = mom
             if doc["risk"]["status"] == "ok":
                 inputs["low_vol"] = -float(doc["risk"]["sigma_1y"])
         else:
-            doc["risk"] = {"status": "insufficient", "obs": 0}
+            for key in ("risk", "garch", "beta_path", "moves"):
+                doc[key] = {"status": "insufficient", "obs": 0}
         fund, fraw = fundamentals(s, sorted(splits.get(sid, [])), latest)
         doc.update(fund)
         inputs.update(fraw)
@@ -341,7 +354,18 @@ def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
         doc["factors"] = ranked.get(sid) or {f: {"status": "missing"} for f in FACTORS}
     portfolios(conn, stocks, returns, scores)
     for doc in scores.values():
-        for key in ("altman", "piotroski", "beneish", "risk", "dcf", "trend", "portfolio"):
+        for key in (
+            "altman",
+            "piotroski",
+            "beneish",
+            "risk",
+            "garch",
+            "beta_path",
+            "moves",
+            "dcf",
+            "trend",
+            "portfolio",
+        ):
             result.status[key][doc.get(key, {}).get("status", "missing")] += 1
 
     with conn.transaction():

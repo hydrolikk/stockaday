@@ -27,6 +27,7 @@ from jobs.sec.parse import (
     Company,
     Fact,
     Filing,
+    InsiderRef,
     parse_companyfacts,
     parse_filing_rows,
     parse_submissions,
@@ -40,6 +41,7 @@ OLDER_PAGE_URL = "https://data.sec.gov/submissions/{name}"
 FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 
 FILINGS_YEARS = 10
+INSIDER_DAYS = 365  # Form 4s listed for jobs.insiders (SPEC §6.8)
 FACTS_YEARS = 6  # TTM EPS with restatements; 4 fiscal years and the balance sheet before them
 SIC_BLANK_CHECK = 6770  # SPACs
 
@@ -60,6 +62,7 @@ class SecResult:
     updated: int = 0
     new_filings: int = 0
     new_earnings: int = 0
+    new_form4: int = 0
     facts_fetched: int = 0
     facts_rows: int = 0
     older_pages: int = 0
@@ -74,6 +77,7 @@ class SecResult:
             "updated": self.updated,
             "new_filings": self.new_filings,
             "new_earnings": self.new_earnings,
+            "new_form4": self.new_form4,
             "facts_fetched": self.facts_fetched,
             "facts_rows": self.facts_rows,
             "older_pages": self.older_pages,
@@ -159,6 +163,23 @@ def _upsert_company(conn: psycopg.Connection[Any], c: Company, cutoff: date, now
             "now": now,
         },
     )
+
+
+def upsert_insider_refs(
+    conn: psycopg.Connection[Any], refs: Sequence[InsiderRef], since: datetime
+) -> int:
+    """List the company's Form 4s of the last year for jobs.insiders; known ones are kept as
+    they are. Returns how many were new."""
+    rows = [r for r in refs if r.accepted_at >= since]
+    if not rows:
+        return 0
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO insider_filings (accession_no, cik, accepted_at, document)"
+            " VALUES (%s, %s, %s, %s) ON CONFLICT (accession_no) DO NOTHING",
+            [(r.accession_no, r.cik, r.accepted_at, r.document) for r in rows],
+        )
+        return max(cur.rowcount, 0)
 
 
 def upsert_filings(
@@ -316,6 +337,9 @@ def run(
             with conn.transaction():
                 _upsert_company(conn, company, cutoff, now)
                 new = upsert_filings(conn, company.filings, cal)
+                result.new_form4 += upsert_insider_refs(
+                    conn, company.insider_refs, now - timedelta(days=INSIDER_DAYS)
+                )
             new_set = set(new)
             result.new_filings += len(new)
             result.new_earnings += sum(

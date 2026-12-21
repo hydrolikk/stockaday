@@ -119,6 +119,16 @@ def test_first_night_loads_everything(conn: psycopg.Connection[Any]) -> None:
     assert count(
         conn, "SELECT min(period_end) FROM fundamental_facts WHERE cik = %s", KO_CIK
     ) >= date(2020, 12, 14)  # 6 years
+    # The Form 4s of the last year are listed for jobs.insiders, with the raw XML's name; the
+    # 2017 one on the older page is not. TSMC's six are about a company it holds shares in:
+    # jobs.insiders sets those aside when it reads the issuer.
+    assert result.new_form4 == 3 + 2 + 6
+    refs = conn.execute(
+        "SELECT cik, document, fetched_at FROM insider_filings ORDER BY accepted_at DESC"
+    ).fetchall()
+    assert [r[0] for r in refs].count(KO_CIK) == 3
+    assert {r[1] for r in refs if r[0] != TSM_CIK} == {"form4.xml", "ownership.xml"}
+    assert all(r[2] is None for r in refs)
 
 
 def test_rate_limit_and_user_agent(conn: psycopg.Connection[Any]) -> None:
@@ -140,6 +150,7 @@ def test_second_night_only_fetches_submissions(conn: psycopg.Connection[Any]) ->
     sec.requests.clear()
 
     again = run(conn, sec.client(), SecConfig(), TODAY + timedelta(days=1), now=NOW + timedelta(1))
+    assert again.new_form4 == 0
     assert again.new_filings == 0 and again.facts_fetched == 0 and again.older_pages == 0
     assert all(p.startswith("/submissions/CIK") and p.count("-") == 0 for p in sec.paths())
     assert len(sec.requests) == 4

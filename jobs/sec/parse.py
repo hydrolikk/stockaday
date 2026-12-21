@@ -33,6 +33,16 @@ class OlderPage:
     filing_to: date
 
 
+@dataclass(frozen=True)
+class InsiderRef:
+    """A Form 4 in the company's list (SPEC §6.8): read later by jobs.insiders."""
+
+    accession_no: str
+    cik: int
+    accepted_at: datetime
+    document: str  # the raw XML's file name in the filing folder
+
+
 @dataclass
 class Company:
     cik: int
@@ -46,6 +56,7 @@ class Company:
     files_ncsr: bool
     filings: list[Filing] = field(default_factory=list)  # kept forms only, newest first
     older_pages: list[OlderPage] = field(default_factory=list)
+    insider_refs: list[InsiderRef] = field(default_factory=list)  # Form 4s, newest first
 
 
 def _date(s: str | None) -> date | None:
@@ -95,6 +106,22 @@ def parse_filing_rows(columns: dict[str, list[Any]], cik: int) -> list[Filing]:
     return out
 
 
+def parse_insider_refs(columns: dict[str, list[Any]], cik: int) -> list[InsiderRef]:
+    """The Form 4s (not their amendments) in one column-oriented table. The primary document
+    is the XSL-rendered view, 'xslF345X06/form4.xml'; the raw XML has the same name at the
+    top of the folder."""
+    return [
+        InsiderRef(
+            accession_no=r["accessionNumber"],
+            cik=cik,
+            accepted_at=_accepted(r["acceptanceDateTime"]),
+            document=(r.get("primaryDocument") or "").rsplit("/", 1)[-1],
+        )
+        for r in _rows(columns)
+        if r["form"] == "4" and (r.get("primaryDocument") or "").endswith(".xml")
+    ]
+
+
 def parse_submissions(payload: dict[str, Any]) -> Company:
     cik = int(payload["cik"])
     recent = payload["filings"]["recent"]
@@ -114,6 +141,7 @@ def parse_submissions(payload: dict[str, Any]) -> Company:
         is_foreign_filer=foreign,
         files_ncsr=any(f in forms.NCSR_FORMS for f in all_forms),
         filings=parse_filing_rows(recent, cik),
+        insider_refs=parse_insider_refs(recent, cik),
         older_pages=[
             OlderPage(
                 p["name"], date.fromisoformat(p["filingFrom"]), date.fromisoformat(p["filingTo"])
