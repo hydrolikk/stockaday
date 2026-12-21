@@ -97,11 +97,21 @@ export type FactorScore = { status: "missing" } | {
   status: "ok"; pct: number; peers: number; parts: Record<string, { value: number; pct: number }>;
 };
 
+export type PortfolioRow = {
+  security_id: number; ticker: string; weight: number; ret: number; vol: number; corr: number;
+};
+export type PastStats = { ret: number; vol: number; sharpe: number };
+export type Portfolio = { status: "insufficient" | "missing"; obs?: number } | {
+  status: "ok" | "min_variance"; obs: number; pool: number; risk_free: number;
+  rows: PortfolioRow[]; mix: PastStats; alone: PastStats; frontier: [number, number][];
+};
+
 export type ScoresDoc = {
   as_of: string;
   period?: { fy0: number; fy0_end: string; ttm_end: string | null };
   altman: AltmanScore; piotroski: PiotroskiScore; beneish: BeneishScore; risk: MarketRisk;
   dcf: ReverseDcf; trend: Trend; factors?: Partial<Record<Factor, FactorScore>>;
+  portfolio?: Portfolio;
 };
 
 export type Scores = { asOf: string; scores: ScoresDoc };
@@ -114,6 +124,7 @@ export const SCORES_ABOUT = {
   factors: "/about#factors",
   dcf: "/about#reverse-dcf",
   trend: "/about#trend",
+  portfolio: "/about#balance",
 } as const;
 
 /** Why a model has no figure, in words; null when it has one. */
@@ -225,4 +236,19 @@ export function formatFactorValue(part: string, v: number): string {
   if (part === "momentum_12_1") return formatPercent(v, 1);
   if (part === "low_vol" || part === "low_leverage") return rate(-v);
   return rate(v);
+}
+
+/** The lead of the "Stocks that would have balanced it" card, in the past tense. */
+export function portfolioSentence(p: Portfolio): string | null {
+  if (p.status !== "ok" && p.status !== "min_variance") return null;
+  const [stock] = p.rows;
+  const years = Math.round(p.obs / 252);
+  const lead = `Over the last ${years} years, ${stock.ticker} held with these four stocks in `
+    + `these weights, rebalanced daily, would have had a Sharpe ratio of ${p.mix.sharpe.toFixed(2)}, `
+    + `against ${p.alone.sharpe.toFixed(2)} for ${stock.ticker} alone, and a volatility of `
+    + `${rate(p.mix.vol)} instead of ${rate(p.alone.vol)}.`;
+  return p.status === "min_variance"
+    ? `${lead} No mix was expected to beat cash, so these are the weights with the lowest `
+      + "volatility instead of the best Sharpe ratio."
+    : lead;
 }

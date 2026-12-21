@@ -48,6 +48,15 @@ UPDATE stock_scores SET scores = '{
     {"fy": 2024, "revenue": 45680000000, "growth": 0.029, "op_margin": 0.215, "net_margin": 0.231, "fcf": 4700000000},
     {"fy": 2023, "revenue": 44390000000, "growth": 0.064, "op_margin": 0.247, "net_margin": 0.234, "fcf": 9750000000},
     {"fy": 2022, "revenue": 41720000000, "growth": null, "op_margin": 0.255, "net_margin": 0.226, "fcf": 9530000000}],
-    "cagr": 0.0413, "pace": "slowing", "margin_change": 0.043}
+    "cagr": 0.0413, "pace": "slowing", "margin_change": 0.043},
+  "portfolio": {"status": "ok", "obs": 756, "pool": 299, "risk_free": 0.043, "rows": [
+    {"security_id": 1, "ticker": "KO", "weight": 0.31, "ret": 0.071, "vol": 0.158, "corr": 1.0},
+    {"security_id": 2, "ticker": "META", "weight": 0.24, "ret": 0.312, "vol": 0.384, "corr": 0.21},
+    {"security_id": 5, "ticker": "BRK.B", "weight": 0.22, "ret": 0.164, "vol": 0.172, "corr": 0.48},
+    {"security_id": 7, "ticker": "KOF", "weight": 0.15, "ret": 0.118, "vol": 0.241, "corr": 0.36},
+    {"security_id": 6, "ticker": "FRGN", "weight": 0.08, "ret": 0.093, "vol": 0.296, "corr": 0.12}],
+    "mix": {"ret": 0.158, "vol": 0.142, "sharpe": 0.81},
+    "alone": {"ret": 0.071, "vol": 0.158, "sharpe": 0.177},
+    "frontier": [[0.105, 0.06], [0.1054, 0.0704], [0.1066, 0.0808], [0.1087, 0.0912], [0.1114, 0.1017], [0.1149, 0.1121], [0.119, 0.1225], [0.1236, 0.1329], [0.1288, 0.1433], [0.1344, 0.1537], [0.1404, 0.1642], [0.1467, 0.1746], [0.1534, 0.185], [0.1603, 0.1954], [0.1674, 0.2058], [0.1748, 0.2162], [0.1823, 0.2267], [0.19, 0.2371], [0.1979, 0.2475], [0.2058, 0.2579], [0.2139, 0.2683], [0.2221, 0.2787], [0.2303, 0.2892], [0.2386, 0.2996], [0.247, 0.31]]}
 }'::jsonb
 WHERE security_id = 1;

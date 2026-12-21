@@ -30,7 +30,26 @@ test.describe("risk and outlook", () => {
     );
     await expect(page.getByTestId("dcf-sentence")).toContainText("Revenue grew 4.1% a year");
     await expect(page.getByTestId("trend-table").locator("tbody tr")).toHaveCount(4);
-    await expect(section.getByRole("link", { name: "How is this calculated?" })).toHaveCount(7);
+    await expect(section.getByRole("link", { name: "How is this calculated?" })).toHaveCount(8);
+    // Stocks that would have balanced it: past figures, partners linked, a hindsight caveat.
+    const balance = section.getByTestId("risk-portfolio");
+    await expect(balance.getByRole("heading")).toHaveText("Stocks that would have balanced it");
+    await expect(page.getByTestId("portfolio-sentence")).toContainText(
+      "would have had a Sharpe ratio of 0.81, against 0.18 for KO alone",
+    );
+    const rows = page.getByTestId("portfolio-table").locator("tbody tr");
+    await expect(rows).toHaveCount(5);
+    await expect(rows.first()).toContainText("KO31%");
+    await expect(balance.getByRole("link", { name: "META", exact: true }))
+      .toHaveAttribute("href", "/stock/META");
+    await expect(page.getByTestId("mix-sharpe")).toHaveText("0.81");
+    await expect(page.getByTestId("frontier-chart").locator("circle")).toHaveCount(5);
+    await expect(page.getByTestId("portfolio-caveat")).toContainText("not a recommendation");
+    await expect(balance).not.toContainText(/\bbuy (now|these)\b/i);
+    const box = await page.getByTestId("frontier-chart").boundingBox();
+    expect(box!.width).toBeGreaterThan(200);
+    await balance.scrollIntoViewIfNeeded();
+    await balance.screenshot({ path: `e2e/screenshots/risk-portfolio-${info.project.name}.png` });
     // After the analytics, before the correlations.
     const order = await page.evaluate(() => {
       const an = document.querySelector('[data-testid="analytics"]');
@@ -44,6 +63,10 @@ test.describe("risk and outlook", () => {
     await page.getByTestId("risk-dcf").getByRole("link", { name: "How is this calculated?" }).click();
     await expect(page).toHaveURL(/\/about#reverse-dcf$/);
     await expect(page.getByTestId("about-reverse-dcf")).toContainText("Expectations Investing");
+    await page.goBack();
+    await page.getByTestId("risk-portfolio").getByRole("link", { name: "How is this calculated?" }).click();
+    await expect(page).toHaveURL(/\/about#balance$/);
+    await expect(page.getByTestId("about-balance")).toContainText("Ledoit and Wolf");
   });
 
   test("a financial company says why there is no bankruptcy score", async ({ page }) => {
