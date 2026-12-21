@@ -198,8 +198,11 @@ def partners(
     obs = int(have.sum())
     if obs < MIN_OBS:
         return {"status": "insufficient", "obs": obs}
-    keep = [i for i, (pid, pcik) in enumerate(zip(pool.ids, pool.ciks, strict=True))
-            if pid != sid and (cik is None or pcik != cik)]
+    keep = [
+        i
+        for i, (pid, pcik) in enumerate(zip(pool.ids, pool.ciks, strict=True))
+        if pid != sid and (cik is None or pcik != cik)
+    ]
     if len(keep) < PARTNERS:
         return {"status": "insufficient", "obs": obs}
     # The stock's sessions; a candidate's missing day counts as 0 (they have few).
