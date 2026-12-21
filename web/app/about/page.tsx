@@ -382,6 +382,18 @@ export default function About() {
               from log returns, annualised). Below 0.8: calmer than usual; above 1.25: stressed;
               otherwise normal.</li>
           </ul>
+          <p>
+            <b>Today&apos;s volatility (GARCH)</b>. Volatility comes in waves: a wild day tends to
+            be followed by more. GARCH(1,1) (Bollerslev, 1986) writes tomorrow&apos;s variance as a
+            mix of the long-run level, yesterday&apos;s squared move and yesterday&apos;s variance:
+          </p>
+          <F>hₜ₊₁ = σ̄² (1 − α − β) + α xₜ² + β hₜ</F>
+          <p>
+            x are the demeaned daily log returns of the last 756 sessions (at least 500) and σ̄²
+            their average square (variance targeting, Engle and Mezrich 1996). α and β are fitted
+            by maximum likelihood, by a grid refined three times. The card shows √(252 hₜ₊₁)
+            against √(252 σ̄²), and the half-life of a shock, ln 0.5 / ln(α + β) sessions.
+          </p>
         </Section>
 
         <Section id="factors" title="12. Factor profile">
@@ -429,6 +441,38 @@ export default function About() {
             (revenue FY0 / revenue of the oldest year)^(1/years) − 1. Growth is called
             &ldquo;sped up&rdquo; or &ldquo;slowed&rdquo; when the latest year&apos;s growth is
             more than 2 points above or below the average of the earlier years.
+          </p>
+        </Section>
+
+        <Section id="beta-path" title="16. Market sensitivity over time">
+          <p>
+            Beta measures how much the stock moved with the S&amp;P 500 (see Volatility and beta
+            above), but one number over three years hides change. Here beta may drift each day,
+            and a Kalman filter (Kalman, 1960) reads it from the market model:
+          </p>
+          <F>rₜ = α + βₜ rₜᴹ + εₜ,   βₜ = βₜ₋₁ + ηₜ</F>
+          <p>
+            α and the variance of ε come from one regression over the last 756 sessions (at least
+            500); the filter starts from the regression over the first half year. How fast β may
+            move, the variance of η, is the one that best explains the returns (maximum likelihood
+            over 21 values). Each point uses only the returns up to its date, so the line shows
+            what could have been known then; the band is ±1.96 standard deviations of the
+            filter&apos;s estimate. One point is kept per week.
+          </p>
+        </Section>
+
+        <Section id="moves" title="17. Daily moves">
+          <p>
+            The daily total returns of the last 756 sessions (at least 500), in 25 bins over ±4
+            standard deviations from their mean (days beyond go into the end bins), next to the
+            number of days a normal curve with the same mean and standard deviation puts in each
+            bin.
+          </p>
+          <F>skew = mean(zₜ³),   excess kurtosis = mean(zₜ⁴) − 3,   zₜ = (rₜ − r̄) / s</F>
+          <p>
+            A normal curve has both at 0. Stock returns usually have fat tails (Mandelbrot 1963,
+            Fama 1965): more days beyond 3 standard deviations than the 0.27% of days a normal
+            curve allows, which the card counts.
           </p>
         </Section>
 

@@ -30,7 +30,21 @@ test.describe("risk and outlook", () => {
     );
     await expect(page.getByTestId("dcf-sentence")).toContainText("Revenue grew 4.1% a year");
     await expect(page.getByTestId("trend-table").locator("tbody tr")).toHaveCount(4);
-    await expect(section.getByRole("link", { name: "How is this calculated?" })).toHaveCount(8);
+    await expect(section.getByRole("link", { name: "How is this calculated?" })).toHaveCount(10);
+    // GARCH in the bad-days card, the beta over time and the daily moves.
+    await expect(page.getByTestId("garch-sentence")).toContainText(
+      "GARCH reads today's volatility at 16.0% a year, close to its usual level of 16.0%",
+    );
+    await expect(page.getByTestId("beta-path-sentence")).toContainText("about 0.60× as much as the S&P 500");
+    await expect(page.getByTestId("beta-chart")).toBeVisible();
+    await expect(page.getByTestId("moves-sentence")).toContainText(
+      "had 11 days beyond 3 standard deviations; a normal curve expects about 2",
+    );
+    await expect(page.getByTestId("moves-chart").locator("rect")).toHaveCount(25);
+    await expect(page.getByTestId("moves-big")).toHaveText("11");
+    await page.getByTestId("risk-beta_path").scrollIntoViewIfNeeded();
+    await page.getByTestId("risk-beta_path").screenshot({ path: `e2e/screenshots/risk-beta-${info.project.name}.png` });
+    await page.getByTestId("risk-moves").screenshot({ path: `e2e/screenshots/risk-moves-${info.project.name}.png` });
     // Stocks that would have balanced it: past figures, partners linked, a hindsight caveat.
     const balance = section.getByTestId("risk-portfolio");
     await expect(balance.getByRole("heading")).toHaveText("Stocks that would have balanced it");

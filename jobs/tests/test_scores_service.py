@@ -137,6 +137,9 @@ def test_scores_every_active_stock(conn: psycopg.Connection[Any]) -> None:
 
     for doc in s.values():
         assert doc["risk"]["status"] == "ok"
+        assert doc["garch"]["status"] == "ok" and doc["moves"]["status"] == "ok"
+        # The seeded S&P 500 never moves: no beta to track.
+        assert doc["beta_path"]["status"] == "insufficient"
         assert doc["factors"]["momentum"]["status"] == "ok"
         assert doc["factors"]["low_volatility"]["peers"] == 4
     # The calmest stock ranks highest on low volatility.
