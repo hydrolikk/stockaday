@@ -96,7 +96,7 @@ export default function Privacy() {
         on stock pages and articles, linking to a research service such as Seeking Alpha or Simply
         Wall St through its affiliate program. We set no cookie and send them nothing about you; the
         link only says the visit came from us. The one thing loaded from a shop is the book covers
-        on the Lifestyle page: your browser fetches them from Amazon&rsquo;s image server, which
+        and vest photos on the Lifestyle page: your browser fetches them from Amazon&rsquo;s image server, which
         sees your IP address like any website you visit, but no referrer from us. Once you click, the
         affiliate network that runs the link (such as Impact) and their site may set their own
         cookies to credit us, under their own privacy policies.

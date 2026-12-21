@@ -1,4 +1,4 @@
-// Book covers on the Lifestyle page (SPEC §5.10). The browser loads them straight from Amazon's
+// Book covers and vest photos on the Lifestyle page (SPEC §5.10). The browser loads them straight from Amazon's
 // image server; the site never fetches them itself.
 
 const AMAZON_HOST = /(^|\.)amazon\.(com|ca|co\.uk|de|fr|it|es|co\.jp|com\.au|in|com\.mx|com\.br|nl|se|sg|ae)$/;
