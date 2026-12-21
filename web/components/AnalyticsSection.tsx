@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { DrawdownChart, EarningsChart, YtdChart } from "@/components/AnalyticsCharts";
+import { DrawdownChart, EarningsChart, TrendChart, YtdChart } from "@/components/AnalyticsCharts";
 import {
   ABOUT, type Analytics, betaSentence, earningsSentence, formatMultiple, formatPercentile,
   formatPoints, formatRatio, formatShare, spikeRows, unavailableReason,
@@ -10,6 +10,7 @@ import type { ChartEvent } from "@/lib/events";
 import { formatCompact, formatDate, formatPercent } from "@/lib/format";
 import type { Point } from "@/lib/ranges";
 import type { StatementRow } from "@/lib/ratios";
+import { PHASE_LABEL, phaseSentence, rangeSentence, versus } from "@/lib/trend";
 import styles from "./AnalyticsSection.module.css";
 
 function Card({ id, title, children, wide }: {
@@ -215,6 +216,34 @@ export function AnalyticsSection({ analytics, ticker, events, daily, statements,
                 </ul>
               )}
               <p className={styles.fine}>Explained: a filing or a headline that day or the day before. Spikes are also marked as grey ticks under the price chart.</p>
+            </>
+          )}
+        </Card>
+
+        <Card id="trend" title="Where the price sits" wide>
+          {!m.trend ? (
+            <NotAvailable text="Computed nightly: not available for this stock yet." testId="trend-na" />
+          ) : m.trend.status !== "ok" ? (
+            <NotAvailable testId="trend-na"
+              text={`Insufficient data: ${m.trend.obs} sessions of prices; at least ${m.trend.min_obs ?? 272} are needed.`} />
+          ) : (
+            <>
+              <p className={styles.lead} data-testid="trend-sentence">
+                <span className={styles.phase} data-testid="trend-phase">{PHASE_LABEL[m.trend.phase ?? "sideways"]}.</span>{" "}
+                {phaseSentence(ticker, m.trend)} {rangeSentence(m.trend)}
+              </p>
+              <Figures items={[
+                { label: "Price vs 50-day average", value: versus(m.trend.close, m.trend.ma50), testId: "trend-vs50" },
+                { label: "Price vs 200-day average", value: versus(m.trend.close, m.trend.ma200), testId: "trend-vs200" },
+                { label: "200-day average, last month", value: formatPercent(m.trend.ma200_change, 1), testId: "trend-slope" },
+                { label: "12-month return rank", testId: "trend-rs",
+                  value: m.trend.rs_percentile != null ? formatPercentile(m.trend.rs_percentile) : "—",
+                  note: m.trend.rs_peers ? "percentile, all stocks" : undefined },
+              ]} />
+              {s.trend && s.trend.length > 1 && <TrendChart points={s.trend} ticker={ticker} />}
+              <p className={styles.fine}>
+                A description of the past year, not a forecast: trends end without warning.
+              </p>
             </>
           )}
         </Card>

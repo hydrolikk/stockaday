@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StockView } from "@/components/StockView";
 import { VoteBox } from "@/components/VoteBox";
 import { formatDate } from "@/lib/format";
+import { breadthLine } from "@/lib/market";
+import { getBreadth } from "@/lib/marketData";
+import market from "@/components/Market.module.css";
 import { getPick, todayUtc } from "@/lib/picks";
 import { getStockById } from "@/lib/stocks";
 import { sponsorFor } from "@/lib/sponsors";
@@ -23,7 +27,7 @@ export default async function Home() {
   const date = todayUtc();
   const pick = await getPick(date);
   const stock = pick && (await getStockById(pick.stockId));
-  const { premium, accounts, user } = await getViewer();
+  const [{ premium, accounts, user }, breadth] = await Promise.all([getViewer(), getBreadth(1)]);
   // The vote needs accounts (off in the demo) and a pick to vote on (SPEC §5.11).
   const votes = accounts && stock ? await voteState(user?.id ?? null, date) : null;
   const watch = premium && user && stock
@@ -45,6 +49,13 @@ export default async function Home() {
             <time dateTime={date}>{formatDate(date)}</time>
           </p>
         </div>
+        {breadth.length > 0 && (
+          <p className={market.strip} data-testid="market-strip">
+            <strong>The market on {formatDate(breadth[0].date)}:</strong>
+            <span>{breadthLine(breadth[0])}</span>
+            <Link href="/market">Market overview</Link>
+          </p>
+        )}
         {stock ? (
           <StockView
             stock={stock}

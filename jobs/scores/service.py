@@ -24,7 +24,8 @@ from jobs.analytics.service import _frame
 from jobs.scores import dynamics as dy
 from jobs.scores import models as sm
 from jobs.scores import portfolio as pf
-from jobs.stats.fundamentals import split_factor
+from jobs.scores import valuation as va
+from jobs.stats.fundamentals import FactRow, quarterly_eps, split_factor
 
 PRICE_DAYS = 1200  # calendar days of prices to load: a bit over three years of sessions
 MIN_FACTOR_PARTS = 2  # a composite needs at least this many of its parts
@@ -275,6 +276,80 @@ def portfolios(
             doc["portfolio"] = {"status": "insufficient", "obs": int(r.reindex(index).count())}
 
 
+PE_YEARS = 5  # daily prices older than about 5 years are compacted into weekly rows
+
+
+def pe_histories(
+    conn: psycopg.Connection[Any],
+    stocks: dict[int, Stock],
+    splits: dict[int, list[tuple[date, float]]],
+    latest: date,
+) -> dict[int, dict[str, Any]]:
+    """P/E against its own history for every active stock (valuation.pe_history), with the
+    sector's median P/E today from key_stats."""
+    multi = {
+        sid
+        for (sid,) in conn.execute(
+            "SELECT security_id FROM (SELECT security_id, is_multi_class, cik,"
+            " count(*) OVER (PARTITION BY cik) AS n FROM securities WHERE is_active) s"
+            " WHERE is_multi_class OR (cik IS NOT NULL AND n > 1)"
+        )
+    }
+    facts: dict[int, list[FactRow]] = defaultdict(list)
+    for cik, *row in conn.execute(
+        "SELECT cik, concept, period_start, period_end, value, form, filed, accession_no"
+        " FROM fundamental_facts WHERE concept IN ('eps_diluted', 'eps_basic') AND cik IN"
+        " (SELECT cik FROM securities WHERE is_active AND cik IS NOT NULL)"
+    ):
+        facts[cik].append(FactRow(*row))
+    months: dict[int, list[tuple[date, float]]] = defaultdict(list)
+    for sid, d, close in conn.execute(
+        "SELECT DISTINCT ON (security_id, date_trunc('month', session_date))"
+        " security_id, session_date, close FROM daily_prices"
+        " WHERE session_date >= %s AND close > 0"
+        " ORDER BY security_id, date_trunc('month', session_date), session_date DESC",
+        (latest - timedelta(days=365 * PE_YEARS + 31),),
+    ):
+        months[sid].append((d, float(close)))
+    sector_pe: dict[str, list[float]] = defaultdict(list)
+    sector_of: dict[int, str] = {}
+    for sid, sector, pe in conn.execute(
+        "SELECT s.security_id, s.sector, k.pe_ttm FROM securities s"
+        " LEFT JOIN key_stats k USING (security_id) WHERE s.is_active"
+    ):
+        if sector and sector != "Unclassified":
+            sector_of[sid] = sector
+            if pe is not None and pe > 0:
+                sector_pe[sector].append(float(pe))
+
+    out: dict[int, dict[str, Any]] = {}
+    for sid, s in stocks.items():
+        rows = months.get(sid, [])
+        if s.foreign:
+            out[sid] = {"status": "foreign"}
+            continue
+        if sid in multi:
+            out[sid] = {"status": "multi_class"}
+            continue
+        if s.cik is None or not rows:
+            out[sid] = {"status": "missing"}
+            continue
+        doc: dict[str, Any] = {"status": "missing"}
+        for concept, basis in (("eps_diluted", "diluted"), ("eps_basic", "basic")):
+            quarters = quarterly_eps(
+                facts.get(s.cik, []), concept, sorted(splits.get(sid, [])), latest
+            )
+            if quarters:
+                doc = va.pe_history(quarters, rows, rows[-1], basis)
+                break
+        sector = sector_of.get(sid)
+        if sector and len(sector_pe[sector]) >= 5:
+            doc["sector"] = sector
+            doc["sector_median"] = round(float(np.median(sector_pe[sector])), 2)
+        out[sid] = doc
+    return out
+
+
 def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
     started = time.monotonic()
     result = ScoresResult()
@@ -353,6 +428,9 @@ def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
     for sid, doc in scores.items():
         doc["factors"] = ranked.get(sid) or {f: {"status": "missing"} for f in FACTORS}
     portfolios(conn, stocks, returns, scores)
+    for sid, doc in pe_histories(conn, stocks, splits, latest).items():
+        if sid in scores:
+            scores[sid]["pe_history"] = doc
     for doc in scores.values():
         for key in (
             "altman",
@@ -365,6 +443,7 @@ def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
             "dcf",
             "trend",
             "portfolio",
+            "pe_history",
         ):
             result.status[key][doc.get(key, {}).get("status", "missing")] += 1
 

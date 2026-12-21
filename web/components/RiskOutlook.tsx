@@ -4,10 +4,10 @@ import { formatCompact, formatDate, formatPercent } from "@/lib/format";
 import {
   BAND_LABEL, F_SIGNALS, FACTOR_PARTS, FACTORS, M_INDICES, REGIME_LABEL, SCORES_ABOUT, type Scores,
   ZONE_LABEL, altmanSentence, beneishSentence, dcfSentence, factorWords, formatFactorValue,
-  type Portfolio, betaSentence, garchSentence, movesSentence, paceSentence, portfolioSentence, rate, riskSentence, scoreUnavailable,
+  type Portfolio, betaSentence, peSentence, peUnavailable, garchSentence, movesSentence, paceSentence, portfolioSentence, rate, riskSentence, scoreUnavailable,
 } from "@/lib/scores";
 import a from "./AnalyticsSection.module.css";
-import { BetaChart, MovesChart } from "./RiskCharts";
+import { BetaChart, MovesChart, PeChart } from "./RiskCharts";
 import styles from "./RiskOutlook.module.css";
 
 function Card({ id, title, children, wide }: {
@@ -418,6 +418,21 @@ export function RiskOutlook({ scores }: { scores: Scores | null }) {
               </p>
             </>
           ) : <Na s={d} />}
+        </Card>
+
+        <Card id="pe_history" title="P/E against its history" wide>
+          {peSentence(s.pe_history ?? { status: "missing" }) ? (
+            <>
+              <p className={a.lead} data-testid="pe-sentence">{peSentence(s.pe_history!)}</p>
+              <PeChart p={s.pe_history!} />
+              <p className={a.fine}>
+                Price over the last four reported quarters of {s.pe_history!.basis ?? "diluted"} earnings
+                per share, each quarter counted from when it was reported. A P/E above its usual
+                range means investors pay more for each dollar of earnings than they used to: they
+                may expect faster growth, or earnings may have dipped. Not a valuation call.
+              </p>
+            </>
+          ) : <p className={a.na} data-testid="pe-na">{peUnavailable(s.pe_history)}</p>}
         </Card>
 
         <Card id="trend" title="Trend">

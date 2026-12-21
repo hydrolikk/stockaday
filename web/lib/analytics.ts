@@ -2,6 +2,7 @@
 // `analytics_latest`, plus the pure helpers the cards and charts use. Unit-tested.
 import type { Point } from "@/lib/ranges";
 import type { RatiosMetrics, RatiosSeries } from "@/lib/ratios";
+import type { TrendMetrics, TrendPoint } from "@/lib/trend";
 
 type Num = number | null;
 
@@ -55,6 +56,7 @@ export interface AnalyticsMetrics {
   volume: VolumeMetrics;
   ratios?: RatiosMetrics;                      // metric 6 (§6.4); absent before M9's first run
   correlation?: CorrelationMetrics;            // metric 7; absent before its first run
+  trend?: TrendMetrics;                        // metric 8; absent before its first run
 }
 
 export interface AnalyticsSeries {
@@ -63,6 +65,7 @@ export interface AnalyticsSeries {
   drawdown?: [string, number][];               // week's last session, DD
   spikes?: [string, number, number, 0 | 1][];  // session, z, volume, explained
   ratios?: RatiosSeries;
+  trend?: TrendPoint[];
 }
 
 export interface Analytics {
@@ -79,6 +82,7 @@ export const ABOUT = {
   volume: "/about#volume",
   ratios: "/about#ratios",
   correlation: "/about#correlation",
+  trend: "/about#price-trend",
 } as const;
 
 const ok = (v: Num | undefined): v is number => v != null && Number.isFinite(v);
@@ -117,7 +121,7 @@ export function formatPercentile(v: Num | undefined): string {
 }
 
 /** Why a card has no number, in words. Null when the card has its numbers. */
-export function unavailableReason(card: Exclude<keyof AnalyticsMetrics, "ratios" | "correlation">, m: AnalyticsMetrics): string | null {
+export function unavailableReason(card: Exclude<keyof AnalyticsMetrics, "ratios" | "correlation" | "trend">, m: AnalyticsMetrics): string | null {
   switch (card) {
     case "earnings": {
       const e = m.earnings;

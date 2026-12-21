@@ -123,6 +123,17 @@ def test_analytics_job(conn: psycopg.Connection[Any]) -> None:
 
     assert a["drawdown"]["status"] == "ok" and a["drawdown"]["max_dd"] <= 0
     assert sa["drawdown"][-1][0] == str(LATEST)
+    t = a["trend"]
+    assert t["status"] == "ok" and t["phase"] in ("up", "down", "sideways")
+    assert t["close"] == pytest.approx(sa["trend"][-1][1]) and sa["trend"][-1][0] == str(LATEST)
+    assert t["rs_peers"] == 2 and 0 <= t["rs_percentile"] <= 100  # AAA, BBB (FOR); NEW too young
+    assert t["sp500_12m"] == pytest.approx(MARKET[-1] / MARKET[-253] - 1, rel=1e-4)
+    assert analytics(conn, "NEW")[0]["trend"]["status"] == "insufficient"
+    breadth = conn.execute(
+        "SELECT session_date, stocks, n200, above200 FROM market_breadth ORDER BY session_date"
+    ).fetchall()
+    assert result.breadth_sessions == len(breadth) == 260 and breadth[-1][0] == LATEST
+    assert breadth[-1][1] == 4 and breadth[-1][2] == 3  # NEW has no 200-day average yet
     assert json.dumps(a, allow_nan=False)  # no NaN reaches the database
 
 

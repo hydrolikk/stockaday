@@ -62,3 +62,8 @@
 @media (max-width: 760px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
 }
+.keyDash {
+  display: inline-block; flex: none; width: 14px; height: 0;
+  border-top: 2px dashed var(--text-secondary);
+}
+.phase { font-weight: 600; }

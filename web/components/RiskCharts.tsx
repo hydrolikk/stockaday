@@ -2,7 +2,7 @@
 // labels and the legend, not by color alone; each mark has a native tooltip.
 
 import { formatDate, formatPercent } from "@/lib/format";
-import type { BetaPath, Moves } from "@/lib/scores";
+import type { BetaPath, Moves, PeHistory } from "@/lib/scores";
 import styles from "./RiskOutlook.module.css";
 
 function niceStep(span: number, target = 5): number {
@@ -127,6 +127,76 @@ export function MovesChart({ m }: { m: Extract<Moves, { counts: unknown }> }) {
       <figcaption className={styles.legend}>
         <span><i className={styles.keyBar} aria-hidden="true" /> Days with a return in each range</span>
         <span><i className={styles.keyCurve} aria-hidden="true" /> Normal curve, same mean and spread</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** Month-end P/E with its 10th-90th percentile band, the median and today's P/E. Very high
+ *  months are drawn at the top edge (their value is in the tooltip). */
+export function PeChart({ p }: { p: PeHistory }) {
+  const pts = p.points ?? [];
+  if (pts.length < 2 || p.p10 == null || p.p90 == null || p.median == null) return null;
+  const W = 440, H = 190, L = 30, R = 8, T = 10, B = 24;
+  const vals = pts.flatMap(([, v]) => (v == null ? [] : [v]));
+  const top = Math.max(p.p90 * 1.4, (p.now ?? 0) * 1.1);
+  let y0 = Math.max(0, Math.min(...vals, p.now ?? Infinity) * 0.9);
+  let y1 = Math.min(Math.max(...vals, p.now ?? 0) * 1.05, top);
+  if (y1 - y0 < 2) { y0 = Math.max(0, y0 - 1); y1 += 1; }
+  const n = pts.length + (p.now != null ? 1 : 0);
+  const X = (i: number) => L + (i / Math.max(1, n - 1)) * (W - L - R);
+  const Y = (v: number) => T + (1 - (Math.min(v, y1) - y0) / (y1 - y0)) * (H - T - B);
+  let d = "";
+  let pen = false;
+  pts.forEach(([, v], i) => {
+    if (v == null) { pen = false; return; }
+    d += `${pen ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`;
+    pen = true;
+  });
+  if (p.now != null && pen) d += `L${X(n - 1).toFixed(1)},${Y(p.now).toFixed(1)}`;
+  const years: { i: number; y: string }[] = [];
+  pts.forEach(([day], i) => {
+    if (i > 0 && day.slice(0, 4) !== pts[i - 1][0].slice(0, 4)) years.push({ i, y: day.slice(0, 4) });
+  });
+  const step = (W - L - R) / Math.max(1, n - 1);
+  return (
+    <figure className={styles.chart}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" data-testid="pe-chart"
+        aria-label={`P/E at each month end since ${formatDate(pts[0][0])}: median ${p.median.toFixed(1)}, `
+          + `8 months in 10 between ${p.p10.toFixed(1)} and ${p.p90.toFixed(1)}`
+          + `${p.now != null ? `, today ${p.now.toFixed(1)}` : ""}.`}>
+        {ticks(y0, y1, 4).map((v) => (
+          <g key={v}>
+            <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className={styles.gridline} />
+            <text x={L - 6} y={Y(v) + 4} textAnchor="end" className={styles.tick}>{v}</text>
+          </g>
+        ))}
+        {years.map(({ i, y }) => (
+          <g key={y}>
+            <line x1={X(i)} x2={X(i)} y1={T} y2={H - B} className={styles.gridline} />
+            <text x={X(i) + 3} y={H - B + 15} className={styles.tick}>{y}</text>
+          </g>
+        ))}
+        <rect x={L} width={W - L - R} y={Y(p.p90)} height={Math.max(0, Y(p.p10) - Y(p.p90))}
+          className={styles.band} />
+        <line x1={L} x2={W - R} y1={Y(p.median)} y2={Y(p.median)} className={styles.curve} />
+        <path d={d} className={styles.betaLine} />
+        {p.now != null && <circle cx={X(n - 1)} cy={Y(p.now)} r={4} className={styles.betaDot} />}
+        {pts.map(([day, v], i) => (
+          <rect key={day} x={X(i) - step / 2} y={T} width={step} height={H - T - B} className={styles.hit}>
+            <title>{`${formatDate(day)}: ${v == null ? "no P/E (loss over 12 months)" : `P/E ${v.toFixed(1)}`}`}</title>
+          </rect>
+        ))}
+        {p.now != null && (
+          <rect x={X(n - 1) - step / 2} y={T} width={step} height={H - T - B} className={styles.hit}>
+            <title>{`Today: P/E ${p.now.toFixed(1)}`}</title>
+          </rect>
+        )}
+      </svg>
+      <figcaption className={styles.legend}>
+        <span><i className={styles.keyLine} aria-hidden="true" /> P/E at month end</span>
+        <span><i className={styles.keyBand} aria-hidden="true" /> 8 months in 10</span>
+        <span><i className={styles.keyCurve} aria-hidden="true" /> Median</span>
       </figcaption>
     </figure>
   );

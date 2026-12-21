@@ -54,6 +54,8 @@
   .boardText { display: none; }
   .boardIcon { display: block; }
   .mark { width: 34px; height: 34px; }
+  /* No room for every link: the homepage strip links to the market page instead. */
+  .nav a.market { display: none; }
   .nav { margin-left: auto; gap: 6px 12px; flex-wrap: nowrap; white-space: nowrap; }
   .inner:has(.search) { flex-wrap: wrap; }
   .search { flex: 1 0 100%; margin-left: 0; }

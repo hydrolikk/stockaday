@@ -90,6 +90,17 @@ def seed(conn: psycopg.Connection[Any]) -> None:
             " sources) VALUES (100, 'TTM', '2026-06-30', 2026, %s, '{}')",
             (json.dumps(year(1.3)),),
         )
+        # MFG reports diluted EPS of 0.25 a quarter, filed 40 days after each quarter.
+        ends = [
+            date(2022 + k // 4, (3, 6, 9, 12)[k % 4], (31, 30, 30, 31)[k % 4]) for k in range(18)
+        ]
+        for k, end in enumerate(ends):
+            conn.execute(
+                "INSERT INTO fundamental_facts (cik, concept, period_start, period_end, value,"
+                " unit, form, filed, accession_no, tag) VALUES (100, 'eps_diluted', %s, %s, 0.25,"
+                " 'USD/shares', '10-Q', %s, %s, 'EarningsPerShareDiluted')",
+                (end - timedelta(days=90), end, end + timedelta(days=40), f"q-{k}"),
+            )
         # A stock no longer active keeps no scores.
         conn.execute(
             "INSERT INTO securities (security_id, ticker, name, is_active, delisted_on,"
@@ -152,6 +163,18 @@ def test_scores_every_active_stock(conn: psycopg.Connection[Any]) -> None:
         "gross_profitability", "roa", "cash_conversion", "low_leverage",
     }  # fmt: skip
     assert "gross_profitability" not in bnk["factors"]["quality"]["parts"]
+
+    # P/E against its history: EPS 1.00 a year, so the P/E is the price.
+    pe = mfg["pe_history"]
+    assert pe["status"] == "ok" and pe["basis"] == "diluted" and pe["eps_ttm"] == 1.0
+    last_close = conn.execute(
+        "SELECT close FROM daily_prices WHERE security_id = 1 ORDER BY session_date DESC LIMIT 1"
+    ).fetchone()
+    assert last_close is not None and pe["now"] == round(last_close[0], 2)
+    assert pe["months"] >= 30 and 0 <= pe["percentile"] <= 100
+    assert "sector_median" not in pe  # fewer than 5 stocks with a P/E in the sector
+    assert srv["pe_history"] == {"status": "missing"}
+    assert foreign["pe_history"] == {"status": "foreign"}
 
     # A second run replaces the rows.
     assert run(conn, LATEST).written == 4

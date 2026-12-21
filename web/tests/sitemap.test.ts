@@ -27,7 +27,7 @@ describe("sitemap.xml", () => {
     env("", "1");
     const urls = (await sitemap()).map((e) => e.url);
     expect(urls).toEqual([
-      "https://stockaday.app/", "https://stockaday.app/about", "https://stockaday.app/disclaimer",
+      "https://stockaday.app/", "https://stockaday.app/about", "https://stockaday.app/market", "https://stockaday.app/disclaimer",
       "https://stockaday.app/terms", "https://stockaday.app/privacy", "https://stockaday.app/pricing",
       "https://stockaday.app/blog", "https://stockaday.app/lifestyle", "https://stockaday.app/leaderboard",
       "https://stockaday.app/blog/a-week-of-dividends-2026-12-11",

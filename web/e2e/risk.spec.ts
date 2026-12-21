@@ -30,7 +30,7 @@ test.describe("risk and outlook", () => {
     );
     await expect(page.getByTestId("dcf-sentence")).toContainText("Revenue grew 4.1% a year");
     await expect(page.getByTestId("trend-table").locator("tbody tr")).toHaveCount(4);
-    await expect(section.getByRole("link", { name: "How is this calculated?" })).toHaveCount(10);
+    await expect(section.getByRole("link", { name: "How is this calculated?" })).toHaveCount(11);
     // GARCH in the bad-days card, the beta over time and the daily moves.
     await expect(page.getByTestId("garch-sentence")).toContainText(
       "GARCH reads today's volatility at 16.0% a year, close to its usual level of 16.0%",
