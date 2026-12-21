@@ -26,10 +26,10 @@
 }
 .button:hover { opacity: 0.9; }
 
-/* Books: five covers a row on desktop, fewer as the screen narrows, one on phones. */
-.books { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.books .title { font-size: 0.98rem; }
-.books .button {
+/* Books and vests: five a row on desktop, fewer as the screen narrows, one on phones. */
+.shelf { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.shelf .title { font-size: 0.98rem; }
+.shelf .button {
   align-self: stretch; justify-content: center; text-align: center; white-space: normal;
   padding: 8px 10px; font-size: 0.85rem;
 }
@@ -43,16 +43,19 @@
   text-align: center; background: linear-gradient(160deg, var(--surface-1), var(--surface-0));
   border: 1px solid var(--border); border-radius: 4px;
 }
+/* Vests: square product photos, usually on white. */
+.photo { aspect-ratio: 1 / 1; background: #fff; }
+.photo img { object-fit: contain; }
 .coverTitle { font-weight: 700; font-size: 1rem; line-height: 1.25; }
 .coverAuthor { font-size: 0.8rem; color: var(--text-secondary); }
 
 @media (max-width: 900px) {
-  .books { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  .books { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .grid, .books { grid-template-columns: 1fr; }
-  .books .cover { max-width: 240px; margin: 0 auto 4px; }
+  .grid, .shelf { grid-template-columns: 1fr; }
+  .shelf .cover { max-width: 240px; margin: 0 auto 4px; }
 }

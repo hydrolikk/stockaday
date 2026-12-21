@@ -410,6 +410,8 @@ INSERT INTO lifestyle_items (category, title, subtitle, note, url, position) VAL
   ('books', 'Example Book Five', 'D. Writer', 'A cover from the link.', 'https://www.amazon.com/gp/product/0000000005', 5),
   ('books', 'Example Book Six', 'E. Writer', 'A cover from the link.', 'https://www.amazon.com/dp/0000000006', 6);
 UPDATE lifestyle_items SET visible = true, url = 'https://flights.booking.com/' WHERE category = 'flights' AND title = 'New York';
+-- A vest with a product link (fake ASIN), for its photo.
+UPDATE lifestyle_items SET url = 'https://www.amazon.com/Arcteryx-Vest/dp/B00000000V/ref=sr_1_1' WHERE category = 'vests' AND title = 'Arc''teryx';
 
 -- Robot players (SPEC §5.11): one robot with a vote on the pick whose week is still open, so it
 -- shows on the XP board (10 XP) but not on the scored boards. Its player number comes last.

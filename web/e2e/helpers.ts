@@ -95,7 +95,7 @@ const COVER = readFileSync(path.join(__dirname, "fixtures", "cover.svg"));
 // Amazon's answer for a product it has no image of: a 1×1 GIF.
 const PIXEL = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
 
-/** Answers Amazon's image server for the Lifestyle book covers: tests never touch the network. */
+/** Answers Amazon's image server for the Lifestyle images: tests never touch the network. */
 export async function fakeCovers(page: Page) {
   await page.route("https://m.media-amazon.com/**", (route) => {
     const missing = route.request().url().includes("B000000004");

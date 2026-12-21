@@ -641,7 +641,7 @@ the server), as in development and e2e. With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` a
 `/lifestyle` lists a few curated things to buy, in three groups: books (Amazon), sleeveless
 vests by brand (Amazon or the brand's shop) and flights to financial centres (Booking.com).
 - **Data:** `lifestyle_items` (migration 0014): category (`books`, `vests`, `flights`), title,
-  subtitle, note, `url` (https only, or empty), `cover_url` (migration 0026, books only, https or empty), position, visible. The page reads it through
+  subtitle, note, `url` (https only, or empty), `cover_url` (migration 0026, books and vests, https or empty), position, visible. The page reads it through
   `web_ro`; the admin edits it at `/admin/lifestyle` through `web_app`. Only visible items with a
   link show; an empty group is left out. The migration seeds four vest brands (Amazon search
   links) and twelve hidden destinations waiting for a Booking.com link.
@@ -649,12 +649,13 @@ vests by brand (Amazon or the brand's shop) and flights to financial centres (Bo
   `AMAZON_ASSOCIATE_TAG` to Amazon links and `aid=` from `BOOKING_AFFILIATE_ID` to Booking.com
   links when the page renders, and leaves a link that already has one alone. Empty = plain links.
 - **Links** open in a new tab with `rel="sponsored noopener"`.
-- **Book covers:** each book shows its cover, loaded by the visitor's browser from Amazon's image
-  server (`m.media-amazon.com/images/P/{ASIN}…`), the ASIN read from the book's `/dp/` link
-  (`web/lib/covers.ts`). `cover_url` replaces it. With neither, or when Amazon answers with its
-  1×1 placeholder, a plain cover with the title and author shows. Books sit five a row on
-  desktop, four and then three as the screen narrows, and one a row on phones (≤ 640 px).
-  Vests and flights stay text only.
+- **Images:** each book shows its cover and each vest its photo, loaded by the visitor's browser
+  from Amazon's image server (`m.media-amazon.com/images/P/{ASIN}…`), the ASIN read from the
+  item's `/dp/` link (`web/lib/covers.ts`). `cover_url` replaces it. With neither, or when Amazon
+  answers with its 1×1 placeholder, a plain card with the title and subtitle shows. Covers are
+  2:3, vest photos square on white. Books and vests sit five a row on desktop, four and then
+  three as the screen narrows, and one a row on phones (≤ 640 px); the buy button sits at the
+  bottom of each card. Flights stay text only.
 - **Disclosure** at the top: affiliate links may earn a commission, and "As an Amazon Associate
   I earn from qualifying purchases." `/privacy` and `/terms` say the same.
 - **Access:** open without the shared password (affiliate programs review the page before

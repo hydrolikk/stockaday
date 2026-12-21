@@ -48,11 +48,11 @@ function Fields({ item, idPrefix, category }: { item?: LifestyleItem; idPrefix: 
         <input id={f("url")} name="url" type="url" className={styles.textInput} defaultValue={item?.url ?? ""} placeholder="https://" />
         <span className={styles.hint}>Paste the plain product or search link. The affiliate ID is added when the page shows it. Without a link the item stays hidden.</span>
       </div>
-      {category === "books" && (
+      {category !== "flights" && (
         <div className={`${styles.field} ${own.wide}`}>
-          <label htmlFor={f("cover")}>Cover image</label>
+          <label htmlFor={f("cover")}>{category === "books" ? "Cover image" : "Photo"}</label>
           <input id={f("cover")} name="cover" type="url" className={styles.textInput} defaultValue={item?.coverUrl ?? ""} placeholder="https://" />
-          <span className={styles.hint}>Leave empty to use the Amazon cover of the product in the link. Paste an image address if it is missing or wrong.</span>
+          <span className={styles.hint}>Leave empty to use the Amazon image of the product in the link. Paste an image address if it is missing or wrong.</span>
         </div>
       )}
       <div className={styles.field}>

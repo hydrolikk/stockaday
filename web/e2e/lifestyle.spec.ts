@@ -26,6 +26,14 @@ test.describe("Lifestyle", () => {
 
     const vests = page.getByTestId("lifestyle-vests");
     await expect(vests.getByTestId("lifestyle-item")).toHaveCount(4);
+    // Vests: the product photo from the link's ASIN, or a plain card for a search link.
+    const photo = (t: string) => vests.getByTestId("lifestyle-item").filter({ hasText: t }).getByTestId("item-image");
+    await expect(photo("Arc'teryx")).toHaveAttribute("data-cover", "image");
+    await expect(photo("Arc'teryx").getByRole("img", { name: "Photo of Arc'teryx" }))
+      .toHaveAttribute("src", "https://m.media-amazon.com/images/P/B00000000V.01._SCLZZZZZZZ_SX500_.jpg");
+    await expect(photo("Patagonia")).toHaveAttribute("data-cover", "fallback");
+    const vestTops = await vests.getByTestId("lifestyle-item").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(vestTops.filter((t) => t === vestTops[0]).length).toBe(info.project.name === "phone" ? 1 : 4);
     const patagonia = vests.getByTestId("lifestyle-item").filter({ hasText: "Patagonia" }).getByRole("link");
     await expect(patagonia).toHaveAttribute("href", "https://www.amazon.com/s?k=patagonia+vest&tag=test-20");
     await expect(patagonia).toHaveAttribute("rel", "sponsored noopener");
@@ -35,7 +43,7 @@ test.describe("Lifestyle", () => {
     // Books: the cover from the link's ASIN, or a plain one with the title.
     const books = page.getByTestId("lifestyle-books");
     await expect(books).toContainText("The Intelligent Investor");
-    const cover = (t: string) => books.getByTestId("lifestyle-item").filter({ hasText: t }).getByTestId("book-cover");
+    const cover = (t: string) => books.getByTestId("lifestyle-item").filter({ hasText: t }).getByTestId("item-image");
     await expect(cover("The Intelligent Investor")).toHaveAttribute("data-cover", "fallback");
     await expect(cover("Example Book Four")).toHaveAttribute("data-cover", "fallback");
     await expect(cover("Example Book Two")).toHaveAttribute("data-cover", "image");
@@ -60,6 +68,8 @@ test.describe("Lifestyle", () => {
     await page.screenshot({ path: `e2e/screenshots/lifestyle-${info.project.name}.png`, fullPage: true });
     await books.scrollIntoViewIfNeeded();
     await books.screenshot({ path: `e2e/screenshots/lifestyle-books-${info.project.name}.png` });
+    await vests.scrollIntoViewIfNeeded();
+    await vests.screenshot({ path: `e2e/screenshots/lifestyle-vests-${info.project.name}.png` });
 
     // The rest of the site still needs the password, and the admin page is not there.
     await page.goto("/lifestyle/x");

@@ -6,7 +6,7 @@ import { affiliateIds, affiliateUrl, shopName } from "@/lib/affiliate";
 import { coverUrl } from "@/lib/covers";
 import { isDemo } from "@/lib/demo";
 import { CATEGORIES, CATEGORY_LABELS, type LifestyleItem, visibleItems } from "@/lib/lifestyle";
-import { BookCover } from "./BookCover";
+import { ItemImage } from "./ItemImage";
 import styles from "./lifestyle.module.css";
 
 // The Lifestyle page (SPEC §5.10): curated books, vests and flights with affiliate links. Open to
@@ -45,10 +45,13 @@ export default async function LifestylePage() {
               <section key={c} className="section" aria-labelledby={`lifestyle-${c}`} data-testid={`lifestyle-${c}`}>
                 <h2 id={`lifestyle-${c}`} className={styles.sectionTitle}>{label.title}</h2>
                 <p className={styles.sectionIntro}>{label.intro}</p>
-                <ul className={c === "books" ? styles.books : styles.grid}>
+                <ul className={c === "flights" ? styles.grid : styles.shelf}>
                   {list.map((i) => (
                     <li key={i.id} className={`card ${styles.item}`} data-testid="lifestyle-item">
-                      {c === "books" && <BookCover src={coverUrl(i)} title={i.title} author={i.subtitle} />}
+                      {c !== "flights" && (
+                        <ItemImage src={coverUrl(i)} title={i.title} author={i.subtitle}
+                          kind={c === "books" ? "cover" : "photo"} />
+                      )}
                       {i.subtitle && <p className={styles.subtitle}>{i.subtitle}</p>}
                       <h3 className={styles.title}>{i.title}</h3>
                       {i.note && <p className={styles.note}>{i.note}</p>}
