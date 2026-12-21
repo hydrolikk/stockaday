@@ -287,6 +287,76 @@ export function DrawdownChart({ points, ticker }: { points: [string, number][]; 
   );
 }
 
+// --- 8. Where the price sits ---------------------------------------------------------------
+
+/** The last year, weekly: the price with its 50- and 200-day averages. */
+export function TrendChart({ points, ticker }: {
+  points: [string, number, number, number][]; ticker: string;
+}) {
+  const { ref, width } = useWidth();
+  const [hover, setHover] = useState<number | null>(null);
+  const height = 180;
+  const m = { top: 10, right: 8, bottom: 22, left: 48 };
+  const values = points.flatMap((p) => [p[1], p[2], p[3]]);
+  const ticks = niceTicks(Math.min(...values), Math.max(...values), 4);
+  const y = linear(ticks[0], ticks[ticks.length - 1], height - m.bottom, m.top);
+  const x = linear(0, Math.max(1, points.length - 1), m.left, width - m.right);
+  const xs = points.map((_, i) => x(i));
+  const line = (k: 1 | 2 | 3) =>
+    points.map((p, i) => `${i ? "L" : "M"}${xs[i].toFixed(1)},${y(p[k]).toFixed(1)}`).join("");
+  const months = points.flatMap(([d], i) =>
+    i > 0 && d.slice(0, 7) !== points[i - 1][0].slice(0, 7) ? [i] : []);
+  const step = Math.ceil(months.length / Math.max(1, Math.floor((width - m.left) / 48)));
+  const onMove = (e: PointerEvent<SVGRectElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setHover(nearestIndex(xs, e.clientX - box.left + m.left));
+  };
+  const h = hover == null ? null : points[hover];
+  const price = (v: number) => `$${v.toFixed(2)}`;
+  // Axis labels share one format: whole dollars when the ticks are a dollar or more apart.
+  const tickDigits = ticks.length > 1 && ticks[1] - ticks[0] >= 1 ? 0 : 2;
+  const tick = (v: number) => `$${v.toFixed(tickDigits)}`;
+  return (
+    <div ref={ref} className={styles.chartBox} data-testid="trend-chart" data-points={points.length}>
+      {width > 0 && (
+        <svg width={width} height={height} role="img"
+          aria-label={`${ticker} over the last year, weekly, with its 50-day and 200-day averages. Key values are listed above the chart.`}>
+          <YAxis ticks={ticks} y={y} left={m.left} right={width - m.right} fmt={tick} />
+          {months.filter((_, k) => k % step === 0).map((i) => (
+            <text key={i} x={xs[i]} y={height - 6} textAnchor="middle" fontSize={FONT} fill="var(--text-muted)">
+              {formatDate(points[i][0]).split(" ")[1]}
+            </text>
+          ))}
+          <path d={line(3)} fill="none" stroke="var(--text-secondary)" strokeWidth={2} strokeDasharray="5 4" />
+          <path d={line(2)} fill="none" stroke="var(--series-2)" strokeWidth={2} strokeLinejoin="round" />
+          <path d={line(1)} fill="none" stroke="var(--series-1)" strokeWidth={2} strokeLinejoin="round" />
+          {h && hover != null && (
+            <g aria-hidden="true">
+              <line x1={xs[hover]} x2={xs[hover]} y1={m.top} y2={height - m.bottom} stroke="var(--text-muted)" strokeDasharray="3 3" />
+              <circle cx={xs[hover]} cy={y(h[1])} r={4} fill="var(--series-1)" stroke="var(--surface-1)" strokeWidth={2} />
+            </g>
+          )}
+          <rect x={m.left} y={0} width={Math.max(0, width - m.left - m.right)} height={height} fill="transparent"
+            onPointerMove={onMove} onPointerLeave={() => setHover(null)} data-testid="trend-hover" />
+        </svg>
+      )}
+      {h && hover != null && (
+        <Tooltip x={xs[hover]} y={y(h[1])} width={width}>
+          <strong>Week ending {formatDate(h[0])}</strong>
+          <span><i className={styles.keyLine1} /> {ticker} <b className="num">{price(h[1])}</b></span>
+          <span><i className={styles.keyLine2} /> 50-day <b className="num">{price(h[2])}</b></span>
+          <span><i className={styles.keyDash} /> 200-day <b className="num">{price(h[3])}</b></span>
+        </Tooltip>
+      )}
+      <p className={styles.legend}>
+        <span><i className={styles.keyLine1} /> {ticker} (dividends reinvested)</span>
+        <span><i className={styles.keyLine2} /> 50-day average</span>
+        <span><i className={styles.keyDash} /> 200-day average</span>
+      </p>
+    </div>
+  );
+}
+
 // --- 6. Financial ratios: DuPont and leverage -----------------------------------------------
 
 type YearValue = [string, number | null]; // label, value (null: n/a or n/m)

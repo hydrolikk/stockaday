@@ -2,7 +2,7 @@
 // Members only. Every figure describes the past or what the price implies; none is a rating,
 // a price target or a forecast.
 
-import { formatPercent } from "@/lib/format";
+import { formatDate, formatPercent } from "@/lib/format";
 
 type Missing = { status: "missing" | "foreign" | "financial" | "insufficient"; missing?: string[] };
 
@@ -124,12 +124,22 @@ export type Moves = Short | {
   worst: [string, number][]; best: [string, number][];
 };
 
+/** P/E against its own history (SPEC §6.7): month-end P/E points over up to 5 years. */
+export type PeHistory = {
+  status: "ok" | "negative_eps" | "stale" | "insufficient" | "missing" | "foreign" | "multi_class";
+  basis?: "diluted" | "basic"; months?: number; negative_months?: number; min_months?: number;
+  points?: [string, number | null][]; start?: string; median?: number; p10?: number;
+  p90?: number; low?: number; high?: number; now?: number; eps_ttm?: number;
+  percentile?: number; sector?: string; sector_median?: number;
+};
+
 export type ScoresDoc = {
   as_of: string;
   period?: { fy0: number; fy0_end: string; ttm_end: string | null };
   altman: AltmanScore; piotroski: PiotroskiScore; beneish: BeneishScore; risk: MarketRisk;
   dcf: ReverseDcf; trend: Trend; factors?: Partial<Record<Factor, FactorScore>>;
   portfolio?: Portfolio; garch?: GarchFit; beta_path?: BetaPath; moves?: Moves;
+  pe_history?: PeHistory;
 };
 
 export type Scores = { asOf: string; scores: ScoresDoc };
@@ -145,6 +155,7 @@ export const SCORES_ABOUT = {
   portfolio: "/about#balance",
   beta_path: "/about#beta-path",
   moves: "/about#moves",
+  pe_history: "/about#pe-history",
 } as const;
 
 /** Why a model has no figure, in words; null when it has one. */
@@ -303,4 +314,37 @@ export function movesSentence(m: Moves): string | null {
     + `expects ${exp}.`;
   if (ratio >= 2) return `${lead} Big surprises came more often than the bell curve suggests.`;
   return lead;
+}
+
+const pe = (v: number) => v.toFixed(1);
+const monthYear = (iso: string) => formatDate(iso).split(" ").slice(1).join(" ");
+
+/** Today's P/E against the months before, the range, and the sector's median today. */
+export function peSentence(p: PeHistory): string | null {
+  const sector = p.sector_median != null && p.sector
+    ? ` The median P/E in ${p.sector} today is ${pe(p.sector_median)}.` : "";
+  if (p.status === "ok" && p.now != null && p.percentile != null && p.start) {
+    const share = Math.round(p.percentile);
+    const where = share >= 50 ? `higher than in ${share}%` : `lower than in ${100 - share}%`;
+    return `At ${pe(p.now)} times the last 12 months' earnings, the P/E is ${where} of the `
+      + `months since ${monthYear(p.start)}. Over that time it ranged from ${pe(p.low!)} to `
+      + `${pe(p.high!)}, with a median of ${pe(p.median!)}; 8 months in 10 were between `
+      + `${pe(p.p10!)} and ${pe(p.p90!)}.${sector}`;
+  }
+  if ((p.status === "negative_eps" || p.status === "stale") && p.median != null && p.start) {
+    const why = p.status === "negative_eps"
+      ? "The last four reported quarters add up to a loss, so there is no P/E today."
+      : "No quarter has been reported recently enough for a P/E today.";
+    return `${why} Since ${monthYear(p.start)}, its median P/E was ${pe(p.median)}.${sector}`;
+  }
+  return null;
+}
+
+export function peUnavailable(p: PeHistory | undefined): string {
+  switch (p?.status) {
+    case "foreign": return "Not available: the company files its accounts outside the SEC's US forms.";
+    case "multi_class": return "Not available for companies with several share classes: earnings per share do not say which class they belong to.";
+    case "insufficient": return "Not enough history: at least 2 years of months with positive earnings are needed.";
+    default: return "Not available: no quarterly earnings per share in the SEC filings we read.";
+  }
 }

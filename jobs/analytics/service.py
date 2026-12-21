@@ -20,6 +20,7 @@ import psycopg
 
 from jobs.analytics import correlation as corr
 from jobs.analytics import metrics as m
+from jobs.analytics import trend as tm
 from jobs.financials import metric as fm
 
 NO_SECTOR = {None, "", "Unclassified"}
@@ -31,6 +32,7 @@ class AnalyticsResult:
     written: int = 0
     without_prices: int = 0
     sectors: int = 0
+    breadth_sessions: int = 0
     exclusions: list[tuple[str, str, float]] = field(default_factory=list)
     status: dict[str, Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
     seconds: float = 0.0
@@ -41,6 +43,7 @@ class AnalyticsResult:
             "written": self.written,
             "without_prices": self.without_prices,
             "sectors": self.sectors,
+            "breadth_sessions": self.breadth_sessions,
             "exclusions": len(self.exclusions),
             "exclusion_sample": self.exclusions[:20],
             "status": {k: dict(v) for k, v in self.status.items()},
@@ -164,6 +167,7 @@ class StockWork:
     ytd: float
     cik: int | None = None
     last_close: float | None = None
+    return_12m: float = math.nan
 
 
 def _per_stock(
@@ -177,13 +181,13 @@ def _per_stock(
     today: date,
     sigma_market: float,
     news_days: set[pd.Timestamp],
-) -> tuple[pd.Series, StockWork | None]:
+) -> tuple[pd.Series, pd.Series, StockWork | None]:
     close = pd.Series(g["close"].to_numpy(float), index=pd.DatetimeIndex(g["d"]))
     volume = pd.Series(g["volume"].to_numpy(float), index=close.index)
     tr = m.total_return_index(close, divs)
     r = m.simple_returns(m.on_calendar(tr, inp.calendar))
     if not sec.active:
-        return r, None
+        return r, tr, None
     latest = inp.calendar[-1]
     metrics: dict[str, Any] = {}
     series: dict[str, Any] = {}
@@ -264,16 +268,29 @@ def _per_stock(
     }
     series["spikes"] = [[day(t), num(z, 4), int(v), int(why)] for t, z, v, why in vs["spikes"]]
 
-    return r, StockWork(
-        int(sec.id),
-        str(sec.ticker),
-        None if sec.sector in NO_SECTOR or pd.isna(sec.sector) else sec.sector,
+    # 8. Where the price sits: the total-return index rescaled to end at the last close.
+    pt = tm.price_trend(tr * (float(close.iloc[-1]) / float(tr.iloc[-1])) if len(tr) else tr)
+    if pt["status"] == "ok":
+        series["trend"] = [[t, num(p), num(a), num(b)] for t, p, a, b in pt.pop("series")]
+        metrics["trend"] = {k: (num(v) if isinstance(v, float) else v) for k, v in pt.items()}
+    else:
+        metrics["trend"] = pt
+
+    return (
+        r,
         tr,
-        metrics,
-        series,
-        ytd,
-        None if pd.isna(sec.cik) else int(float(str(sec.cik))),
-        float(close.iloc[-1]) if len(close) else None,
+        StockWork(
+            int(sec.id),
+            str(sec.ticker),
+            None if sec.sector in NO_SECTOR or pd.isna(sec.sector) else sec.sector,
+            tr,
+            metrics,
+            series,
+            ytd,
+            None if pd.isna(sec.cik) else int(float(str(sec.cik))),
+            float(close.iloc[-1]) if len(close) else None,
+            float(pt["return_12m"]) if pt.get("return_12m") is not None else math.nan,
+        ),
     )
 
 
@@ -311,6 +328,7 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
 
     returns_by_sector: dict[str, dict[int, pd.Series]] = defaultdict(dict)
     active_returns: dict[int, pd.Series] = {}
+    indexes: dict[int, pd.Series] = {}
     work: list[StockWork] = []
     priced: set[int] = set()
     for key, g in inp.prices.groupby("id", sort=False):
@@ -321,7 +339,7 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
         sec = securities.loc[sid]
         cik = sec["cik"]
         events = by_cik.get(int(float(str(cik))), no_events) if not pd.isna(cik) else no_events
-        r, w = _per_stock(
+        r, tr, w = _per_stock(
             inp,
             sec,
             g,
@@ -333,6 +351,7 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
             sigma_market,
             news_by_id.get(sid, set()),
         )
+        indexes[sid] = tr
         if not (pd.isna(sec.sector) or sec.sector in NO_SECTOR):
             returns_by_sector[str(sec.sector)][sid] = r
         if w is not None:
@@ -367,6 +386,12 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
     for w in work:
         _sector_part(w, levels.get(w.sector) if w.sector else None, y0, ytd_by_sector)
 
+    # 8. The 12-month return's percentile among all active stocks, and the S&P 500's.
+    _relative_strength(work, inp.market)
+    # Market breadth over every stock with prices, delisted ones included (SPEC §6.9).
+    breadth = tm.breadth(indexes, inp.calendar)
+    result.breadth_sessions = len(breadth)
+
     # 7. Correlations with every other active stock.
     _correlations(work, active_returns, securities, inp.calendar, rm)
 
@@ -377,10 +402,30 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
         for card, values in w.metrics.items():
             result.status[card][values["status"]] += 1
 
-    _write(conn, latest.date(), work, index_rows)
+    _write(conn, latest.date(), work, index_rows, breadth)
     result.written = len(work)
     result.seconds = time.monotonic() - started
     return result
+
+
+def _relative_strength(work: list[StockWork], market: pd.Series) -> None:
+    rets = [w.return_12m for w in work if math.isfinite(w.return_12m)]
+    spx = (
+        float(market.iloc[-1] / market.iloc[-tm.YEAR - 1] - 1.0)
+        if len(market) > tm.YEAR
+        else math.nan
+    )
+    for w in work:
+        t = w.metrics.get("trend", {})
+        if t.get("status") != "ok":
+            continue
+        t["sp500_12m"] = num(spx)
+        if math.isfinite(w.return_12m):
+            others = list(rets)
+            others.remove(w.return_12m)
+            pct, peers = m.percentile_rank(w.return_12m, others)
+            t["rs_percentile"] = num(pct, 3)
+            t["rs_peers"] = peers
 
 
 def _correlations(
@@ -505,6 +550,7 @@ def _write(
     as_of: date,
     work: list[StockWork],
     index_rows: list[tuple[str, date, float, int]],
+    breadth: pd.DataFrame,
 ) -> None:
     with conn.transaction():
         conn.execute(
@@ -528,3 +574,12 @@ def _write(
         ) as cp:
             for row in index_rows:
                 cp.write_row(row)
+        if not breadth.empty:
+            first = pd.Timestamp(breadth.index[0]).date()
+            conn.execute("DELETE FROM market_breadth WHERE session_date >= %s", (first,))
+            cols = list(breadth.columns)
+            with conn.cursor().copy(
+                f"COPY market_breadth (session_date, {', '.join(cols)}) FROM STDIN"
+            ) as cp:
+                for t, row in zip(breadth.index, breadth.itertuples(index=False), strict=True):
+                    cp.write_row((pd.Timestamp(t).date(), *(int(x) for x in row)))

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -289,6 +290,71 @@ export default function About() {
           </ul>
           <p>A correlation describes the past year only and says nothing about cause.</p>
         </Section>
+        <Section id="price-trend" title="Where the price sits">
+          <p>
+            The stock&apos;s price against its own averages, from the total return (dividends
+            reinvested) rescaled to end at the last close. The averages are of the last 50, 150
+            and 200 sessions; the 200-day average&apos;s slope compares it with its value 21
+            sessions (a month) earlier.
+          </p>
+          <ul>
+            <li><b>Uptrend</b>: the price is above its 150-day average, the 150-day is above the
+              200-day, and the 200-day is rising. <b>Downtrend</b>: the mirror image.
+              Anything else is <b>no clear trend</b>. This is the stage analysis of Stan Weinstein
+              (<i>Secrets for Profiting in Bull and Bear Markets</i>, 1988), as Mark Minervini
+              uses it to describe a stock&apos;s life cycle (<i>Trade Like a Stock Market
+              Wizard</i>, 2013). The card says how many sessions in a row the stock has been in
+              its phase, as far back as the averages go.</li>
+            <li><b>52-week high and low</b>: the highest and lowest of these closes over the
+              last 252 sessions (the key statistics show the intraday ones).</li>
+            <li><b>12-month return rank</b>: the share of the other active stocks we follow whose
+              return over the last 252 sessions was lower. The S&amp;P 500 figure is its price
+              index, without dividends.</li>
+          </ul>
+          <p>
+            It describes the past year. Trends are easy to see afterwards and end without
+            warning: none of this is a signal to buy or sell. At least 272 sessions of prices are
+            needed.
+          </p>
+        </Section>
+
+        <Section id="breadth" title="Market breadth">
+          <p>
+            On <Link href="/market">the market page</Link>, every night, over every NYSE stock we
+            follow that traded that session (delisted ones included, on the days they traded),
+            from the total-return series:
+          </p>
+          <ul>
+            <li>The share that closed above their 50-day and 200-day averages, among those with
+              a close on each of those sessions.</li>
+            <li>New 52-week highs and lows: stocks whose close was the highest (lowest) of the
+              last 252 sessions, among those with at least 200 closes in that year.</li>
+            <li>Advancers and decliners: stocks whose total return was up (down) on the day. A
+              move over 50% in a day is treated as bad data and left out.</li>
+          </ul>
+          <p>
+            An index such as the S&amp;P 500 weighs companies by size, so a few large stocks can
+            lift it while most stocks fall. Breadth counts every stock equally; Larry Connors and
+            Cesar Alvarez test such measures in <i>How Markets Really Work</i> (2012).
+          </p>
+        </Section>
+
+        <Section id="sectors" title="Sector performance">
+          <p>
+            The market page shows each sector index (the equal-weighted, daily-rebalanced index
+            of metric 3) over the last 21, 63, 126 and 252 sessions and since the last session of
+            the previous year, next to the S&amp;P 500 over the same sessions. The shade is the
+            difference in percentage points: within 1, 1 to 3, 3 to 7, or more than 7. The
+            sector indexes reinvest dividends and the S&amp;P 500 figure does not, which favors
+            the sectors by about 1.5 points a year.
+          </p>
+          <p>
+            The textbook order in which sectors lead through an economic cycle is from Deborah
+            Owen and Robin Griffiths (<i>Mapping the Markets</i>, 2006). It is a way to read the
+            table, not a forecast: the phases of a cycle are clear only afterwards.
+          </p>
+        </Section>
+
         <Section id="insiders" title="Insider trades">
           <p>
             Officers, directors and owners of more than 10% of a US company must report each
@@ -536,6 +602,28 @@ export default function About() {
             efficient frontier of the five stocks: the lowest volatility for each return, short
             sales allowed (Merton, 1972). It is a measure of past diversification, not advice to
             buy any of these stocks.
+          </p>
+        </Section>
+
+        <Section id="pe-history" title="18. P/E against its history">
+          <p>
+            Whether a P/E of 25 is high depends on the company. Here the stock&apos;s P/E today is
+            compared with its own P/E at each month end of the last 5 years (Stephen Bolten,
+            <i> Stock Market Cycles</i>, 2000, on how the multiple moves through a cycle):
+          </p>
+          <F>P/Eₜ = close at month end / EPS of the four latest quarters reported by then</F>
+          <p>
+            EPS is diluted (basic when diluted is not reported), from the 10-Q and 10-K figures
+            used for the key statistics, adjusted for every split since. To use only what was
+            known at the time, a quarter counts from 45 days after it ends, or 75 days for a
+            fourth quarter taken from the annual report. A month whose four quarters add up to a
+            loss, or whose latest quarter is over 200 days old, has no P/E. At least 24 months
+            with a P/E are needed.
+          </p>
+          <p>
+            The card gives the share of months with a lower P/E than today, the median, and the
+            band holding 8 months in 10 (10th to 90th percentile), with the median P/E of the
+            sector&apos;s stocks today. Companies with several share classes are left out.
           </p>
         </Section>
       </main>

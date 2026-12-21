@@ -29,6 +29,16 @@ function CalendarIcon({ className }: { className: string }) {
   );
 }
 
+function ChartIcon({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 4v16h16" />
+      <path d="M7 15l4-4 3 3 5-6" />
+    </svg>
+  );
+}
+
 function StarIcon({ className }: { className: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"
@@ -74,6 +84,10 @@ export async function SiteHeader() {
               <TrophyIcon className={styles.boardIcon} />
             </Link>
           )}
+          <Link href="/market" aria-label="Market" className={`${styles.board} ${styles.market}`} data-testid="market-link">
+            <span className={styles.boardText}>Market</span>
+            <ChartIcon className={styles.boardIcon} />
+          </Link>
           {!isDemo() && <Link href="/blog">Blog</Link>}
           {!isDemo() && <Link href="/lifestyle">Lifestyle</Link>}
           {v.admin && <Link href="/admin">Admin</Link>}

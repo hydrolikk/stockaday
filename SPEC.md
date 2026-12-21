@@ -275,6 +275,8 @@ insider_trades (accession_no FK → insider_filings ON DELETE CASCADE, seq small
                 planned bool, after_exercise bool, PRIMARY KEY (accession_no, seq))  -- web_ro may SELECT
 sector_index (sector text, session_date date, level double precision, n_constituents smallint,
               PRIMARY KEY (sector, session_date))
+market_breadth (session_date date PK, stocks, n50, above50, n200, above200, n_hl, new_highs,  -- §6.9,
+                new_lows, advancers, decliners, unchanged)  -- all integer; migration 0028; web_ro may SELECT
 
 stock_of_the_day (
   pick_date   date PRIMARY KEY,                 -- UTC date
@@ -428,13 +430,14 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | `/stock/[ticker]` | `StockPage` for any stock. Tickers are case-insensitive and redirect to the canonical uppercase form. Old tickers from `ticker_history` redirect to the current one. Unknown tickers show a 404 page with search. |
 | `/past-picks` | A list of past picks with date, ticker, name and the return since the pick date. |
 | `/watchlist` | Members: the watchlist and the comparator (§5.12). |
+| `/market` | Everyone: market breadth and sector performance (§5.14). Linked from the header and from a one-line strip under the homepage banner. |
 | `/about` | Methodology: data sources, how events are placed on the chart, and every analytics formula from §6, including the financial ratios (`/about#ratios`). Doubles as portfolio documentation. |
 | `/lifestyle` | Curated books, vests and flights with affiliate links (§5.10). Open without the password. |
 | `/login` | Password form. |
 | `/api/search?q=` | Returns the top 8 matches: the exact ticker, then tickers starting with `q`, then company names containing words that start with `q`. Within each group, active stocks come first, then by average dollar volume. Delisted stocks are included and flagged. Cached for 1 hour. Requires the session cookie (401 otherwise). |
 
 ### 5.3 `StockPage` components, top to bottom
-1. **`SiteHeader`:** site name and `SearchBox`.
+1. **`SiteHeader`:** site name, `SearchBox` and links (Market, Blog, ...).
    - The search box queries `/api/search` 200 ms after you stop typing.
    - Results can be chosen with the keyboard (arrow keys and Enter) and show "Delisted" badges.
 2. **`StockHeader`:**
@@ -467,7 +470,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
    - "Sector (SEC)": our sector, from the SEC industry code, with "SIC 7389 · Services-Business Services, NEC" under it. The sector index and the sector medians use this one.
    - "Sector (Yahoo)": Yahoo Finance's sector, with its industry under it (V: "Financial Services · Credit Services"). Yahoo's classification is Morningstar's: close to GICS, which is licensed and in none of our sources, but not GICS. Shown for comparison only.
    - "n/a", "n/m" or "stale" values carry a tooltip explaining why.
-6. **`AnalyticsSection`:** cards for metrics 1–5 (§6.3), each with its number, a small chart where useful, and a "How is this calculated?" link to `/about#<metric>`.
+6. **`AnalyticsSection`:** cards for metrics 1–5 and 8 ("Where the price sits", a wide card before the ratios) (§6.3), each with its number, a small chart where useful, and a "How is this calculated?" link to `/about#<metric>`.
    - From M9 it ends with the **`FinancialRatios`** subsection (§6.4): ratio tables over 4 fiscal years with the sector median, the DuPont and leverage cards, and "Show the numbers".
 7. **`Correlations`** ("Stocks that move alike", metric 7, §6.3), below the analytics section: two rows, "All daily moves" and "With the market taken out", each with "Moves most like <ticker>" and "Moves most against <ticker>" side by side (stacked on phones). Each list has up to 10 stocks: ticker linking to its page, company name, a bar for |ρ| and ρ. When every stock in an "against" list has ρ ≥ 0, a line says so ("No stock moved against KO: these are the least related").
 8. **`InsiderTrades`** ("Insider trades", §6.8), for every reader: one sentence on the last 12 months' open-market purchases and sales by insiders, then a table (date, insider and role, Bought/Sold with "Planned" and "After option exercise" tags, shares, price, value, a link to the Form 4 on EDGAR), 8 rows then "Show more (N)". Foreign filers and stocks without a CIK get one line instead.
@@ -872,6 +875,23 @@ research than the site gives. No ad network and no exit pages.
   button that opens the link in a new tab with `rel="sponsored noopener"`. `/privacy` and
   `/terms` say what it is; it is an advertisement, not a recommendation.
 
+### 5.14 The market page
+`/market` (`web/app/market/page.tsx`), for every reader, rendered per request from `market_breadth`
+and `sector_index` through `web_ro`. Linked as "Market" in the header (not on phones, where the links would not fit on one line); the homepage shows the latest
+breadth in one line under the banner ("62% of stocks are above their 200-day average · 41 new highs,
+12 new lows"), linking to it.
+- **Breadth** (§6.9): a sentence on the latest session against 3 months earlier, a line chart of the
+  share above the 50- and 200-day averages over the last 260 sessions, and mirrored bars of new highs
+  (up) and new lows (down). Before the first analytics run with migration 0028, a line says the
+  figures appear after the next nightly run.
+- **Sector performance:** each sector index and the S&P 500 (`^GSPC`, price only) over the last
+  1, 3 and 6 months (21, 63, 126 sessions), 12 months (252) and since the last session of the previous
+  year, sorted by the 3-month return. A cell is shaded by its difference from the S&P 500 over the
+  same sessions: within 1 point is neutral, then 1–3, 3–7 and more than 7 points, green above and red
+  below, with a native title giving both returns. A return is blank when the base session is missing.
+- **Rotation:** the textbook order of sector leadership through a cycle (Owen and Griffiths, *Mapping
+  the Markets*, 2006), labelled as history, not a forecast.
+
 ## 6. Analytics definitions (exact formulas)
 
 **Notation, for one stock on trading sessions t:**
@@ -999,6 +1019,24 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
 - Per stock: the 10 highest ρ ("moves most like") and the 10 lowest ("moves most against"), most extreme first, for each version. Share classes of one company (same CIK) are not compared. A stock never appears in both lists; with fewer than 20 others, the lists share them out.
 - Stored in `analytics_latest.metrics.correlation`: `start`, `end`, `stocks`, and `raw` and `adjusted`, each with `most` and `least` as `[security_id, ticker, ρ, sessions]`. Status `insufficient` when the stock has fewer than 200 returns.
 - About 3 seconds and 300 MB for 1,900 stocks.
+
+**8. Where the price sits (`jobs/analytics/trend.py`, everyone)**
+- From the total-return index rescaled to end at the last close (`px`), over the stock's priced
+  sessions; at least 272 are needed (`status: insufficient` otherwise).
+- Simple averages of the last 50, 150 and 200 closes; the 200-day's change against its value 21
+  sessions earlier.
+- 52-week high and low: the highest and lowest `px` of the last 252 sessions; the distance below the
+  high and above the low.
+- Phase (Weinstein's stages, Minervini's trend template): **up** when px > MA150 > MA200 and the
+  MA200 rose over 21 sessions; **down** for the mirror image; else **sideways**. `phase_sessions`
+  counts the sessions in a row in that phase; `phase_since` is null when the run covers every
+  session that has a 200-day slope.
+- 12-month return `px_t / px_{t−252} − 1`; `rs_percentile` = 100 × (others lower + ½ × equal) /
+  others over the active stocks with one (`rs_peers`), and `sp500_12m` for the same sessions.
+- Series: one point every 5 sessions over the last 252: [date, px, MA50, MA200].
+- Stored in `analytics_latest.metrics.trend` and `series.trend`. A card "Where the price sits"
+  (`/about#price-trend`) with the chart, the phase sentence and the figures; it says it is not a
+  forecast.
 
 ### 6.4 Financial ratios (metric 6, M9)
 
@@ -1201,6 +1239,16 @@ A section on the stock page, after the analytics, for members only. Free visitor
   - **Reverse DCF:** the yearly FCF growth over 10 years, then 2.5% forever, that makes the DCF equal the enterprise value. FCF = CFO − capex (TTM, else FY0); EV = market cap + debt − cash − short-term investments; discount rate 4.3% + β × 5% (β held in [0.5, 2], 1 if unknown). Solved by bisection in [−50%, +100%]. Not for financials, nor when FCF or EV is not positive.
   - **Trend:** revenue growth, operating and net margin and FCF per fiscal year, compound revenue growth, and whether growth sped up or slowed (latest year more than 2 points from the earlier years' mean).
   - **Stocks that would have balanced it** (`jobs/scores/portfolio.py`, numpy only): a Markowitz (1952) max-Sharpe mix of the stock and four partners. Window: the last 756 S&P 500 sessions (the stock needs 500 returns). Pool: the 300 largest active stocks by market cap with at least 700 returns in the window, one share class per CIK, built once per run; the stock and its other classes are left out. Estimates: daily covariance shrunk with Ledoit-Wolf (2004), means shrunk with Jorion's Bayes-Stein (1986), risk-free 4.3%. Long only, weights sum to 1, the stock ≥ 20%, each partner ≤ 40%: solved over the whole pool by projected gradient ascent, the four heaviest partners kept, then solved again with each partner ≥ 5%. When no mix beats cash, the minimum-variance weights instead (`status: min_variance`). Stored: the five rows (weight, past yearly return, volatility, correlation with the stock), the mix's and the stock's past return, volatility and Sharpe (in sample, rebalanced daily), and 25 points of the five stocks' efficient frontier (short sales allowed, closed form). Shown as past diversification with a hindsight caveat, never as a suggestion to buy.
+  - **P/E against its history** (`jobs/scores/valuation.py`): the P/E at each month end of the
+    last 5 years, from the month-end close (split-adjusted) and the sum of the four latest
+    consecutive quarters of diluted EPS (basic when diluted is missing) known by then. A quarter is
+    known 45 days after it ends, 75 days when it is a fourth quarter derived from the 10-K; the
+    latest must be within 200 days. Months with a loss have no P/E (`negative_months`). At least 24
+    months (`insufficient`). Stored: the monthly points, median, 10th and 90th percentiles, low,
+    high, today's P/E from the last close and the current TTM EPS, its percentile (lower months +
+    ½ equal), and the median `key_stats.pe_ttm` of the sector's stocks with a positive one (at least
+    5). Statuses `negative_eps`, `stale`, `foreign`, `multi_class` (share classes, or a CIK with
+    several active tickers), `missing`. Bolten (*Stock Market Cycles*, 2000) on the multiple.
 - **Not advice:** the section shows measurements and what the price implies. No buy or sell rating, score out of 100, price target or forecast. It says so under its title.
 - **Statuses:** financial companies (SIC 6000–6799) get `financial` for Altman, Beneish and the DCF; foreign filers get `foreign` for every statement-based model.
 
@@ -1211,6 +1259,20 @@ The open-market trades that a company's officers, directors and 10% owners repor
 - **Reading:** `python -m jobs.insiders` (`--limit`, `--max-minutes`) downloads each pending document from `https://www.sec.gov/Archives/edgar/data/<cik>/<accession without dashes>/<document>` through the shared SEC client, newest first, and parses it (`jobs/insiders/parse.py`, ElementTree). A 404 or unparsable XML marks the filing read with its error; other errors leave it pending for the next night. A report whose issuer CIK is not the filer's (an insider of one company filing about another) is marked `other issuer` and stores no trades. Filings older than 400 days are deleted with their trades.
 - **Kept:** non-derivative rows with transaction code `P` (open-market purchase) or `S` (open-market sale) only. Owner: the first reporting owner's name as filed, plus "and N other(s)" when several. Role: the officer title, then Director, 10% owner, Other. `planned`: the 10b5-1 checkbox (`aff10b5One`) or a footnote mentioning 10b5-1. `after_exercise`: a sale in a report that also exercises options (code M or X).
 - **Shown:** the last 365 days for the stock's CIK, newest first (at most 200). The sentence counts distinct insiders and sums shares × price: "In the last 12 months, 2 insiders bought $1.5M of shares; 3 insiders sold $15.0M ($5.0M under pre-arranged plans; $9.3M right after exercising options)." A note says sales have many motives, purchases are rarer and more telling (Lakonishok and Lee 2001; Cohen, Malloy and Pomorski 2012), and that this is not advice.
+
+### 6.9 Market breadth (everyone)
+Computed by the `analytics` job (`jobs/analytics/trend.py`) over every stock with prices, delisted
+ones included on the sessions they traded, from the total-return index, for the last 260 `^GSPC`
+sessions. One `market_breadth` row per session where at least one stock traded; the job replaces
+the rows from the first of those sessions in the same transaction as `analytics_latest`.
+- `stocks`: stocks with a close that session.
+- `n50`, `above50`, `n200`, `above200`: stocks with a close on each of the last 50 (200) sessions, and those whose
+  close is above their simple average of the last 50 (200) closes.
+- `n_hl`, `new_highs`, `new_lows`: stocks with at least 200 closes among the last 252, and those whose
+  close is the highest (lowest) of them.
+- `advancers`, `decliners`, `unchanged`: the sign of the day's total return; a move above 50% either
+  way is taken as bad data and not counted.
+- Connors and Alvarez (*How Markets Really Work*, 2012) for the measures; `/about#breadth`.
 
 ---
 
