@@ -46,6 +46,12 @@ test.describe("Lifestyle", () => {
     const tops = await books.getByTestId("lifestyle-item").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
     const firstRow = tops.filter((t) => t === tops[0]).length;
     expect(firstRow).toBe(info.project.name === "phone" ? 1 : 5);
+    // The buttons line up at the bottom of each card, whatever the title or note.
+    const gaps = await books.getByTestId("lifestyle-item").evaluateAll((els) => els.map((e) => {
+      const b = e.querySelector("a")!.getBoundingClientRect();
+      return Math.round(e.getBoundingClientRect().bottom - b.bottom);
+    }));
+    expect(new Set(gaps).size).toBe(1);
     // Only the destination with a link shows; the others wait for theirs.
     const flights = page.getByTestId("lifestyle-flights").getByTestId("lifestyle-item");
     await expect(flights).toHaveCount(1);
