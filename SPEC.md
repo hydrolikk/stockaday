@@ -938,6 +938,8 @@ breadth in one line under the banner ("62% of stocks are above their 200-day ave
   year, sorted by the 3-month return. A cell is shaded by its difference from the S&P 500 over the
   same sessions: within 1 point is neutral, then 1–3, 3–7 and more than 7 points, green above and red
   below, with a native title giving both returns. A return is blank when the base session is missing.
+  On phones the table scrolls sideways inside its card, with the sector names fixed; the page itself
+  never scrolls sideways (no page does: `e2e/phone-fit.spec.ts` checks the main pages at 412 and 360 px).
 - **Rotation:** the textbook order of sector leadership through a cycle (Owen and Griffiths, *Mapping
   the Markets*, 2006), labelled as history, not a forecast.
 

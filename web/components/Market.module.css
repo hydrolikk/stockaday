@@ -1,4 +1,5 @@
-.wrap { max-width: 860px; margin: 0 auto; padding: 24px 0 8px; display: grid; gap: 16px; }
+/* One column that never grows past the window: the sector table scrolls inside its card. */
+.wrap { max-width: 860px; margin: 0 auto; padding: 24px 0 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .heading { margin: 0 0 4px; font-size: 1.8rem; letter-spacing: -0.01em; }
 .intro { margin: 0; color: var(--text-secondary); }
 .lead { margin: 0 0 12px; color: var(--text-secondary); }
@@ -25,12 +26,17 @@
 .keyHigh { background: var(--gain); }
 .keyLow { background: var(--loss); }
 
-.scroll { overflow-x: auto; }
+.scroll { overflow-x: auto; overscroll-behavior-x: contain; }
 .heat { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 0.88rem; }
 .heat th { font-weight: 600; color: var(--text-secondary); text-align: right; padding: 4px 8px; white-space: nowrap; }
 .heat th:first-child, .heat td:first-child { text-align: left; }
 .heat td { text-align: right; padding: 6px 8px; border-radius: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .heat td:first-child { white-space: normal; }
+/* The sector names stay in place while the periods scroll past them. */
+.heat th:first-child, .heat td:first-child {
+  position: sticky; left: 0; z-index: 1; background: var(--surface-1); min-width: 7.5em;
+  border-radius: 0; box-shadow: 0 0 0 2px var(--surface-1);
+}
 .heat .market td { font-weight: 600; border-bottom: 1px solid var(--grid); }
 .count { display: block; font-size: 0.75rem; color: var(--text-muted); }
 .h3p { background: color-mix(in srgb, var(--gain) 45%, transparent); }
