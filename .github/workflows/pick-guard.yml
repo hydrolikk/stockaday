@@ -28,7 +28,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --project jobs --locked
       - run: uv run --project jobs python -m jobs.pick --guard
-      # The robot players vote on the new day's pick (SPEC §5.11).
-      - run: uv run --project jobs python -m jobs.bots
       # If the guard had to write today's pick, it has no summary yet (SPEC §6.5).
       - run: uv run --project jobs python -m jobs.summary
+      # The robot players vote on the new day's pick (SPEC §5.11). Last, so a model failure
+      # (which fails this step after the other robots voted) skips nothing.
+      - run: uv run --project jobs python -m jobs.bots

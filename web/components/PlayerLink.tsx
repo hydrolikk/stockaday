@@ -16,7 +16,7 @@ export function PlayerLink({ name, playerNo, own, bot = false }: { name: string;
 /** The robot icon, with "Robot player" for screen readers and on hover. */
 export function BotIcon() {
   return (
-    <span className="bot-icon" title="Robot player: votes at random" data-testid="bot-icon">
+    <span className="bot-icon" title="Robot player" data-testid="bot-icon">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M11 2h2v3h4a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h4z" />
         <circle cx="9" cy="11" r="1.7" className="bot-eye" />

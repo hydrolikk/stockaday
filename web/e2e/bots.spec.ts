@@ -7,11 +7,11 @@ import { login, withDb } from "./helpers";
 test.describe("robot players", () => {
   test("the leaderboard explains robots and marks them", async ({ page }, info) => {
     await login(page, "/leaderboard?h=xp&s=all", { as: null });
-    await expect(page.getByTestId("bot-note")).toContainText("Robot players vote at random");
+    await expect(page.getByTestId("bot-note")).toContainText("Robot players are automated accounts");
     const board = page.getByTestId("board-xp");
     const bot = board.getByRole("row").filter({ hasText: "Tin Oracle" });
     await expect(bot.getByTestId("bot-icon")).toBeVisible();
-    await expect(bot.getByTestId("bot-icon")).toHaveAttribute("title", "Robot player: votes at random");
+    await expect(bot.getByTestId("bot-icon")).toHaveAttribute("title", "Robot player");
     // People get no robot icon.
     await expect(board.getByRole("row").filter({ hasText: "Bull Run" }).getByTestId("bot-icon")).toHaveCount(0);
     await bot.scrollIntoViewIfNeeded();
@@ -24,7 +24,7 @@ test.describe("robot players", () => {
     await login(page, `/player/${no}`, { as: null });
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Tin Oracle");
     await expect(page.getByTestId("bot-icon").first()).toBeVisible();
-    await expect(page.getByTestId("bot-label")).toHaveText("Robot player: votes at random on most days.");
+    await expect(page.getByTestId("bot-label")).toHaveText("Robot player: an automated account.");
     await page.screenshot({ path: `e2e/screenshots/profile-bot-${info.project.name}.png`, fullPage: true });
   });
 

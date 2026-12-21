@@ -6,6 +6,10 @@ some always up, some always down. The profiles come from a fixed seed, so every 
 them. Each day, a robot that votes calls the 1-week horizon and, on most of those days, the
 90-day one too. A day's choices are seeded by the date and the robot, so running twice in a day
 changes nothing. Robots are marked `is_bot` and the website shows them as robots.
+
+Ten more robots (MODEL_BOTS, numbers 101-110) vote every day on both horizons: on their own
+horizon the call comes from a model (jobs/bots/models.py, trained weekly by `--train`); on the
+other one they vote at random, like the rest.
 """
 
 from __future__ import annotations
@@ -16,6 +20,9 @@ from datetime import date
 from typing import Any
 
 import psycopg
+
+from jobs.bots import models as md
+from jobs.bots import train as tr
 
 COUNT = 100
 MOST, LEAST = 19 / 20, 5 / 20
@@ -54,7 +61,8 @@ class Bot:
     no: int  # 1..COUNT
     name: str
     chance: float
-    style: str  # 'up' | 'down' | 'random'
+    style: str  # 'up' | 'down' | 'random' | 'model'
+    model: str | None = None  # a key of models.BY_NAME, for style 'model'
 
     @property
     def user_id(self) -> str:
@@ -75,6 +83,36 @@ def roster(count: int = COUNT) -> list[Bot]:
     rng.shuffle(styles)
     step = (MOST - LEAST) / (count - 1)
     return [Bot(i + 1, names[i], round(MOST - i * step, 4), styles[i]) for i in range(count)]
+
+
+# The model robots: number, name, model. Each specializes in one horizon.
+MODEL_BOTS: tuple[tuple[int, str, str], ...] = (
+    (101, "Delta Hawk", "rebound_7"),
+    (102, "Gamma Owl", "snapback_7"),
+    (103, "Sigma Fox", "kalman_7"),
+    (104, "Vector Lynx", "montecarlo_7"),
+    (105, "Tensor Wolf", "ensemble_7"),
+    (106, "Alpha Bison", "momentum_90"),
+    (107, "Omega Tortoise", "trend_90"),
+    (108, "Theta Elk", "reversal_90"),
+    (109, "Kappa Heron", "montecarlo_90"),
+    (110, "Lambda Moose", "ensemble_90"),
+)
+
+
+def model_roster() -> list[Bot]:
+    return [Bot(no, name, 1.0, "model", model) for no, name, model in MODEL_BOTS]
+
+
+def model_choices(bot: Bot, day: date, probs: dict[str, float]) -> dict[int, str]:
+    """Both horizons, every day: the model's call on its own, a coin flip on the other."""
+    assert bot.model is not None
+    spec = md.BY_NAME[bot.model]
+    rng = random.Random(f"{SEED}:{day.isoformat()}:{bot.no}")
+    other = 90 if spec.horizon == 7 else 7
+    p = probs.get(bot.model)
+    own = md.call(p) if p is not None else rng.choice(["up", "down"])
+    return {spec.horizon: own, other: rng.choice(["up", "down"])}
 
 
 def choices(bot: Bot, day: date) -> dict[int, str]:
@@ -99,6 +137,9 @@ class BotsResult:
     votes: int = 0
     pick: bool = True  # today's pick exists
     renamed: list[str] = field(default_factory=list)
+    trained: bool = False  # the models had to be trained first
+    probs: dict[str, float] = field(default_factory=dict)  # model -> P(up) for today's pick
+    model_error: str | None = None  # the models failed: the model robots sat the day out
 
     def stats(self) -> dict[str, Any]:
         return {
@@ -106,6 +147,9 @@ class BotsResult:
             "voted": self.voted,
             "votes": self.votes,
             "pick": self.pick,
+            "trained": self.trained,
+            "probs": {k: round(v, 4) for k, v in self.probs.items()},
+            "model_error": self.model_error,
         }
 
 
@@ -133,12 +177,17 @@ def ensure(conn: psycopg.Connection[Any], bots: list[Bot]) -> tuple[int, list[st
     return created, renamed
 
 
-def run(conn: psycopg.Connection[Any], today: date, count: int = COUNT) -> BotsResult:
+def run(
+    conn: psycopg.Connection[Any], today: date, count: int = COUNT, models: bool = True
+) -> BotsResult:
     bots = roster(count)
+    smart = model_roster() if models else []
     result = BotsResult()
-    result.created, result.renamed = ensure(conn, bots)
-    pick = conn.execute("SELECT 1 FROM stock_of_the_day WHERE pick_date = %s", (today,))
-    if not pick.fetchone():
+    result.created, result.renamed = ensure(conn, bots + smart)
+    pick = conn.execute(
+        "SELECT security_id FROM stock_of_the_day WHERE pick_date = %s", (today,)
+    ).fetchone()
+    if not pick:
         result.pick = False
         return result
     rows = [
@@ -146,6 +195,25 @@ def run(conn: psycopg.Connection[Any], today: date, count: int = COUNT) -> BotsR
         for b in bots
         for horizon, direction in choices(b, today).items()
     ]
+    if smart:
+        # A model failure must not stop the other robots: record it, and the job exits with an
+        # error after their votes are in (jobs/bots/__main__.py).
+        try:
+            params = tr.stored(conn)
+            if not all(s.name in params for s in md.SPECS):
+                tr.train(conn, today)  # first run: no weekly training yet
+                result.trained = True
+                params = tr.stored(conn)
+            result.probs = tr.predict(conn, pick[0], today, params)
+        except Exception as e:  # noqa: BLE001
+            conn.rollback()
+            result.model_error = f"{type(e).__name__}: {e}"
+            smart = []
+        rows += [
+            (b.user_id, today, horizon, direction)
+            for b in smart
+            for horizon, direction in model_choices(b, today, result.probs).items()
+        ]
     with conn.transaction():
         for row in rows:
             cur = conn.execute(

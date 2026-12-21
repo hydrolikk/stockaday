@@ -38,5 +38,7 @@ jobs:
       - run: uv run --project jobs python -m jobs.migrate
       - run: uv run --project jobs python -m jobs.compact
       - run: uv run --project jobs python -m jobs.scores
+      # Refits the model robots on the price history (SPEC §5.11).
+      - run: uv run --project jobs python -m jobs.bots --train
       - run: uv run --project jobs python -m jobs.revalidate
       - run: uv run --project jobs python -m jobs.blog ${{ inputs.force && '--force' || '' }}
