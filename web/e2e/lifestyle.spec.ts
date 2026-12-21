@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 import { ADMIN_EMAIL } from "./env";
-import { login } from "./helpers";
+import { fakeCovers, login } from "./helpers";
 
 // The Lifestyle page (SPEC §5.10): open without the password, affiliate IDs added at render time
 // (AMAZON_ASSOCIATE_TAG=test-20 and BOOKING_AFFILIATE_ID=1234567 in playwright.config.ts).
@@ -14,6 +14,8 @@ async function withoutTestItems(page: Page) {
 }
 
 test.describe("Lifestyle", () => {
+  test.beforeEach(({ page }) => fakeCovers(page));
+
   test("anyone can open it, without the password", async ({ page }, info) => {
     const res = await page.goto("/lifestyle");
     expect(res?.status()).toBe(200);
@@ -30,13 +32,28 @@ test.describe("Lifestyle", () => {
     await expect(patagonia).toHaveAttribute("target", "_blank");
     await expect(patagonia).toContainText("Shop on amazon.com");
 
-    await expect(page.getByTestId("lifestyle-books")).toContainText("The Intelligent Investor");
+    // Books: the cover from the link's ASIN, or a plain one with the title.
+    const books = page.getByTestId("lifestyle-books");
+    await expect(books).toContainText("The Intelligent Investor");
+    const cover = (t: string) => books.getByTestId("lifestyle-item").filter({ hasText: t }).getByTestId("book-cover");
+    await expect(cover("The Intelligent Investor")).toHaveAttribute("data-cover", "fallback");
+    await expect(cover("Example Book Four")).toHaveAttribute("data-cover", "fallback");
+    await expect(cover("Example Book Two")).toHaveAttribute("data-cover", "image");
+    await expect(cover("Example Book Two").getByRole("img", { name: "Cover of Example Book Two" }))
+      .toHaveAttribute("src", "https://m.media-amazon.com/images/P/0000000002.01._SCLZZZZZZZ_SX500_.jpg");
+    await expect(cover("Example Book Five").getByRole("img")).toHaveAttribute("src", /\/P\/0000000005\./);
+    // Five a row on desktop, one on phones.
+    const tops = await books.getByTestId("lifestyle-item").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    const firstRow = tops.filter((t) => t === tops[0]).length;
+    expect(firstRow).toBe(info.project.name === "phone" ? 1 : 5);
     // Only the destination with a link shows; the others wait for theirs.
     const flights = page.getByTestId("lifestyle-flights").getByTestId("lifestyle-item");
     await expect(flights).toHaveCount(1);
     await expect(flights.getByRole("link")).toHaveAttribute("href", "https://flights.booking.com/?aid=1234567");
     await expect(page.getByTestId("lifestyle-flights")).not.toContainText("Tokyo");
     await page.screenshot({ path: `e2e/screenshots/lifestyle-${info.project.name}.png`, fullPage: true });
+    await books.scrollIntoViewIfNeeded();
+    await books.screenshot({ path: `e2e/screenshots/lifestyle-books-${info.project.name}.png` });
 
     // The rest of the site still needs the password, and the admin page is not there.
     await page.goto("/lifestyle/x");
@@ -72,6 +89,7 @@ test.describe("Lifestyle", () => {
     await add.getByLabel("Title", { exact: true }).fill(title);
     await add.getByLabel("Subtitle", { exact: true }).fill("Some Author");
     await add.getByLabel("Link", { exact: true }).fill("https://www.amazon.com/dp/B0000");
+    await add.getByLabel("Cover image", { exact: true }).fill("https://m.media-amazon.com/images/I/e2e-cover.jpg");
     await add.getByRole("button", { name: "Add" }).click();
     await expect(page.getByTestId("flash")).toHaveText("Item added.");
 
@@ -79,6 +97,7 @@ test.describe("Lifestyle", () => {
     const card = page.getByTestId("lifestyle-item").filter({ hasText: title });
     await expect(card).toContainText("Some Author");
     await expect(card.getByRole("link")).toHaveAttribute("href", "https://www.amazon.com/dp/B0000?tag=test-20");
+    await expect(card.getByRole("img")).toHaveAttribute("src", "https://m.media-amazon.com/images/I/e2e-cover.jpg");
 
     await page.goto("/admin/lifestyle");
     const item = page.getByTestId("admin-item").filter({ hasText: title });

@@ -19,20 +19,21 @@ export interface LifestyleItem {
   subtitle: string;
   note: string;
   url: string | null;
+  coverUrl: string | null;
   position: number;
   visible: boolean;
 }
 
 export type ItemRow = {
   item_id: number; category: Category; title: string; subtitle: string; note: string;
-  url: string | null; position: number; visible: boolean;
+  url: string | null; cover_url: string | null; position: number; visible: boolean;
 };
 
-export const ITEM_COLUMNS = "item_id, category, title, subtitle, note, url, position, visible";
+export const ITEM_COLUMNS = "item_id, category, title, subtitle, note, url, cover_url, position, visible";
 
 export const toItem = (r: ItemRow): LifestyleItem => ({
   id: r.item_id, category: r.category, title: r.title, subtitle: r.subtitle, note: r.note,
-  url: r.url, position: r.position, visible: r.visible,
+  url: r.url, coverUrl: r.cover_url, position: r.position, visible: r.visible,
 });
 
 /** What visitors see: shown items that have a link, in order. */

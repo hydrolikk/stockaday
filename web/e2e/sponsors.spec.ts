@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 import { ADMIN_EMAIL } from "./env";
-import { login } from "./helpers";
+import { fakeCovers, login } from "./helpers";
 
 // Sponsored cards (SPEC §5.13): fake tracking links from playwright.config.ts, never real ones.
 
@@ -46,6 +46,7 @@ test.describe("sponsored cards", () => {
     // None on the leaderboard or Lifestyle.
     await page.goto("/leaderboard");
     await expect(page.getByTestId("sponsor")).toHaveCount(0);
+    await fakeCovers(page);
     await page.goto("/lifestyle");
     await expect(page.getByTestId("sponsor")).toHaveCount(0);
   });

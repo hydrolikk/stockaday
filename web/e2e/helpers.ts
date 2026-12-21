@@ -1,4 +1,6 @@
 import { type Page, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import postgres from "postgres";
 import { MEMBER_EMAIL, SITE_PASSWORD, ownerUrl } from "./env";
 
@@ -87,4 +89,18 @@ export async function withDb<T>(fn: (db: postgres.Sql) => Promise<T>): Promise<T
   } finally {
     await db.end();
   }
+}
+
+const COVER = readFileSync(path.join(__dirname, "fixtures", "cover.svg"));
+// Amazon's answer for a product it has no image of: a 1×1 GIF.
+const PIXEL = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+
+/** Answers Amazon's image server for the Lifestyle book covers: tests never touch the network. */
+export async function fakeCovers(page: Page) {
+  await page.route("https://m.media-amazon.com/**", (route) => {
+    const missing = route.request().url().includes("B000000004");
+    return route.fulfill(missing
+      ? { status: 200, contentType: "image/gif", body: PIXEL }
+      : { status: 200, contentType: "image/svg+xml", body: COVER });
+  });
 }
