@@ -28,18 +28,14 @@ test.describe("market and price trend", () => {
     await page.screenshot({ path: `e2e/screenshots/market-${info.project.name}.png`, fullPage: true });
   });
 
-  test("the homepage links to it with the latest breadth", async ({ page }, info) => {
+  test("the homepage's Market tab leads to it", async ({ page }, info) => {
     await login(page, "/", { as: null });
-    const strip = page.getByTestId("market-strip");
-    await expect(strip).toContainText(/% of stocks above their 200-day average/);
-    await expect(page.getByTestId("market-link")).toHaveAttribute("href", "/market");
-    // The top of the homepage, banner and strip together.
-    const box = (await strip.boundingBox())!;
-    await page.screenshot({
-      path: `e2e/screenshots/market-strip-${info.project.name}.png`,
-      clip: { x: 0, y: 0, width: page.viewportSize()!.width, height: box.y + box.height + 16 },
-    });
-    await strip.getByRole("link", { name: "Market overview" }).click();
+    // Today's stock comes right under the banner, with no line on the market in between.
+    await expect(page.getByTestId("pick-banner")).toBeVisible();
+    await expect(page.locator("main")).not.toContainText("The market on");
+    await expect(page.getByTestId("vote-box")).toContainText("Closes in"); // the countdown starts in the browser
+    await page.screenshot({ path: `e2e/screenshots/home-top-${info.project.name}.png` });
+    await page.getByTestId("market-link").click();
     await expect(page).toHaveURL(/\/market$/);
   });
 

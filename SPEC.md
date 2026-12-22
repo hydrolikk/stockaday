@@ -433,7 +433,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | `/stock/[ticker]` | `StockPage` for any stock. Tickers are case-insensitive and redirect to the canonical uppercase form. Old tickers from `ticker_history` redirect to the current one. Unknown tickers show a 404 page with search. |
 | `/past-picks` | A list of past picks with date, ticker, name and the return since the pick date. |
 | `/watchlist` | Members: the watchlist and the comparator (§5.12). |
-| `/market` | Everyone: market breadth and sector performance (§5.14). Linked from the header and from a one-line strip under the homepage banner. |
+| `/market` | Everyone: market breadth and sector performance (§5.14). Linked from the header. |
 | `/about` | Methodology: data sources, how events are placed on the chart, and every analytics formula from §6, including the financial ratios (`/about#ratios`). Doubles as portfolio documentation. |
 | `/lifestyle` | Curated books, vests and flights with affiliate links (§5.10). Open without the password. |
 | `/login` | Password form. |
@@ -448,7 +448,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
    - A "Delisted on …" banner when the stock is inactive.
    - An "as of" session date.
    - Under them, above the vote, one line on what the company does (`web/lib/intro.ts`): the summary's `tagline` (§6.5) or, for a summary without one, the start of its `business`, at most 110 characters. "Read more" jumps to "At a glance" and a small label says "AI-written" ("Demo text" on the demo). No summary, no line.
-   - **`SectionMenu`**, under the header and the vote: Chart, Analytics, Financials, Risk, Peers, Insiders, News (without the sections the stock lacks), a thin row that stays at the top of the screen while the page scrolls and underlines the section being read. It scrolls sideways on phones like the header's tabs (`useStrip.ts`). The links are plain anchors. Where the page has the vote box, a button at the row's end appears once the box has scrolled away: "Back to vote", or "Your calls" when both are cast.
+   - **`SectionMenu`**, under the header and the vote: Chart, Analytics, Financials, Risk, Peers, Insiders, News (without the sections the stock lacks), a thin row that stays at the top of the screen while the page scrolls and underlines the section being read. It scrolls sideways on phones like the header's tabs (`useStrip.ts`). The links are plain anchors. Where the page has the vote box, a "Back to vote" button at the row's end appears once the box has scrolled away, until both votes are cast.
 3. **`PriceChart`:**
    - A line chart of split-adjusted close.
    - Ranges: 1M, 3M, 6M, YTD, 1Y, 5Y (daily) and Max (weekly: `weekly_prices` plus daily data rolled up to weeks in SQL). On wide screens they sit above the chart; on phones they form one full-width row under it, and the legend says "Spike" for "Volume spike".
@@ -1006,9 +1006,7 @@ research than the site gives. No ad network and no exit pages.
 
 ### 5.14 The market page
 `/market` (`web/app/market/page.tsx`), for every reader, rendered per request from `market_breadth`
-and `sector_index` through `web_ro`. A Market tab in the header; the homepage also shows the latest
-breadth in one line under the banner ("62% of stocks are above their 200-day average · 41 new highs,
-12 new lows"), linking to it.
+and `sector_index` through `web_ro`. A Market tab in the header leads to it.
 - **Breadth** (§6.9): a sentence on the latest session against 3 months earlier, a line chart of the
   share above the 50- and 200-day averages over the last 260 sessions, and mirrored bars of new highs
   (up) and new lows (down). Before the first analytics run with migration 0028, a line says the

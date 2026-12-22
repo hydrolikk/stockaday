@@ -5,7 +5,7 @@ import { type BreadthRow, type LevelRow, PERIODS, type PeriodKey, type SectorTab
 const missingTable = (e: unknown) => (e as { code?: string }).code === "42P01";
 
 /** The last year of market breadth (SPEC §6.9), oldest first; [] before migration 0028. */
-export async function getBreadth(limit = 260): Promise<BreadthRow[]> {
+export async function getBreadth(): Promise<BreadthRow[]> {
   try {
     const rows = await sql<{
       date: string; stocks: number; n50: number; above50: number; n200: number; above200: number;
@@ -14,7 +14,7 @@ export async function getBreadth(limit = 260): Promise<BreadthRow[]> {
     }[]>`
       SELECT session_date::text AS date, stocks, n50, above50, n200, above200, n_hl, new_highs,
              new_lows, advancers, decliners, unchanged
-      FROM market_breadth ORDER BY session_date DESC LIMIT ${limit}`;
+      FROM market_breadth ORDER BY session_date DESC LIMIT 260`;
     return rows.reverse().map((r) => ({
       date: r.date, stocks: r.stocks, n50: r.n50, above50: r.above50, n200: r.n200,
       above200: r.above200, nHl: r.n_hl, newHighs: r.new_highs, newLows: r.new_lows,

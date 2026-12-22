@@ -29,13 +29,6 @@ export function breadthSentence(rows: BreadthRow[]): string | null {
   return s;
 }
 
-/** The homepage's short line. */
-export function breadthLine(last: BreadthRow): string {
-  return `${pct0(share(last.above200, last.n200))} of stocks above their 200-day average · `
-    + `${last.newHighs.toLocaleString("en-US")} new highs, ${last.newLows.toLocaleString("en-US")} new lows · `
-    + `${last.advancers.toLocaleString("en-US")} up, ${last.decliners.toLocaleString("en-US")} down`;
-}
-
 /** Sessions back for each column; "ytd" uses the last session of the previous year. */
 export const PERIODS = [
   { key: "m1", label: "1 month", back: 21 },
