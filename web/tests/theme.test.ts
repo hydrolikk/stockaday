@@ -12,7 +12,7 @@ function run(saved: string | null, throwing = false) {
 
 describe("color themes", () => {
   it("applies the saved theme and its toolbar color", () => {
-    expect(run("miami")).toEqual({ theme: "miami", meta: "#262624" });
+    expect(run("miami")).toEqual({ theme: "miami", meta: "#191919" });
     expect(run("light")).toEqual({ theme: "light", meta: "#ffffff" });
   });
 

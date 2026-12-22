@@ -15,7 +15,7 @@ export default async function LoginPage({ searchParams }: {
   if (isDemo()) redirect(next);
   return (
     <main className={styles.page}>
-      <div className={`card ${styles.box}`}>
+      <div className={styles.box}>
         <h1 className={styles.title}><Logo className={styles.logo} /></h1>
         <p className="muted">This is a private preview. Enter the password to continue.</p>
         <LoginForm next={next} />

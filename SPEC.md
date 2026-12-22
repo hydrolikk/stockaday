@@ -449,7 +449,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 3. **`PriceChart`:**
    - A line chart of split-adjusted close.
    - Ranges: 1M, 3M, 6M, YTD, 1Y, 5Y (daily) and Max (weekly: `weekly_prices` plus daily data rolled up to weeks in SQL). On wide screens they sit above the chart; on phones they form one full-width row under it, and the legend says "Spike" for "Volume spike".
-   - The ranges and the views are **segmented controls**: a recessed track whose raised thumb slides to the chosen option (no slide with reduced motion; `segmentThumb.ts`), coloured per theme (`--segment-*`; on Miami the chosen label is neon yellow). They stay buttons with `aria-pressed` in a labelled group.
+   - The ranges and the views are **segmented controls**: a recessed track whose raised thumb slides to the chosen option (no slide with reduced motion; `segmentThumb.ts`), coloured per theme (`--segment-*`; on Miami the chosen label is neon yellow; the leaderboard's tabs look the same). They stay buttons with `aria-pressed` in a labelled group.
    - **Views**, picked with a segmented control next to the ranges (on phones, one button with the current view that opens them as a menu, in the title row); the last pick is kept in the browser (`localStorage`):
      - **Line** (default): the close.
      - **Gain/loss**: a baseline chart, green above the first close of the range and red below it, so the "since" change reads at a glance.
@@ -487,20 +487,25 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 ### 5.4 Design
 - **Logo** ("candle sunrise"): red candlesticks rising toward a yellow sun on the horizon, next to the wordmark "stockaday." in heavy italic, the "a" between "stock" and "day" in the logo's red and the full stop in its yellow (`Logo` in `web/components/LogoMark.tsx`). It sits at the top left and links to today's stock (`/`). Page titles and text keep the name "Stock A Day". Its colours follow the theme (`--logo-red`, `--logo-yellow`; deeper on Light, with a soft glow on Miami). The browser-tab icon (`app/icon.svg`, `favicon.ico`) and the home-screen icon (`apple-icon.png`, on anthracite) use the same drawing.
 - **Header** (`web/components/SiteHeader.tsx`): a bar with the logo on the left and, on the right, the search box (members; on screens of 760 px or less a magnifier opens it on its own row under the bar), "Unlock every stock" (signed-in non-members; "Unlock all" on phones) or Register and Log in (visitors; at 480 px or less only Register, as Log in heads the menu), and a menu button. The menu opens a panel under the bar: Account, or Log in and Register; Admin (admins); Membership (non-members); About; and the colour themes. Escape, a click outside, a link or a new page closes it. Under the bar, the **tab strip** (`HeaderTabs.tsx`, rules in `web/lib/tabs.ts`): Today, Archive (`/past-picks`, members), Watchlist (members), Leaderboard (accounts on), Market, Blog and Lifestyle (not on the demo). It is one row that scrolls sideways when the tabs don't fit, never the page, fading at the edge that has more; the current page's tab is bold with a yellow bar under it and is scrolled into view. A tab is current on its page and the pages under it; player profiles are under Leaderboard; stock pages have none.
-- A clean, neutral layout with three colour themes, picked in the header's menu and kept in the browser (`localStorage`): **Dark** (the default for everyone), **Light**, and **Miami** (anthracite surfaces with neon red headings and price line and neon yellow links and accents, brighter cousins of midnight cherry #430107 and amber yellow #FECD00). Every text and chart colour keeps at least 4.5:1 contrast on its theme's surfaces.
+- A clean, neutral layout with three colour themes, picked in the header's menu and kept in the browser (`localStorage`): **Dark** (the default for everyone), **Light**, and **Miami** (the dark theme's own page, header and hairline colours, which it inherits, with neon red headings and price line and neon yellow links and accents, brighter cousins of midnight cherry #430107 and amber yellow #FECD00). Every text and chart colour keeps at least 4.5:1 contrast on its theme's surfaces.
 - **Fonts** (`web/app/layout.tsx`): Manrope for all text (body 500, headings 700, the company name
   800) and Geist Mono 600 for ticker symbols shown as labels (stock header, search results, Archive,
   Watchlist, correlations, a profile's votes); a ticker inside a sentence stays in Manrope. The
   wordmark keeps the device's own heavy italic, as Manrope has no italic. Both fonts come from
   `next/font`, which downloads them at build time and serves them from the site itself, so visitors
   never contact Google; only the latin files are preloaded (about 48 KB in all).
-- **Open layout, few boxes.** The stock page is a run of open sections (`.open-section`): no box,
+- **Open layout, few boxes.** Every page is a run of open sections (`.open-section`): no box,
   a hairline and space above each, a 1.25rem bold title. Inside Analytics and Risk and outlook the
-  blocks are open too, in two columns on wide screens, each under a fainter hairline. Boxes
-  (`.card`) are kept for what must stand out: the vote and its results, the members' paywall and the sponsored
-  card (other pages keep their cards for now). Inside an open section anything that must match
-  the background (the canvas chart, rings around chart dots, the ratio table's pinned column)
-  uses `--surface-0`; tooltips and menus keep the raised `--surface-1`.
+  blocks are open too, in two columns on wide screens, each under a fainter hairline; sections side
+  by side on other pages use `.open-grid`. Boxes (`.card`) are kept for what must stand out: the vote
+  and its results, the members' paywall, the sponsored card and the leaderboard's invitation to
+  register. Lists (articles, streaming channels, the admin's items) are rows between hairlines.
+  Inside an open section anything that must match the background (the canvas chart, rings around
+  chart dots, the pinned columns of the ratio, sector and comparator tables) uses `--surface-0`;
+  inputs, notices, formulas, tooltips and menus use the raised `--surface-1`.
+- **Page titles** (`.page-title`, with `.page-intro` under it) are the same on every page, and every
+  page starts at the same left edge, under the logo; long text keeps a readable width (about 70 to
+  75 characters). Only the log in, register, password reset and preview password forms are centred.
 - **Corner radii:** 8 px for buttons, inputs and other controls (`--radius-control`), 12 px for
   boxes (`--radius`), pills only for statuses and filters.
 - **Buttons** (`.btn` in `globals.css`, which the modules compose): every button, and every link that
@@ -512,7 +517,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   after a click on a tab, a stock, a player, an article, a menu link or a search result, the tab's
   underline moves at once, and if the page takes more than 120 ms, grey shapes of it (a stock page, a
   table, cards or text) show under the header until it arrives. They lie over the old page, which
-  keeps its height and scroll position, so Back returns to the same place. It is not Next's
+  keeps its height and scroll position, so Back returns to the same place. The analytics charts hold their height before
+  they are drawn, for the same reason. It is not Next's
   `loading.tsx`: that answers 200 before the page has run, and a missing stock must answer 404 and a
   signed-out visitor's watchlist must redirect. A first visit shows no placeholder. The leaderboard's
   own tabs keep their fade.
@@ -698,7 +704,7 @@ vests by brand (Amazon or the brand's shop) and flights to financial centres (Bo
   answers with its 1×1 placeholder, a plain card with the title and subtitle shows. Covers are
   2:3, vest photos square on white. Books and vests sit five a row on desktop, four and then
   three as the screen narrows, and one a row on phones (≤ 640 px); the buy button sits at the
-  bottom of each card. Flights stay text only.
+  bottom of each item. Flights stay text only.
 - **Disclosure** at the top: affiliate links may earn a commission, and "As an Amazon Associate
   I earn from qualifying purchases." `/privacy` and `/terms` say the same.
 - **Access:** open without the shared password (affiliate programs review the page before

@@ -1,9 +1,7 @@
-.wrap { margin: 24px 0; }
-.heading { margin: 0 0 8px; font-size: 1.6rem; }
-.intro { margin: 0 0 16px; color: var(--text-secondary); max-width: 70ch; }
+.wrap { margin: 0 0 24px; }
 .me {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 12px 24px; padding: 16px 20px; margin: 0 0 16px;
+  gap: 12px 24px;
 }
 .meName { margin: 0; font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
 .small { font-size: 0.88rem; }
@@ -19,13 +17,11 @@
 }
 .primary { background: var(--text-primary); color: var(--surface-1); }
 .secondary { border: 1px solid var(--border); background: var(--surface-0); color: var(--text-primary); }
-.boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; }
-.board { padding: 16px 20px; margin: 0 0 16px; min-width: 0; }
-.note { margin: -6px 0 12px; color: var(--text-secondary); font-size: 0.85rem; }
+.note { margin: -8px 0 14px; color: var(--text-secondary); font-size: 0.85rem; }
 .table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.92rem; }
 .table th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 0.8rem; padding: 0 8px 6px 0; border-bottom: 1px solid var(--border); }
-.table td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--grid); }
-.table tbody th { text-align: left; font-weight: 600; font-size: inherit; color: var(--text-primary); padding: 7px 8px 7px 0; border-bottom: 1px solid var(--grid); }
+.table td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--border); }
+.table tbody th { text-align: left; font-weight: 600; font-size: inherit; color: var(--text-primary); padding: 7px 8px 7px 0; border-bottom: 1px solid var(--border); }
 .table tr:last-child td, .table tr:last-child th { border-bottom: 0; }
 .rank { width: 2.5em; color: var(--text-secondary); }
 .player { overflow-wrap: anywhere; font-weight: 600; }
@@ -42,20 +38,23 @@
 .meXpName { flex: 1 1 200px; display: grid; align-content: start; gap: 2px; }
 .meXp > div:last-child { flex: 1 1 320px; }
 @media (max-width: 640px) {
-  .me, .board { padding: 14px 16px; }
   .table { font-size: 0.85rem; }
   .table td { padding-right: 6px; }
   .stats { gap: 8px 18px; }
 }
-.tabs { position: relative; display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-0); }
-.tab, .tabOn { padding: 8px 16px; border-radius: 7px; font-weight: 600; text-decoration: none; min-height: 36px; display: inline-flex; align-items: center; }
+/* The board switch: the same segmented control as the price chart's (PriceChart.module.css). */
+.tabs {
+  position: relative; display: inline-flex; gap: 2px; padding: 3px; margin: 8px 0 16px;
+  background: var(--segment-track); border-radius: 11px; box-shadow: inset 0 0 0 1px var(--border);
+}
+.tab, .tabOn { padding: 6px 16px; border-radius: 8px; font-weight: 600; font-size: 0.92rem; text-decoration: none; min-height: 36px; display: inline-flex; align-items: center; }
 .tab { color: var(--text-secondary); }
 .tab:hover { color: var(--text-primary); }
-.tabOn { background: var(--surface-1); color: var(--text-primary); box-shadow: 0 0 0 1px var(--border); }
+.tabOn { background: var(--segment-thumb); color: var(--segment-active); box-shadow: var(--segment-shadow); }
 /* With JavaScript, a pill slides under the chosen tab (BoardTabs) and the tabs go transparent. */
 .tabPill {
-  position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 7px; pointer-events: none;
-  background: var(--surface-1); box-shadow: 0 0 0 1px var(--border);
+  position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 8px; pointer-events: none;
+  background: var(--segment-thumb); box-shadow: var(--segment-shadow);
   transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1), width 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .tabPill ~ .tab, .tabPill ~ .tabOn { position: relative; background: transparent; box-shadow: none; transition: color 200ms; }
@@ -72,13 +71,16 @@
   font: inherit; font-weight: 600; min-height: 40px; padding: 6px 10px; border-radius: 8px;
   border: 1px solid var(--border); background: var(--surface-0); color: var(--text-primary); cursor: pointer;
 }
+.join { max-width: 640px; }
 .seasonNote { margin: 0; color: var(--text-secondary); font-size: 0.88rem; }
-.join { max-width: 640px; margin: 32px auto; padding: 24px; }
 .eyebrow { margin: 0 0 4px; color: var(--text-secondary); font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.join > .eyebrow { margin-top: 24px; }
+.join > .eyebrow + h1 { margin-top: 0; }
+.join > :last-child { margin-top: 16px; }
 button.primary { font: inherit; font-weight: 600; border: 0; cursor: pointer; }
 .joinError { flex-basis: 100%; margin: 0; color: var(--loss); }
 .privateHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
 .privateName { margin: 0; font-size: 1.15rem; }
 .privateHead .eyebrow { flex-basis: 100%; margin: 0; }
-.botNote { margin: -8px 0 16px; color: var(--text-secondary); font-size: 0.88rem; max-width: 70ch; }
+.botNote { margin: 0 0 16px; color: var(--text-secondary); font-size: 0.88rem; max-width: 70ch; }
 .botNote :global(.bot-icon) { margin: 0 4px 0 0; }

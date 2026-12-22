@@ -47,8 +47,8 @@ export default async function PricingPage() {
     <>
       <SiteHeader />
       <main className="container">
-        <section className={`card section ${styles.page}`}>
-          <h1 className={styles.heading}>Membership</h1>
+        <section className={styles.page}>
+          <h1 className="page-title">Membership</h1>
           {price && <p className={styles.price} data-testid="price">{price}</p>}
           <p className="muted" style={{ margin: 0 }}>Monthly. Cancel any time from your account.</p>
           <ul className={styles.features}>

@@ -12,9 +12,9 @@ export function LegalPage({ title, intro, children }: { title: string; intro: Re
     <>
       <SiteHeader />
       <main className="container">
-        <article className={`card section ${styles.body}`}>
-          <h1 className={styles.heading}>{title}</h1>
-          <p className="muted" style={{ marginTop: 0 }}>Last updated {formatDate(LEGAL_UPDATED)}</p>
+        <article className={styles.body}>
+          <h1 className="page-title">{title}</h1>
+          <p className="muted" style={{ margin: 0 }}>Last updated {formatDate(LEGAL_UPDATED)}</p>
           <div className={styles.intro}>{intro}</div>
           {children}
           <nav className={styles.related} aria-label="Legal pages">

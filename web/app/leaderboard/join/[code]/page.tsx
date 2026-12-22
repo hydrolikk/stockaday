@@ -25,18 +25,18 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
     <>
       <SiteHeader />
       <main className="container">
-        <section className={`card ${styles.join}`} data-testid="join-page">
+        <section className={styles.join} data-testid="join-page">
           {!board ? (
             <>
-              <h1 className={styles.heading}>Link not valid</h1>
-              <p className={styles.intro}>This join link does not work any more. Ask the leaderboard&rsquo;s owner for a new one.</p>
+              <h1 className="page-title">Link not valid</h1>
+              <p className="page-intro">This join link does not work any more. Ask the leaderboard&rsquo;s owner for a new one.</p>
               <Link href="/leaderboard">Go to the leaderboard</Link>
             </>
           ) : (
             <>
               <p className={styles.eyebrow}>Private leaderboard</p>
-              <h1 className={styles.heading}>{board.name}</h1>
-              <p className={styles.intro}>
+              <h1 className="page-title">{board.name}</h1>
+              <p className="page-intro">
                 By {board.owner} · {board.members} of {MAX_MEMBERS} members. Members compare their
                 up-or-down calls on the stock of the day, by season and lifetime.
               </p>

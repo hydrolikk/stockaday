@@ -1,6 +1,5 @@
-.catTitle { margin: 0 0 12px; font-size: 1.15rem; }
-.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.item { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; }
+.list { list-style: none; margin: 0; padding: 0; }
+.item { border-top: 1px solid var(--border); padding: 12px 0; }
 .summary { cursor: pointer; overflow-wrap: anywhere; }
 .form { margin-top: 14px; }
 .delete { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }

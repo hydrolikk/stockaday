@@ -51,14 +51,14 @@ export default async function WatchlistPage() {
     <>
       <SiteHeader />
       <main className="container">
-        <h1 className={styles.heading}>Watchlist</h1>
-        <p className={styles.intro}>
+        <h1 className="page-title">Watchlist</h1>
+        <p className="page-intro">
           Tick up to {MAX_COMPARE} stocks to compare them side by side. A green mark shows the best
           value where one side is better.
         </p>
 
-        <section className={`card section ${styles.compare}`} aria-labelledby="comparator-title" data-testid="comparator">
-          <h2 id="comparator-title" className={styles.h2}>
+        <section className="open-section" aria-labelledby="comparator-title" data-testid="comparator">
+          <h2 id="comparator-title" className={`section-title ${styles.h2}`}>
             Comparator <span className={styles.count}>{data.length} of {MAX_COMPARE}</span>
           </h2>
           {data.length === 0 ? (
@@ -91,8 +91,8 @@ export default async function WatchlistPage() {
           )}
         </section>
 
-        <section className="card section" aria-labelledby="watchlist-title">
-          <h2 id="watchlist-title" className={styles.h2}>
+        <section className="open-section" aria-labelledby="watchlist-title">
+          <h2 id="watchlist-title" className={`section-title ${styles.h2}`}>
             Your stocks <span className={styles.count}>{rows.length} of {MAX_WATCH}</span>
           </h2>
           <AddStock full={rows.length >= MAX_WATCH} />

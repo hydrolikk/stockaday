@@ -20,9 +20,9 @@ export async function AuthPage({ mode, nextParam, notice }: {
   return (
     <>
       <SiteHeader />
-      <main className="container" style={{ display: "grid", placeItems: "center", padding: "32px 0" }}>
-        <div className={`card ${styles.box}`}>
-          <h1 className={styles.title}>{mode === "sign-in" ? "Log in" : "Create your account"}</h1>
+      <main className="container" style={{ display: "grid", placeItems: "center", padding: "32px 16px" }}>
+        <div className={styles.box}>
+          <h1 className={`page-title ${styles.title}`}>{mode === "sign-in" ? "Log in" : "Create your account"}</h1>
           <p className="muted" style={{ margin: 0 }}>
             {mode === "sign-in"
               ? "Welcome back."
@@ -31,7 +31,7 @@ export async function AuthPage({ mode, nextParam, notice }: {
           {notice && <p className={styles.notice} data-testid="flash">{notice}</p>}
           <AuthForm mode={mode} next={next} fake={fakeAuth()} />
           {mode === "sign-up" && (
-            <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+            <p className="muted" style={{ margin: "14px 0 0", fontSize: "0.85rem" }}>
               By creating an account you agree to the <Link href="/terms">terms</Link> and
               the <Link href="/privacy">privacy policy</Link>. Nothing here is investment
               advice: <Link href="/disclaimer">read the disclaimer</Link>.

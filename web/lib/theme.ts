@@ -9,8 +9,8 @@ export const THEME_KEY = "stockaday.theme";
 export const THEME_EVENT = "stockaday:theme";
 
 export const THEME_LABELS: Record<Theme, string> = { dark: "Dark", light: "Light", miami: "Miami" };
-/** Browser toolbar color (theme-color meta) per theme: each theme's card surface. */
-export const THEME_COLORS: Record<Theme, string> = { dark: "#191919", light: "#ffffff", miami: "#262624" };
+/** Browser toolbar color (theme-color meta) per theme: each theme's header. */
+export const THEME_COLORS: Record<Theme, string> = { dark: "#191919", light: "#ffffff", miami: "#191919" };
 /** Two swatches per theme for the picker: surface and accent. */
 export const THEME_SWATCHES: Record<Theme, [string, string]> = {
   dark: ["#191919", "#6aabf1"], light: ["#ffffff", "#1b64be"], miami: ["#ff4d66", "#ffd400"],

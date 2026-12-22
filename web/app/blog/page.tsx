@@ -20,17 +20,17 @@ export default async function BlogIndex() {
       <SiteHeader />
       <main className="container">
         <div className={styles.wrap}>
-          <h1 className={styles.heading}>The week in stocks</h1>
-          <p className={styles.intro}>
+          <h1 className="page-title">The week in stocks</h1>
+          <p className="page-intro">
             Every week, a closer look at two or three of the stocks of the day: how they did
             against the market and their closest competitors over the last few months, and why.
           </p>
           {posts.length === 0 ? (
-            <p className="card section muted" style={{ margin: 0 }}>No articles yet.</p>
+            <p className="open-section muted">No articles yet.</p>
           ) : (
             <ul className={styles.list} data-testid="blog-list">
               {posts.map((p) => (
-                <li key={p.id} className={`card ${styles.item}`}>
+                <li key={p.id} className={styles.item}>
                   <h2><PageLink href={`/blog/${p.slug}`}>{p.title}</PageLink></h2>
                   <p className={styles.meta}>{postMeta(p.publishedAt, p.body)}</p>
                   {p.summary && <p className={styles.summary}>{p.summary}</p>}

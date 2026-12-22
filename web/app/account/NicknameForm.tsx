@@ -10,8 +10,8 @@ export function NicknameForm({ nickname, fallback }: { nickname: string | null; 
     saveNickname, { ok: true, message: "", value: nickname ?? "" },
   );
   return (
-    <form action={action} className={styles.nickname} id="leaderboard-name" data-testid="nickname-form">
-      <label htmlFor="nickname">Leaderboard name</label>
+    <form action={action} className="open-section" id="leaderboard-name" data-testid="nickname-form">
+      <h2 className="section-title"><label htmlFor="nickname">Leaderboard name</label></h2>
       <p className={styles.hint}>
         Shown publicly on the leaderboard. 3 to 20 letters, digits, spaces, - or _. Leave it empty to
         show as {fallback}.

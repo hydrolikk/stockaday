@@ -60,11 +60,11 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
       <main className="container">
         <p className={styles.crumbs}><Link href="/admin">Admin</Link> › Users</p>
         <div className={styles.titleRow}>
-          <h1 className={styles.heading} data-testid="admin-user-name">{name}</h1>
+          <h1 className="page-title" data-testid="admin-user-name">{name}</h1>
           {a.suspendedAt && <span className={styles.suspended} data-testid="suspended-badge">Suspended {day(a.suspendedAt)}</span>}
         </div>
 
-        <section className="card section">
+        <section className="open-section">
           <dl className={styles.facts} data-testid="user-facts">
             {facts.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}
           </dl>
@@ -72,8 +72,8 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
         </section>
 
         <div className={styles.tools}>
-          <section className={`card section ${styles.tool}`}>
-            <h2>Name and title</h2>
+          <section className={`open-section ${styles.tool}`}>
+            <h2 className="section-title">Name and title</h2>
             <p>The name shows on the leaderboards and the profile. Empty restores “{displayName(null, d.playerNo)}”.</p>
             <AdminForm action={renameAction} userId={id} testId="rename-form">
               <label htmlFor="nickname" className="visually-hidden">Leaderboard name</label>
@@ -87,8 +87,8 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
             </AdminForm>
           </section>
 
-          <section className={`card section ${styles.tool}`}>
-            <h2>Level</h2>
+          <section className={`open-section ${styles.tool}`}>
+            <h2 className="section-title">Level</h2>
             <p>Sets their XP to the start of a level with an adjustment that stays through the nightly XP rebuild. New XP keeps adding to it.</p>
             <AdminForm action={levelAction} userId={id} testId="level-form">
               <label htmlFor="level" className="visually-hidden">Level</label>
@@ -107,8 +107,8 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
             )}
           </section>
 
-          <section className={`card section ${styles.tool}`}>
-            <h2>Access</h2>
+          <section className={`open-section ${styles.tool}`}>
+            <h2 className="section-title">Access</h2>
             <p>
               {isAdmin ? "Admins are set by ADMIN_EMAILS and are never suspended or deleted here."
                 : "Free access makes them a member without paying; a paid plan comes only from Stripe. A suspended player is signed out, cannot sign in, vote or use member pages, and is hidden from the leaderboards and profiles."}
@@ -149,8 +149,8 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
           </section>
 
           {!isAdmin && (
-            <section className={`card section ${styles.tool} ${styles.dangerZone}`}>
-              <h2>Delete account</h2>
+            <section className={`open-section ${styles.tool} ${styles.dangerZone}`}>
+              <h2 className="section-title">Delete account</h2>
               <p>
                 Cancels any subscription at once, removes the sign-in, and deletes their votes, XP,
                 private leaderboards and watchlist. This cannot be undone.

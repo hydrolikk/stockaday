@@ -45,7 +45,7 @@ function Board({ title, note, rows, rank, me, testId }: {
   title: string; note: string; rows: Player[]; rank: (p: Player) => number; me: string | null; testId: string;
 }) {
   return (
-    <section className={`card ${styles.board}`} data-testid={testId}>
+    <section className="open-section" data-testid={testId}>
       <h2 className="section-title">{title}</h2>
       <p className={styles.note}>{note}</p>
       {rows.length === 0 ? (
@@ -73,7 +73,7 @@ function Board({ title, note, rows, rank, me, testId }: {
 
 function XpBoardCard({ rows, me, season }: { rows: XpPlayer[]; me: string | null; season: Season | null }) {
   return (
-    <section className={`card ${styles.board}`} data-testid="board-xp">
+    <section className="open-section" data-testid="board-xp">
       <h2 className="section-title">Most XP</h2>
       <p className={styles.note}>
         Top {BOARD_SIZE}. {season ? `XP earned in ${season.label}` : "All XP so far"}, from voting, right calls and streaks.
@@ -151,8 +151,8 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
       <SiteHeader />
       <main className="container">
         <div className={styles.wrap}>
-          <h1 className={styles.heading}>Leaderboard</h1>
-          <p className={styles.intro}>
+          <h1 className="page-title">Leaderboard</h1>
+          <p className="page-intro">
             Every day, registered users call the <Link href="/">stock of the day</Link>: will it close
             higher or lower a week later, and 90 days later? A call compares the close before the pick
             day with the last close a week or 90 days after it. A flat result counts for nobody. Each
@@ -196,7 +196,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           </div>
 
           {v.user && name && tab === "xp" && streaks ? (
-            <section className={`card ${styles.me} ${styles.meXp}`} data-testid="my-record">
+            <section className={`open-section ${styles.me} ${styles.meXp}`} data-testid="my-record">
               <div className={styles.meXpName}>
                 <p className={styles.meName}>{name.name}</p>
                 <p className={styles.small} style={{ margin: 0 }} data-testid="season-rank">
@@ -209,7 +209,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
               <LevelCard xp={myXp} streaks={streaks} title={name?.title} />
             </section>
           ) : v.user && name && board ? (
-            <section className={`card ${styles.me}`} data-testid="my-record">
+            <section className={`open-section ${styles.me}`} data-testid="my-record">
               <div>
                 <p className={styles.meName}>{name.name}</p>
                 <LevelBadge xp={myXp} title={name.title} />
@@ -227,7 +227,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
               </dl>
             </section>
           ) : (
-            <section className={`card ${styles.me}`} data-testid="join">
+            <section className={`card section ${styles.me}`} data-testid="join">
               <p style={{ margin: 0 }}>Register to vote on each day&rsquo;s stock and join the leaderboard.</p>
               <div className={styles.cta}>
                 <Link href="/auth/sign-up?next=/" className={styles.primary}>Register</Link>
@@ -244,19 +244,19 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           {xps && (
             <>
               <XpBoardCard rows={xps.rows} me={me} season={season} />
-              <section className={`card ${styles.board}`} id="levels" data-testid="levels">
+              <section className="open-section" id="levels" data-testid="levels">
                 <h2 className="section-title">Levels</h2>
                 <p className={styles.note}>Nine titles of five levels each. XP never goes down.</p>
                 <TierList xp={me ? myXp : null} />
               </section>
-              <section className={`card ${styles.board}`} data-testid="earn-xp">
+              <section className="open-section" data-testid="earn-xp">
                 <h2 className="section-title">How to earn XP</h2>
                 <XpRules />
               </section>
             </>
           )}
           {board && (
-          <div className={styles.boards}>
+          <div className="open-grid">
             <Board
               title="Most right guesses" testId="board-right" me={me} rows={board.byRight} rank={(p) => p.rightRank}
               note={`Top ${BOARD_SIZE}${season ? `, votes scored in ${season.label}` : ""}. Ties go to the better accuracy.`}
@@ -269,7 +269,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           )}
 
           {mine.length > 0 && tab !== "xp" && (
-            <section className={`card ${styles.board}`} id="your-calls" data-testid="my-votes">
+            <section className="open-section" id="your-calls" data-testid="my-votes">
               <h2 className="section-title">Your recent votes</h2>
               <VoteTable votes={mine} premium={v.premium} />
             </section>
