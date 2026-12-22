@@ -1,11 +1,12 @@
 .asOf { margin: -6px 0 14px; font-size: 0.85rem; color: var(--text-muted); }
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+/* The blocks: open, in two columns on wide screens, each under a hairline (no boxes). */
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
 .card {
-  min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px;
+  min-width: 0; border-top: 1px solid var(--grid); padding: 20px 0 28px;
   display: flex; flex-direction: column;
 }
 .wide { grid-column: 1 / -1; }
-.cardTitle { margin: 0 0 8px; font-size: 0.95rem; font-weight: 600; scroll-margin-top: 16px; }
+.cardTitle { margin: 0 0 8px; font-size: 1.02rem; font-weight: 700; scroll-margin-top: 16px; }
 .lead { margin: 0 0 10px; color: var(--text-secondary); font-size: 0.9rem; }
 .figures {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px 16px;
@@ -37,7 +38,7 @@
   position: absolute; pointer-events: none; z-index: 2; transform: translateY(-100%);
   display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; font-size: 0.78rem;
   background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
-  border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  border-radius: var(--radius-control); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
 }
 .tooltip span { display: flex; align-items: center; gap: 6px; }
 .tooltip b { margin-left: auto; font-weight: 600; }

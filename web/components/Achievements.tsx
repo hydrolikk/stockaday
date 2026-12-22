@@ -30,7 +30,7 @@ export function AchievementGrid({ states, onlyEarned = false }: { states: Achiev
             key={a.code} className={`${styles.item} ${st.earned ? "" : styles.itemLocked}`}
             data-testid="achievement" data-code={a.code} data-earned={st.earned || undefined}
           >
-            <AchievementBadge code={a.code} earned={st.earned} />
+            <AchievementBadge code={a.code} earned={st.earned} size={56} />
             <div className={styles.text}>
               <p className={styles.name}>
                 {a.name}

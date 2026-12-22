@@ -53,7 +53,7 @@ export function AnalyticsSection({ analytics, ticker, events, daily, statements,
 }) {
   if (!analytics) {
     return (
-      <section className="card section" aria-labelledby="analytics-title">
+      <section className="open-section" aria-labelledby="analytics-title">
         <h2 id="analytics-title" className="section-title">Analytics</h2>
         <p className="muted" style={{ margin: 0 }} data-testid="analytics-missing">
           Analytics are computed nightly and are not available for this stock yet.
@@ -72,7 +72,7 @@ export function AnalyticsSection({ analytics, ticker, events, daily, statements,
   const spikes = spikeRows(s.spikes ?? [], events, previous);
 
   return (
-    <section className="card section" aria-labelledby="analytics-title" data-testid="analytics"
+    <section className="open-section" aria-labelledby="analytics-title" data-testid="analytics"
       data-as-of={analytics.asOf}>
       <h2 id="analytics-title" className="section-title">Analytics</h2>
       <p className={styles.asOf}>

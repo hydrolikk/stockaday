@@ -494,6 +494,15 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   wordmark keeps the device's own heavy italic, as Manrope has no italic. Both fonts come from
   `next/font`, which downloads them at build time and serves them from the site itself, so visitors
   never contact Google; only the latin files are preloaded (about 48 KB in all).
+- **Open layout, few boxes.** The stock page is a run of open sections (`.open-section`): no box,
+  a hairline and space above each, a 1.25rem bold title. Inside Analytics and Risk and outlook the
+  blocks are open too, in two columns on wide screens, each under a fainter hairline. Boxes
+  (`.card`) are kept for what must stand out: the vote, the members' paywall and the sponsored
+  card (other pages keep their cards for now). Inside an open section anything that must match
+  the background (the canvas chart, rings around chart dots, the ratio table's pinned column)
+  uses `--surface-0`; tooltips and menus keep the raised `--surface-1`.
+- **Corner radii:** 8 px for buttons, inputs and other controls (`--radius-control`), 12 px for
+  boxes (`--radius`), pills only for statuses and filters.
 - Readable at a 360 px width.
 - Numbers use tabular figures (all digits equal width), in Manrope rather than a monospace font
   (a monospace decimal point reads as a gap), and compact formatting ($312.4B, 12.3M).
@@ -763,8 +772,9 @@ Registered users call the stock of the day twice: will it close higher or lower 
   `web/lib/achievementStats.ts`): 36, each with a name, a short description, its own badge and a
   difficulty that sets the badge frame's colour: white easy, yellow medium, pink hard, purple super
   hard (`web/components/Achievements.tsx`). A badge is a picture, `web/public/achievements/<code>.webp`
-  (192 px, shown at 48): a hexagonal medallion with a symbol, made with ChatGPT's image tool for
-  this site. A locked one shows the same picture in grey, faded. The "Achievement
+  (192 px, shown at 56 in the lists, with no box around each): a hexagonal medallion with a
+  symbol, made with ChatGPT's image tool for this site. A locked one shows the same picture in
+  grey, faded. The "Achievement
   unlocked!" notice shows the first new one's badge. A unit test checks every achievement has its
   picture and none is left over. Groups: voting (1, 10, 100, 500 votes; both horizons on one
   pick), daily streaks (3, 7, 30, 100 days), right calls (first; first 90-day; 10 right 90-day; 3,

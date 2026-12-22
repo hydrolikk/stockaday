@@ -26,7 +26,7 @@ export function KeyStats({ stats, fundamentals, sector, classification }: {
     { label: "Sector (Yahoo)", ...s.yahoo, testId: "stat-sector-yahoo" },
   ].filter((it) => !(isDemo() && it.testId === "stat-sector-yahoo"));
   return (
-    <section className="card section" aria-labelledby="stats-title">
+    <section className="open-section" aria-labelledby="stats-title">
       <h2 id="stats-title" className="section-title">Key stats</h2>
       <dl className={styles.grid}>
         {items.map((it) => (
