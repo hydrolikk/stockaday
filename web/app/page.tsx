@@ -30,7 +30,7 @@ export default async function Home() {
   const date = todayUtc();
   const pick = await getPick(date);
   const stock = pick && (await getStockById(pick.stockId));
-  const [{ premium, accounts, user }, breadth] = await Promise.all([getViewer(), getBreadth(1)]);
+  const [{ premium, accounts, user, account }, breadth] = await Promise.all([getViewer(), getBreadth(1)]);
   // The vote needs accounts (off in the demo) and a pick to vote on (SPEC §5.11). The results are
   // the player's calls scored since the last ones they were shown.
   const canVote = accounts && stock;
@@ -77,7 +77,7 @@ export default async function Home() {
             belowHeader={votes && (
               <VoteBox
                 key={votes.pickDate} ticker={stock.ticker} initial={votes} signedIn={!!user} reference={reference}
-                announced={level?.up ? level.after.level : undefined}
+                announced={level?.up ? level.after.level : undefined} title={account?.customTitle}
               />
             )}
           />

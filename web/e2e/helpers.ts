@@ -81,6 +81,22 @@ export async function withTodayPickLock<T>(fn: (db: postgres.Sql) => Promise<T>)
   }
 }
 
+/** Opens today's stock on its own page and says which it is. Locked: another test could change the
+ * pick between reading it and opening the page. */
+export async function openTodaysStock(page: Page): Promise<string> {
+  return withTodayPickLock(async () => {
+    await page.goto("/");
+    const ticker = await page.getByTestId("pick-banner").getAttribute("data-ticker");
+    expect(ticker).toBeTruthy();
+    await page.goto(`/stock/${ticker}`);
+    return ticker!;
+  });
+}
+
+/** For pictures of a section taller than the screen: the section menu, which stays at the top of the
+ * screen, would be drawn across it. */
+export const NO_SECTION_MENU = "[data-section-menu] { visibility: hidden; }";
+
 /** Runs `fn` with a database connection as the owner (for test setup and checks). */
 export async function withDb<T>(fn: (db: postgres.Sql) => Promise<T>): Promise<T> {
   const db = postgres(ownerUrl(), { max: 1, onnotice: () => {} });

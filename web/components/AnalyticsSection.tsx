@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { DrawdownChart, EarningsChart, TrendChart, YtdChart } from "@/components/AnalyticsCharts";
 import {
   ABOUT, type Analytics, betaSentence, earningsSentence, formatMultiple, formatPercentile,
-  formatPoints, formatRatio, formatShare, spikeRows, unavailableReason,
+  formatPoints, formatRatio, formatShare, spikeRows, unavailableReason, volatilitySentence,
 } from "@/lib/analytics";
 import { FinancialRatios } from "@/components/FinancialRatios";
 import { ShowMore } from "@/components/ShowMore";
@@ -75,7 +75,7 @@ export function AnalyticsSection({
 }) {
   if (!analytics) {
     return (
-      <section className="open-section" aria-labelledby="analytics-title">
+      <section id="analytics" className="open-section" aria-labelledby="analytics-title">
         <h2 id="analytics-title" className="section-title">Analytics</h2>
         <p className="muted" style={{ margin: 0 }} data-testid="analytics-missing">
           Analytics are computed nightly and are not available for this stock yet.
@@ -95,7 +95,7 @@ export function AnalyticsSection({
     .map((r) => ({ ...r, events: rankEvents(r.events, r.session, { securityName, ticker }) }));
 
   return (
-    <section className="open-section" aria-labelledby="analytics-title" data-testid="analytics"
+    <section id="analytics" className="open-section" aria-labelledby="analytics-title" data-testid="analytics"
       data-as-of={analytics.asOf}>
       <h2 id="analytics-title" className="section-title">Analytics</h2>
       <p className={styles.asOf}>
@@ -142,7 +142,8 @@ export function AnalyticsSection({
             <NotAvailable text={unavailableReason("volatility", m)!} testId="volatility-na" />
           ) : (
             <>
-              <p className={styles.lead} data-testid="beta-sentence">{betaSentence(v)}</p>
+              {volatilitySentence(v) && <p className={styles.lead} data-testid="volatility-sentence">{volatilitySentence(v)}</p>}
+              {betaSentence(v) && <p className={styles.lead} data-testid="beta-sentence">{betaSentence(v)}</p>}
               <Figures items={[
                 { label: "Volatility (1 year)", value: formatShare(v.sigma), testId: "vol-sigma",
                   note: `S&P 500 ${formatShare(v.sigma_market)}` },
@@ -210,8 +211,8 @@ export function AnalyticsSection({
             <>
               <Figures items={[
                 { label: "Spikes (1 year)", value: String(vol.spikes), testId: "vol-spikes" },
-                { label: "Explained by an event", value: vol.spikes ? formatShare(vol.share_explained, 0) : "—",
-                  testId: "vol-explained", note: vol.spikes ? `${vol.explained} of ${vol.spikes}` : undefined },
+                { label: "Spikes with nearby news or filings", value: vol.spikes ? `${vol.explained} of ${vol.spikes}` : "—",
+                  testId: "vol-explained", note: vol.spikes ? "that day or the trading day before" : undefined },
               ]} />
               {spikes.length === 0 ? (
                 <p className={styles.fine}>No session in the last year traded 3 standard deviations above its usual volume.</p>
@@ -226,13 +227,16 @@ export function AnalyticsSection({
                       {r.events.length ? (
                         <SpikeEvents events={r.events} />
                       ) : (
-                        <span className={styles.unexplained}>No filing or headline that day or the day before</span>
+                        <span className={styles.unexplained}>No filing or headline that day or the trading day before</span>
                       )}
                     </li>
                   ))}
                 </ul>
               )}
-              <p className={styles.fine}>Explained: a filing or a headline that day or the day before. The one that says most about the move comes first. Spikes also stand out among the price chart’s volume bars.</p>
+              <p className={styles.fine}>
+                News close to a spike may not be what caused it. The headline or filing that says most
+                about the move comes first. Spikes also stand out among the price chart’s volume bars.
+              </p>
             </>
           )}
         </Card>

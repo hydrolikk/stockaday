@@ -5,18 +5,20 @@ import { type CSSProperties, useEffect, useRef, useState, useTransition } from "
 import { voteOnToday } from "@/app/voteActions";
 import { formatDate, formatPrice } from "@/lib/format";
 import {
-  HORIZON_LABEL, type Horizon, crowdSplit, formatTimeLeft, scoredIn, voteClosesAt,
+  HORIZON_ADJECTIVE, type Horizon, crowdSplit, formatTimeLeft, voteClosesAt, whyScoredOn,
 } from "@/lib/voteDates";
 import type { Direction, HorizonVote, VoteState } from "@/lib/votes";
 import { XP } from "@/lib/xp";
+import { LevelLine } from "./Level";
 import { LevelUp } from "./LevelUp";
+import { PageLink } from "./PageLink";
 import styles from "./VoteBox.module.css";
 
 // The up-or-down votes on today's pick (SPEC §5.11): a panel per horizon (a week, 90 days), side by
-// side on wide screens. Before a vote: the close it is scored against, the time left to vote, the
-// XP on offer and big Up / Down buttons. A vote confirms with a check mark, then its panel shows
-// the call, the crowd's split as a bar with the player's side marked, the XP earned and when it is
-// scored. Visitors get Register and Log in links instead of the buttons.
+// side on wide screens. Before a vote: the two closes it compares, the time left to vote, the XP on
+// offer and big Up / Down buttons. A vote confirms with a check mark, then its panel shows the call,
+// the crowd's split as a bar with the player's side marked and the XP earned. The player's level and
+// streak are one line at the foot. Visitors get Register and Log in links instead of the buttons.
 
 const CONFIRM_MS = 1100;
 
@@ -70,9 +72,24 @@ function CrowdBar({ vote }: { vote: HorizonVote }) {
   );
 }
 
-export function VoteBox({ ticker, initial, signedIn, reference, announced }: {
+/** The two closes a call compares, with why the second falls on that day behind a click. */
+function Window({ vote }: { vote: HorizonVote }) {
+  return (
+    <div className={styles.panelSub} data-testid={`vote-window-${vote.horizon}`}>
+      From the close on <span className={styles.nowrap}>{formatDate(vote.startsFrom)}</span> to the close
+      on <span className={styles.nowrap}>{formatDate(vote.scoredAfter)}</span>.
+      <details className={styles.why}>
+        <summary>Why this date?</summary>
+        <p>{whyScoredOn(vote.startsFrom, vote.scoredAfter, vote.horizon, formatDate)}</p>
+      </details>
+    </div>
+  );
+}
+
+export function VoteBox({ ticker, initial, signedIn, reference, announced, title }: {
   ticker: string; initial: VoteState; signedIn: boolean; reference: { date: string; close: number } | null;
   announced?: number; // the level the results reveal above it already announces
+  title?: string | null; // a custom title an admin gave the player, in place of the level's
 }) {
   const [state, setState] = useState(initial);
   const [phase, setPhase] = useState<Record<number, Phase>>(() =>
@@ -118,7 +135,7 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced }: {
 
   return (
     <section
-      ref={box} className={`card ${styles.box}`}
+      ref={box} id="vote" className={`card ${styles.box}`}
       data-testid="vote-box" data-state={boxState} aria-live="polite"
     >
       <div className={styles.head}>
@@ -135,7 +152,7 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced }: {
           </p>
         </div>
         {allVoted ? (
-          <Link href="/leaderboard" className={styles.more}>Leaderboard</Link>
+          <PageLink href="/leaderboard#your-calls" className={styles.more}>View my calls</PageLink>
         ) : state.open && (
           <span className={`${styles.clock} ${ended ? styles.clockEnded : ""}`} data-testid="vote-closes">
             {ended ? "Voting closed" : <>Closes in <span className="num">{timeLeft}</span></>}
@@ -160,8 +177,7 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced }: {
         <div className={styles.panels}>
           {state.votes.map((v) => {
             const p = phase[v.horizon];
-            const label = `In ${HORIZON_LABEL[v.horizon]}`;
-            const scored = `Scored after the close on ${formatDate(v.scoredAfter)}, ${scoredIn(state.pickDate, v.scoredAfter)}`;
+            const label = `${HORIZON_ADJECTIVE[v.horizon]} call`;
             if (p === "voted" && v.myVote) {
               return (
                 <div key={v.horizon} className={`${styles.panel} ${styles.voted}`} data-testid={`vote-${v.horizon}`} data-state="voted">
@@ -174,9 +190,8 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced }: {
                     <span>You said <strong>{word(v.myVote)}</strong></span>
                   </p>
                   <CrowdBar vote={v} />
-                  <p className={styles.panelSub}>
-                    {scored}. <span className={styles.nowrap}>+{XP.right[v.horizon]} XP if right.</span>
-                  </p>
+                  <p className={styles.panelSub}>+{XP.right[v.horizon]} XP if right.</p>
+                  <Window vote={v} />
                 </div>
               );
             }
@@ -188,7 +203,7 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced }: {
                     +{XP.vote} XP · +{XP.right[v.horizon]} if right
                   </span>
                 </div>
-                <p className={styles.panelSub}>{scored}</p>
+                <Window vote={v} />
                 {p === "confirm" && v.myVote ? (
                   <div className={styles.confirm} role="status">
                     <svg className={styles.check} viewBox="0 0 52 52" aria-hidden="true">
@@ -224,6 +239,7 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced }: {
         </p>
       )}
       {error && <p className={styles.error} role="alert">{error}</p>}
+      {signedIn && state.xp !== null && <LevelLine xp={state.xp} streak={state.streak ?? 0} title={title} />}
       {signedIn && state.xp !== null && <LevelUp xp={state.xp} announced={announced} />}
     </section>
   );

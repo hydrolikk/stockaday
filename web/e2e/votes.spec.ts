@@ -43,11 +43,24 @@ test.describe("votes and leaderboard", () => {
       await expect(box.getByTestId("vote-reference")).toContainText(
         `Will ${ref.ticker} close above or below $${Number(ref.close).toFixed(2)}, its close on `);
       await expect(box.getByTestId("vote-closes")).toHaveText(/^Closes in (\d+ h \d+ min|\d+ min|under a minute)$/);
-      await expect(week.getByRole("heading", { name: "In 1 week" })).toBeVisible();
-      await expect(long.getByRole("heading", { name: "In 90 days" })).toBeVisible();
+      await expect(week.getByRole("heading", { name: "1-week call" })).toBeVisible();
+      await expect(long.getByRole("heading", { name: "90-day call" })).toBeVisible();
       await expect(week.getByTestId("vote-reward-7")).toHaveText("+10 XP · +25 if right");
       await expect(long.getByTestId("vote-reward-90")).toHaveText("+10 XP · +60 if right");
-      await expect(week).toContainText(/Scored after the close on \d+ \w+ \d{4}, in \d+ days/);
+      // The two closes each call compares, and why the second falls on that day.
+      await expect(week.getByTestId("vote-window-7")).toContainText(
+        /From the close on \d+ \w+ \d{4} to the close\s+on \d+ \w+ \d{4}\./);
+      const why = long.getByText(/The 90 days run from the last close before the pick day/);
+      await expect(why).toBeHidden();
+      await long.getByText("Why this date?").click();
+      await expect(why).toBeVisible();
+      await long.getByText("Why this date?").click();
+      // The level line at the foot: a new player's, with no streak yet.
+      const line = box.getByTestId("level-line");
+      await expect(line).toContainText("Lv 1");
+      await expect(line).toContainText("50 XP to level 2");
+      await expect(line).toHaveAttribute("href", "/account#level");
+      await expect(line.getByTestId("level-line-streak")).toHaveCount(0);
       // Two equal panels side by side on wide screens, one above the other on phones.
       const [a, b] = [(await week.boundingBox())!, (await long.boundingBox())!];
       if (info.project.name === "desktop") {
@@ -74,13 +87,15 @@ test.describe("votes and leaderboard", () => {
       const split = page.getByTestId("vote-split-7");
       await expect(split).toHaveAttribute(
         "aria-label", /^The crowd: \d+% say up, \d+% say down, \d+ votes?\. You said up\.$/);
+      await expect(line).toContainText("40 XP to level 2");
+      await expect(line.getByTestId("level-line-streak")).toHaveText("1-day streak");
       await expect(split).toContainText(/▲ \d+% Up.*\d+ votes?.*\d+% Down ▼/);
       await expect(long).toHaveAttribute("data-state", "open");
       await expect(box).toHaveAttribute("data-state", "open");
       await page.waitForTimeout(1100); // the bar and the marker settle
       await box.screenshot({ path: `e2e/screenshots/vote-half-${info.project.name}.png` });
 
-      // The 90-day vote: then the box is the two calls and a Leaderboard link.
+      // The 90-day vote: then the box is the two calls and a link to all of the player's.
       await long.getByRole("button", { name: "Down" }).click();
       await expect(long).toHaveAttribute("data-state", "voted");
       await expect(long).toContainText("You said Down");
@@ -91,7 +106,7 @@ test.describe("votes and leaderboard", () => {
         `Scored against its close of $${Number(ref.close).toFixed(2)} on `);
       await expect(box.getByTestId("vote-closes")).toHaveCount(0);
       await expect(box.getByRole("button")).toHaveCount(0);
-      await expect(box.getByRole("link", { name: "Leaderboard" })).toHaveAttribute("href", "/leaderboard");
+      await expect(box.getByRole("link", { name: "View my calls" })).toHaveAttribute("href", "/leaderboard#your-calls");
       await page.waitForTimeout(1100);
       await box.screenshot({ path: `e2e/screenshots/vote-done-${info.project.name}.png` });
 

@@ -159,15 +159,34 @@ export function earningsSentence(e: EarningsMetrics): string | null {
     : `Earnings days move this stock less than a normal day (${formatMultiple(e.multiple)}).`;
 }
 
-/** Plain-words reading of beta. */
+/**
+ * How much the price swung, from volatility alone. Kept apart from beta (betaSentence): a stock can
+ * swing far more than the S&P 500 and still follow it only loosely.
+ */
+export function volatilitySentence(v: VolatilityMetrics): string | null {
+  if (!ok(v.sigma) || !ok(v.sigma_market) || v.sigma_market <= 0) return null;
+  const ratio = v.sigma / v.sigma_market;
+  const lead = "Over the last year this stock\u2019s price swung";
+  if (ratio >= 0.9 && ratio <= 1.1) return `${lead} about as much as the S&P 500.`;
+  return ratio > 1
+    ? `${lead} more than the S&P 500: its volatility was ${formatMultiple(ratio)} the index\u2019s.`
+    : `${lead} less than the S&P 500: its volatility was ${formatMultiple(ratio)} the index\u2019s.`;
+}
+
+/** How closely it followed the market, from beta alone: the move that went with 1% on the S&P 500. */
 export function betaSentence(v: VolatilityMetrics): string | null {
   if (!ok(v.beta)) return null;
   const b = v.beta;
   const share = ok(v.r2) ? ` The market explains ${formatShare(v.r2, 0)} of its daily moves.` : "";
-  if (b < 0) return `Over the last year this stock tended to move against the market.${share}`;
-  if (b < 0.8) return `Over the last year this stock moved less than the market.${share}`;
-  if (b <= 1.2) return `Over the last year this stock moved about as much as the market.${share}`;
-  return `Over the last year this stock moved more than the market.${share}`;
+  if (Math.abs(b) < 0.05) return `It barely reacted to the market\u2019s own moves.${share}`;
+  const size = `${Math.abs(b).toFixed(2)}%`;
+  if (b < 0) {
+    return `It tended to move against the market: when the S&P 500 moved 1%, it went about ${size} the other way.${share}`;
+  }
+  const how = b < 0.8 ? "less sensitive than average to market moves"
+    : b <= 1.2 ? "about as sensitive as average to market moves"
+      : "more sensitive than average to market moves";
+  return `It was ${how}: when the S&P 500 moved 1%, it tended to move about ${size} the same way.${share}`;
 }
 
 /**

@@ -1,17 +1,27 @@
 import { type ChartEvent, eventType, YEAR_PAGE, yearsForList } from "@/lib/events";
 import { formatDate, formatEventTime } from "@/lib/format";
+import { companyName } from "@/lib/names";
+import { aboutCompany } from "@/lib/relevance";
 import styles from "./EventLinks.module.css";
 import { ShowMore } from "./ShowMore";
 
-// Every event that can appear on the chart, newest first, folded by year (SPEC §5.3). Also
-// the accessible alternative to the dots, for keyboard and screen-reader users.
-export function EventLinks({ events }: { events: ChartEvent[] }) {
-  const years = yearsForList(events);
+// Every event that can appear on the chart, newest first, folded by year (SPEC §5.3): the filings
+// and the headlines about the company, then the other headlines the news feed gave for it, folded
+// under "Related coverage". Also the accessible alternative to the dots, for keyboard and
+// screen-reader users.
+export function EventLinks({ events, securityName, ticker }: {
+  events: ChartEvent[]; securityName: string; ticker: string;
+}) {
+  const about = aboutCompany(securityName, ticker);
+  const name = companyName(securityName);
+  const related = events.filter((e) => e.kind === "news" && !about(e.title))
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const years = yearsForList(events.filter((e) => e.kind === "filing" || about(e.title)));
   const filings = events.filter((e) => e.kind === "filing").length;
   const news = events.length - filings;
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   return (
-    <section className="open-section" aria-labelledby="events-title" data-testid="event-links">
+    <section id="news" className="open-section" aria-labelledby="events-title" data-testid="event-links">
       <h2 id="events-title" className="section-title">News and filings</h2>
       {events.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>
@@ -22,7 +32,8 @@ export function EventLinks({ events }: { events: ChartEvent[] }) {
           <p className={styles.intro}>
             {plural(filings, "SEC filing")} over the last 10 years (yellow dots on the chart)
             {news > 0 ? ` and ${plural(news, "news headline")} (red dots)` : ""}.
-            Headlines link to the publisher; only the headline is shown here.
+            {related.length > 0 && news > related.length && ` Headlines about ${name} come first.`}
+            {" "}Headlines link to the publisher; only the headline is shown here.
           </p>
           {years.map(({ year, events: es, open }) => (
             <details key={year} className={styles.year} open={open} data-testid="event-year">
@@ -37,6 +48,21 @@ export function EventLinks({ events }: { events: ChartEvent[] }) {
               )}
             </details>
           ))}
+          {related.length > 0 && (
+            <details className={styles.year} data-testid="related-news">
+              <summary>Related coverage <span className="muted">({related.length})</span></summary>
+              <p className={styles.intro}>
+                Headlines our news feed lists for {name} that do not name it, or name it only among
+                others: rivals, market reports and round-ups.
+              </p>
+              <EventList events={related.slice(0, YEAR_PAGE)} label="Related coverage" />
+              {related.length > YEAR_PAGE && (
+                <ShowMore count={related.length - YEAR_PAGE}>
+                  <EventList events={related.slice(YEAR_PAGE)} label="Related coverage, more" />
+                </ShowMore>
+              )}
+            </details>
+          )}
         </>
       )}
     </section>

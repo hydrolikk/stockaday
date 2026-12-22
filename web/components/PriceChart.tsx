@@ -224,7 +224,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   const rangeGroup = useSegmentThumb<HTMLDivElement>(range);
 
   return (
-    <section className={`open-section ${styles.card}`} aria-labelledby="chart-title">
+    <section id="chart" className={`open-section ${styles.card}`} aria-labelledby="chart-title">
       <div className={styles.toolbar}>
         <div className={styles.head}>
           <h2 id="chart-title" className="section-title" style={{ margin: 0 }}>

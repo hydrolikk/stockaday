@@ -1,0 +1,12 @@
+/* A row that scrolls sideways when it doesn't fit, without a scroll bar, fading at the edge that has
+   more (useStrip.ts sets data-fade): the header's tabs and the stock page's section menu. */
+.strip {
+  display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.strip::-webkit-scrollbar { display: none; }
+.strip[data-fade="right"] { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.strip[data-fade="left"] { mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.strip[data-fade="both"] {
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+}

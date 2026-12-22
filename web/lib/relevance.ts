@@ -1,4 +1,5 @@
-// Which event says most about a volume spike (SPEC §6.3, metric 5). Fixed rules on the titles we
+// Which event says most about a volume spike (SPEC §6.3, metric 5), and which headlines are about the
+// company itself (the news list, SPEC §5.3). Fixed rules on the titles we
 // store, no model: a headline that says why the shares moved, then the results, then the
 // company's own news, then filings, then commentary, round-ups and other companies' news.
 // Pure functions, unit-tested.
@@ -58,11 +59,20 @@ const RESULTS = /\b(?:reports?|announces?|posts?)\b.*\b(?:results|earnings|quart
 const GUIDANCE = /\bguidance\b|\bsees (?:Q\d|FY)/i;
 const ANALYST = /\b(?:upgrades|downgrades|initiates|reinstates)\b/i;
 const COMMENTARY = /\?|\bshould you\b|\bhere['’]s\b|^(?:why|what|how|is|are|can)\b|\bbuy,? (?:sell,? )?or (?:sell|hold)\b|\b(?:transcript|snapshot|call (?:summary|highlights)|key metrics|analyst questions|fair value|undervalued|overvalued|valuation|price target|rating|earnings (?:preview|expectations|forecast|call|summary|review)|what to expect|recap|investor presentation)\b/i;
-const ROUNDUP = /\bother\b.{0,20}\bstocks\b|\b\d+ (?:[\w&-]+ ){0,4}stocks\b|\bstocks (?:moving|making|to (?:watch|buy)|on the move)\b|\b(?:on deck|earnings scheduled|week ahead|rundown|stock market today|company news for|movers|whale activity|unusual volume|key players|market (?:forecast|size|report))\b|\bstocks\b.*\bsession\b/i;
+const ROUNDUP = /\bother\b.{0,20}\bstocks\b|\b\d+ (?:[\w&-]+ ){0,4}stocks\b|\bstocks (?:moving|making|to (?:watch|buy)|on the move)\b|\b(?:on deck|earnings scheduled|week ahead|rundown|stock market today|company news for|analyst blog highlights|industry outlook highlights|movers|whale activity|unusual volume|key players|market (?:forecast|size|report))\b|\bstocks\b.*\bsession\b/i;
 
 /** 8-K items that can move a share by themselves, and those that rarely do. */
 const DEAL = /Item (?:1\.01|1\.02|1\.03|1\.05|2\.01|2\.05|2\.06|3\.01|4\.02|5\.01|5\.02)\b/;
 const ROUTINE = /Item (?:1\.04|5\.03|5\.04|5\.05|5\.07|5\.08)\b/;
+
+/**
+ * Tells whether a headline is about the company itself, rather than a rival it was tagged with, a
+ * market report that only lists it, or a round-up of many stocks (the "Related coverage" list).
+ */
+export function aboutCompany(securityName: string, ticker: string): (title: string) => boolean {
+  const named = namesCompany(securityName, ticker);
+  return (title) => named(title) && !ROUNDUP.test(title);
+}
 
 /** How much a title says about why a stock traded so much; higher is better. */
 function score(e: RankedEvent, named: (title: string) => boolean): number {

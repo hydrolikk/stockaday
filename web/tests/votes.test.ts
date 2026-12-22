@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkNickname, displayName } from "@/lib/nickname";
 import {
-  crowdSplit, formatTimeLeft, isSession, nyseHolidays, scoredIn, voteClosesAt, voteWindow,
+  crowdSplit, formatTimeLeft, isSession, nyseHolidays, voteClosesAt, voteWindow, whyScoredOn,
 } from "@/lib/voteDates";
 
 describe("leaderboard names", () => {
@@ -81,10 +81,18 @@ describe("the vote box's countdowns and crowd bar", () => {
     expect(formatTimeLeft(-5 * min)).toBeNull();
   });
 
-  it("says when a vote is scored from its pick day", () => {
-    expect(scoredIn("2026-12-22", "2026-12-29")).toBe("in 7 days");
-    expect(scoredIn("2026-12-22", "2026-12-23")).toBe("tomorrow");
-    expect(scoredIn("2026-12-22", "2026-12-22")).toBe("today");
+  it("explains the date a call is scored on", () => {
+    const why = (pick: string, days: 7 | 90) => {
+      const { start, end } = voteWindow(pick, null, days);
+      return whyScoredOn(start, end, days, (d) => d);
+    };
+    const lead = (days: number, start: string) => `The ${days} days run from the last close before the pick day, ${start}`;
+    expect(why("2026-12-22", 7)).toBe(`${lead(7, "2026-12-21")}, so they end on 2026-12-28.`);
+    // 90 days after Monday 21 Dec 2026 is a Sunday; 7 after Friday 18 Dec is Christmas Day.
+    expect(why("2026-12-22", 90)).toBe(
+      `${lead(90, "2026-12-21")}, and end on 2027-03-21, a Sunday. The last close before it counts: 2027-03-19.`);
+    expect(why("2026-12-19", 7)).toBe(
+      `${lead(7, "2026-12-18")}, and end on 2026-12-25, a day the market is closed. The last close before it counts: 2026-12-24.`);
   });
 
   it("splits the crowd in whole percentages that add up to 100", () => {

@@ -183,7 +183,9 @@ class FakeWriter:
         self.prompts.append(prompt)
         if self.fail:
             raise service.SummaryRefused("declined (category None)")
-        return service.Written("It sells drinks.", "It rose 10% this month.", "claude-x", 900, 120)
+        return service.Written(
+            "It sells drinks.", "It rose 10% this month.", "claude-x", 900, 120, "Sells drinks."
+        )
 
 
 class FakeSec:
@@ -216,12 +218,12 @@ def test_writes_tomorrows_and_todays_pick_once(conn: psycopg.Connection[Any]) ->
     assert sec.urls == [TENK_URL]
     assert "Sample Beverage Co. makes and sells soft drinks" in writer.prompts[0]
     row = conn.execute(
-        "SELECT written_on, as_of_session, business, recent, model, inputs, input_tokens"
+        "SELECT written_on, as_of_session, business, recent, model, inputs, input_tokens, tagline"
         " FROM stock_summaries WHERE security_id = 1"
     ).fetchone()
     assert row is not None
     assert row[:5] == (TODAY, LAST, "It sells drinks.", "It rose 10% this month.", "claude-x")
-    assert row[5]["annual_report"] == "0001" and row[6] == 900
+    assert row[5]["annual_report"] == "0001" and row[6] == 900 and row[7] == "Sells drinks."
     assert r.stats()["input_tokens"] == 1800
 
     # The next run (the pick guard after midnight) reuses them: no second request.
@@ -291,11 +293,15 @@ def claude_writer(resp: SimpleNamespace, calls: list[dict[str, Any]]) -> service
 def test_claude_request_and_reply() -> None:
     calls: list[dict[str, Any]] = []
     points = [" It rose 10%, more than its sector. ", "", "Earnings beat.", "Deal.", "A fourth."]
-    reply = json.dumps({"business": " It sells drinks. ", "recent": points})
+    reply = json.dumps(
+        {"tagline": " Sells \n drinks. ", "business": " It sells drinks. ", "recent": points}
+    )
     out = claude_writer(fake_response("end_turn", reply), calls).write("sys", "facts")
     # Points one per line, blanks dropped, at most three kept.
     recent = "It rose 10%, more than its sector.\nEarnings beat.\nDeal."
-    assert out == service.Written("It sells drinks.", recent, "claude-opus-5-5", 2500, 300)
+    assert out == service.Written(
+        "It sells drinks.", recent, "claude-opus-5-5", 2500, 300, "Sells drinks."
+    )
     kw = calls[0]
     assert kw["model"] == "claude-opus-5-5" and kw["fallbacks"] == "default"
     assert kw["output_config"]["format"]["schema"] == service.SCHEMA
@@ -311,3 +317,10 @@ def test_an_empty_field_is_an_error() -> None:
 def test_claude_refusal_raises() -> None:
     with pytest.raises(service.SummaryRefused, match="cyber"):
         claude_writer(fake_response("refusal"), []).write("sys", "facts")
+
+
+def test_a_tagline_too_long_for_its_place_is_left_out() -> None:
+    for tagline in ("", "Sells " + "drinks and " * 20):
+        reply = json.dumps({"tagline": tagline, "business": "It sells drinks.", "recent": ["Up."]})
+        out = claude_writer(fake_response("end_turn", reply), []).write("sys", "facts")
+        assert out.tagline is None and out.business == "It sells drinks."

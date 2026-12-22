@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { NO_SECTION_MENU, login } from "./helpers";
 
 // The AI-written company summary (SPEC §6.5), from fake seeded text.
 test.describe("M10: company summary", () => {
@@ -28,7 +28,7 @@ test.describe("M10: company summary", () => {
 
     await card.scrollIntoViewIfNeeded();
     await card.screenshot({
-      path: `e2e/screenshots/m10-summary-${info.project.name}.png`, animations: "disabled",
+      style: NO_SECTION_MENU, path: `e2e/screenshots/m10-summary-${info.project.name}.png`, animations: "disabled",
     });
   });
 

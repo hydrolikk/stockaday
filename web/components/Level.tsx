@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageLink } from "./PageLink";
 import { type Streaks } from "@/lib/votes";
 import { ACHIEVEMENT_XP } from "@/lib/achievements";
 import { TITLES, XP, formatXp, levelFor, levelStart, SUB_LEVELS } from "@/lib/xp";
@@ -25,6 +26,20 @@ export function Avatar({ name, xp }: { name: string; xp: number }) {
     <span className={`${styles.big} ${styles.avatar} ${styles[`tier${l.titleIndex}`]}`} aria-hidden="true" data-testid="avatar">
       {(name.trim()[0] ?? "?").toUpperCase()}
     </span>
+  );
+}
+
+/** One thin line, for the vote box: the level, the way to the next one and the streak of days. */
+export function LevelLine({ xp, streak, title }: { xp: number; streak: number; title?: string | null }) {
+  const l = levelFor(xp);
+  return (
+    <PageLink href="/account#level" className={styles.line} data-testid="level-line">
+      <span className={`${styles.lv} ${styles[`tier${l.titleIndex}`]}`}>Lv {l.level}</span>
+      <span className={styles.lineTitle}>{title || l.name}</span>
+      <span className={styles.lineBar} aria-hidden="true"><span style={{ width: `${l.progress * 100}%` }} /></span>
+      <span className={styles.lineText}>{l.next === null ? "Top level" : `${formatXp(l.next - l.xp)} to level ${l.level + 1}`}</span>
+      {streak > 0 && <span className={styles.lineText} data-testid="level-line-streak">{streak}-day streak</span>}
+    </PageLink>
   );
 }
 

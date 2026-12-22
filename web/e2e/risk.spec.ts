@@ -1,14 +1,7 @@
 import { type Page, expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { NO_SECTION_MENU, login, openTodaysStock } from "./helpers";
 
 // Risk and outlook (SPEC §6.7): members only. KO's document is fake (after-analytics.sql).
-
-async function todaysTicker(page: Page): Promise<string> {
-  await page.goto("/");
-  const t = await page.getByTestId("pick-banner").getAttribute("data-ticker");
-  expect(t).toBeTruthy();
-  return t!;
-}
 
 async function hoverMiddle(page: Page, chart: string) {
   const el = page.getByTestId(chart);
@@ -42,7 +35,7 @@ test.describe("risk and outlook", () => {
     await expect(page.getByTestId("garch-sentence")).toContainText(
       "GARCH reads today's volatility at 16.0% a year, close to its usual level of 16.0%",
     );
-    await expect(page.getByTestId("beta-path-sentence")).toContainText("about 0.60× as much as the S&P 500");
+    await expect(page.getByTestId("beta-path-sentence")).toContainText("when the S&P 500 moved 1%, the stock tended to move about 0.60% the same way");
     await expect(page.getByTestId("beta-chart")).toBeVisible();
     await expect(page.getByTestId("moves-sentence")).toContainText(
       "had 11 days beyond 3 standard deviations; a normal curve expects about 2",
@@ -63,8 +56,8 @@ test.describe("risk and outlook", () => {
     await page.mouse.move(1, 1);
     await expect(moves.getByTestId("reading")).toHaveText("±1.01%");
     await beta.scrollIntoViewIfNeeded();
-    await page.getByTestId("risk-beta_path").screenshot({ path: `e2e/screenshots/risk-beta-${info.project.name}.png` });
-    await page.getByTestId("risk-moves").screenshot({ path: `e2e/screenshots/risk-moves-${info.project.name}.png` });
+    await page.getByTestId("risk-beta_path").screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/risk-beta-${info.project.name}.png` });
+    await page.getByTestId("risk-moves").screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/risk-moves-${info.project.name}.png` });
     // Stocks that would have balanced it: past figures, partners linked, a hindsight caveat.
     const balance = section.getByTestId("risk-portfolio");
     await expect(balance.getByRole("heading")).toHaveText("Stocks that would have balanced it");
@@ -91,7 +84,7 @@ test.describe("risk and outlook", () => {
     const box = await page.getByTestId("frontier-chart").boundingBox();
     expect(box!.width).toBeGreaterThan(200);
     await balance.scrollIntoViewIfNeeded();
-    await balance.screenshot({ path: `e2e/screenshots/risk-portfolio-${info.project.name}.png` });
+    await balance.screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/risk-portfolio-${info.project.name}.png` });
     // After the analytics, before the correlations.
     const order = await page.evaluate(() => {
       const an = document.querySelector('[data-testid="analytics"]');
@@ -100,7 +93,7 @@ test.describe("risk and outlook", () => {
     });
     expect(order).toBe(true);
     await section.scrollIntoViewIfNeeded();
-    await section.screenshot({ path: `e2e/screenshots/risk-outlook-${info.project.name}.png` });
+    await section.screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/risk-outlook-${info.project.name}.png` });
 
     await page.getByTestId("risk-dcf").getByRole("link", { name: "How is this calculated?" }).click();
     await expect(page).toHaveURL(/\/about#reverse-dcf$/);
@@ -122,14 +115,13 @@ test.describe("risk and outlook", () => {
     await login(page, "/", { as: null });
     await expect(page.getByTestId("risk-locked")).toBeVisible();
     await expect(page.getByTestId("risk")).toHaveCount(0);
-    const ticker = await todaysTicker(page);
-    await page.goto(`/stock/${ticker}`);
+    await openTodaysStock(page);
     const locked = page.getByTestId("risk-locked");
     await expect(locked).toContainText("Altman Z-score");
     await expect(locked.getByRole("link", { name: "Unlock with a membership" }))
       .toHaveAttribute("href", "/pricing");
     await expect(page.getByTestId("piotroski-score")).toHaveCount(0);
     await locked.scrollIntoViewIfNeeded();
-    await locked.screenshot({ path: `e2e/screenshots/risk-locked-${info.project.name}.png` });
+    await locked.screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/risk-locked-${info.project.name}.png` });
   });
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { NO_SECTION_MENU, login } from "./helpers";
 
 // M9: the financial ratios subsection (seeded fake statement items; the card from the real
 // analytics job) and /about#ratios.
@@ -16,7 +16,7 @@ test.describe("M9: financial ratios", () => {
     await table.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
     expect(await table.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
     expect([(await title.boundingBox())!.x, (await name.boundingBox())!.x]).toEqual(before);
-    await table.screenshot({ path: `e2e/screenshots/m9-ratios-scrolled-${info.project.name}.png` });
+    await table.screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/m9-ratios-scrolled-${info.project.name}.png` });
   });
 
   test("KO: five groups, newest column first, statements behind them", async ({ page }, info) => {
@@ -66,10 +66,13 @@ test.describe("M9: financial ratios", () => {
     await expect(page.getByTestId("card-dupont")).toBeVisible();
     await expect(page.getByTestId("dupont-roe")).toContainText("42.9%");
     await expect(page.getByTestId("leverage-chart")).toHaveAttribute("data-bars", "4");
-    await expect(page.getByTestId("leverage-sentence")).toContainText("In FY2025, debt raised the return on equity");
+    await expect(page.getByTestId("leverage-sentence")).toHaveText(
+      /^In FY2025 the return on equity \(ROE\) was [\d.]+%\. Without debt, we estimate it would have been [\d.]+%: borrowing raised it\.$/);
+    await expect(page.getByTestId("leverage-chart")).toContainText("Actual ROE");
+    await expect(page.getByTestId("leverage-chart")).toContainText("Estimated ROE without debt");
 
     await card.scrollIntoViewIfNeeded();
-    await card.screenshot({ path: `e2e/screenshots/m9-ratios-${info.project.name}.png` });
+    await card.screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/m9-ratios-${info.project.name}.png` });
     const charts = page.getByTestId("card-dupont");
     await charts.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `e2e/screenshots/m9-dupont-leverage-${info.project.name}.png` });
@@ -108,7 +111,7 @@ test.describe("M9: financial ratios", () => {
     await expect(page.getByTestId("standing-roa")).toHaveAttribute("data-standing", "none");
     await expect(page.getByTestId("standing-legend")).toContainText("better than most");
     await page.getByTestId("card-ratios").scrollIntoViewIfNeeded();
-    await page.getByTestId("card-ratios").screenshot({ path: `e2e/screenshots/m9-brk-b-${info.project.name}.png` });
+    await page.getByTestId("card-ratios").screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/m9-brk-b-${info.project.name}.png` });
 
     await page.goto("/stock/FRGN");
     await expect(page.getByTestId("ratios-na")).toContainText("foreign filers report under IFRS");
@@ -119,7 +122,7 @@ test.describe("M9: financial ratios", () => {
     const about = page.getByTestId("about-ratios");
     await expect(about).toBeVisible();
     await expect(about).toContainText("Return on equity (ROE)");
-    await expect(about).toContainText("return without debt");
+    await expect(about).toContainText("estimated ROE without debt");
     await about.screenshot({ path: `e2e/screenshots/m9-about-ratios-${info.project.name}.png` });
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type AnalyticsMetrics, betaSentence, earningsSentence, formatMultiple, formatPercentile,
   formatPoints, formatRatio, formatShare, linear, nearestIndex, niceTicks, spikeRows, spikeTimes,
-  unavailableReason,
+  unavailableReason, volatilitySentence,
 } from "@/lib/analytics";
 import type { Point } from "@/lib/ranges";
 
@@ -62,11 +62,24 @@ describe("card text", () => {
     expect(earningsSentence({ status: "ok", multiple: 0.7 })).toMatch(/less than a normal day/);
     expect(earningsSentence({ status: "insufficient" })).toBeNull();
     const v = metrics().volatility;
-    expect(betaSentence({ ...v, beta: -0.2 })).toMatch(/against the market/);
-    expect(betaSentence({ ...v, beta: 0.5 })).toMatch(/less than the market\. The market explains 25%/);
-    expect(betaSentence({ ...v, beta: 1.0 })).toMatch(/about as much/);
-    expect(betaSentence({ ...v, beta: 1.5 })).toMatch(/more than the market/);
+    expect(betaSentence({ ...v, beta: -0.2 })).toMatch(/against the market: .* about 0\.20% the other way\./);
+    expect(betaSentence({ ...v, beta: 0.01 })).toMatch(/barely reacted/);
+    expect(betaSentence({ ...v, beta: 0.5 })).toBe("It was less sensitive than average to market moves: when the S&P 500 "
+      + "moved 1%, it tended to move about 0.50% the same way. The market explains 25% of its daily moves.");
+    expect(betaSentence({ ...v, beta: 1.0 })).toMatch(/about as sensitive as average/);
+    expect(betaSentence({ ...v, beta: 1.5 })).toMatch(/more sensitive than average/);
     expect(betaSentence({ ...v, beta: null })).toBeNull();
+  });
+
+  it("says how much the price swung apart from how closely it followed the market", () => {
+    // The case that read wrong: a low beta, but more than twice the market's volatility.
+    const v = { ...metrics().volatility, beta: 0.53, sigma: 0.402, sigma_market: 0.158 };
+    expect(volatilitySentence(v)).toBe(
+      "Over the last year this stock’s price swung more than the S&P 500: its volatility was 2.5× the index’s.");
+    expect(betaSentence(v)).not.toMatch(/moved (less|more) than the market/);
+    expect(volatilitySentence({ ...v, sigma: 0.11 })).toMatch(/less than the S&P 500: its volatility was 0\.7×/);
+    expect(volatilitySentence({ ...v, sigma: 0.16 })).toMatch(/about as much as the S&P 500\./);
+    expect(volatilitySentence({ ...v, sigma_market: null })).toBeNull();
   });
 });
 

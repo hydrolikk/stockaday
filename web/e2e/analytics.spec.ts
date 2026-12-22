@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { NO_SECTION_MENU, login } from "./helpers";
 
 // M6: the analytics section on KO (seeded fake prices, analytics from the real job) and the
 // /about methodology page.
@@ -26,7 +26,8 @@ test.describe("M6: analytics", () => {
     const beta = Number((await page.getByTestId("vol-beta").textContent())!.replace("−", "-"));
     expect(beta).toBeGreaterThan(0.3);
     expect(beta).toBeLessThan(0.9);
-    await expect(page.getByTestId("beta-sentence")).toContainText("moved less than the market");
+    await expect(page.getByTestId("beta-sentence")).toContainText("It was less sensitive than average to market moves");
+    await expect(page.getByTestId("volatility-sentence")).toContainText("this stock’s price swung");
 
     // 3. One peer in Consumer Staples (KOF).
     await expect(page.getByTestId("ytd-sector")).toBeVisible();
@@ -37,9 +38,10 @@ test.describe("M6: analytics", () => {
     const points = Number(await page.getByTestId("drawdown-chart").getAttribute("data-points"));
     expect(points).toBeGreaterThan(250);
 
-    // 5. Four earnings-day spikes (explained) and 15 Jun 2026 (unexplained).
+    // 5. Four earnings-day spikes (news or filings nearby) and 15 Jun 2026 (none).
     await expect(page.getByTestId("vol-spikes")).toHaveText("5");
-    await expect(page.getByTestId("vol-explained")).toContainText("80%");
+    await expect(page.getByTestId("vol-explained")).toHaveText("4 of 5that day or the trading day before");
+    await expect(page.getByTestId("card-volume")).toContainText("Spikes with nearby news or filings");
     const spikes = page.getByTestId("spike");
     await expect(spikes).toHaveCount(5);
     await expect(spikes.first()).toContainText("27 Oct 2026");
@@ -54,7 +56,7 @@ test.describe("M6: analytics", () => {
     await expect(spikes.nth(1).getByRole("button")).toHaveCount(0); // one event: nothing to open
     const june = spikes.filter({ hasText: "15 Jun 2026" });
     await expect(june).toHaveAttribute("data-explained", "0");
-    await expect(june).toContainText("No filing or headline that day or the day before");
+    await expect(june).toContainText("No filing or headline that day or the trading day before");
 
     // The same spikes as orange volume bars in the price chart (1Y range), among grey ones.
     const chart = page.getByTestId("price-chart");
@@ -70,7 +72,7 @@ test.describe("M6: analytics", () => {
     await page.mouse.move(0, 0);
 
     await section.scrollIntoViewIfNeeded();
-    await section.screenshot({ path: `e2e/screenshots/m6-analytics-${info.project.name}.png` });
+    await section.screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/m6-analytics-${info.project.name}.png` });
   });
 
   test("the methodology page has every formula section", async ({ page }, info) => {
