@@ -27,6 +27,18 @@ test.describe("achievements", () => {
     await expect(first).toHaveAttribute("data-earned", "true");
     await expect(page.getByTestId("achievement-count")).toContainText("1 of 36 earned");
     await expect(section.locator('[data-code="regular"]')).toContainText("1 of 10 votes");
+    // Each shows its badge picture: in colour once earned, in grey while locked. The notice shows it too.
+    const badge = first.getByTestId("achievement-badge");
+    await expect(badge).toHaveAttribute("src", "/achievements/first-call.webp");
+    await expect.poll(() => badge.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(192);
+    expect(await badge.evaluate((img) => getComputedStyle(img).filter)).toBe("none");
+    const locked = section.locator('[data-code="regular"]').getByTestId("achievement-badge");
+    expect(await locked.evaluate((img) => getComputedStyle(img).filter)).toBe("grayscale(1)");
+    await expect(notice.getByTestId("achievement-badge")).toHaveAttribute("src", "/achievements/first-call.webp");
+    await expect.poll(() => notice.getByTestId("achievement-badge")
+      .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(192);
+    await page.waitForTimeout(1200); // the notice's entrance
+    await notice.screenshot({ path: `e2e/screenshots/achievements-unlocked-${info.project.name}.png` });
     await notice.getByRole("button", { name: "Close" }).click();
     await section.screenshot({ path: `e2e/screenshots/achievements-account-${info.project.name}.png` });
 
@@ -48,6 +60,11 @@ test.describe("achievements", () => {
       "long-view", "fortune", "promoted", "analyst", "named", "streamer",
     ]);
     await expect(card).not.toContainText("locked");
+    // Every badge shown has loaded.
+    const badges = card.getByTestId("achievement-badge");
+    await badges.last().scrollIntoViewIfNeeded();
+    await expect.poll(() => badges.evaluateAll((imgs: HTMLImageElement[]) => imgs.filter((i) => i.complete && i.naturalWidth === 192).length))
+      .toBe(13);
     await card.screenshot({ path: `e2e/screenshots/achievements-profile-${info.project.name}.png` });
   });
 });

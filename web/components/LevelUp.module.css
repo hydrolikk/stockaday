@@ -12,7 +12,7 @@
 }
 /* The achievement notice sits above a level-up notice. */
 .upper { bottom: 104px; }
-.medal { background: #9b5cff; color: #fff; }
+.badge { flex: none; display: block; animation: spin 900ms 200ms ease-out; }
 .head { margin: 0; font-weight: 700; }
 .text { margin: 0; color: var(--text-secondary); font-size: 0.9rem; }
 .close {
@@ -22,4 +22,4 @@
 .close:hover { color: var(--text-primary); background: var(--surface-0); }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes spin { from { transform: rotate(-180deg) scale(0.5); } to { transform: rotate(0) scale(1); } }
-@media (prefers-reduced-motion: reduce) { .toast, .star { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .toast, .star, .badge { animation: none; } }

@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ACHIEVEMENTS, ACHIEVEMENT_XP, type AchievementStats, evaluate, newAwards, progressText } from "@/lib/achievements";
 
@@ -13,12 +15,18 @@ const state = (code: string, s: Partial<AchievementStats>) =>
   evaluate({ ...none, ...s }).find((x) => x.achievement.code === code)!;
 
 describe("achievements", () => {
-  it("have unique codes, names and shapes, and every difficulty", () => {
-    for (const key of ["code", "name", "shape"] as const) {
+  it("have unique codes and names, and every difficulty", () => {
+    for (const key of ["code", "name"] as const) {
       expect(new Set(ACHIEVEMENTS.map((a) => a[key])).size).toBe(ACHIEVEMENTS.length);
     }
     expect(new Set(ACHIEVEMENTS.map((a) => a.difficulty))).toEqual(new Set(["easy", "medium", "hard", "super"]));
     for (const a of ACHIEVEMENTS) expect(a.description).toMatch(/^[A-Z].*\.$/);
+  });
+
+  it("each have a badge picture, and no picture is left over", () => {
+    const dir = path.join(__dirname, "..", "public", "achievements");
+    const files = readdirSync(dir).filter((f) => !f.startsWith(".")).sort();
+    expect(files).toEqual(ACHIEVEMENTS.map((a) => `${a.code}.webp`).sort());
   });
 
   it("starts with none earned", () => {

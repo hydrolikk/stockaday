@@ -101,7 +101,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <section className={styles.level} id="achievements" aria-labelledby="achievements-heading">
             <h2 id="achievements-heading" className={styles.subheading}>Achievements</h2>
             <p className="muted" style={{ margin: "-4px 0 12px", fontSize: "0.9rem" }} data-testid="achievement-count">
-              {earned.length} of {achievements.length} earned. Shape colours: white easy, yellow medium, pink
+              {earned.length} of {achievements.length} earned. Badge colours: white easy, yellow medium, pink
               hard, purple super hard. Each is worth XP once: 25, 75, 200 or 500 by difficulty. Other players see the ones you have earned on your profile.
             </p>
             <AchievementGrid states={achievements} />
