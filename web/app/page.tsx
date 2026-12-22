@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ResultsReveal } from "@/components/ResultsReveal";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StockView } from "@/components/StockView";
@@ -10,6 +11,8 @@ import { getBreadth } from "@/lib/marketData";
 import market from "@/components/Market.module.css";
 import { getPick, todayUtc } from "@/lib/picks";
 import { getCloseBefore, getStockById } from "@/lib/stocks";
+import { newResults } from "@/lib/reveal";
+import { levelChange, tallyXp } from "@/lib/revealRules";
 import { sponsorFor } from "@/lib/sponsors";
 import { getViewer } from "@/lib/viewer";
 import { voteState } from "@/lib/votes";
@@ -28,10 +31,15 @@ export default async function Home() {
   const pick = await getPick(date);
   const stock = pick && (await getStockById(pick.stockId));
   const [{ premium, accounts, user }, breadth] = await Promise.all([getViewer(), getBreadth(1)]);
-  // The vote needs accounts (off in the demo) and a pick to vote on (SPEC §5.11).
-  const [votes, reference] = accounts && stock
-    ? await Promise.all([voteState(user?.id ?? null, date), getCloseBefore(stock.id, date)])
-    : [null, null];
+  // The vote needs accounts (off in the demo) and a pick to vote on (SPEC §5.11). The results are
+  // the player's calls scored since the last ones they were shown.
+  const canVote = accounts && stock;
+  const [votes, reference, results] = await Promise.all([
+    canVote ? voteState(user?.id ?? null, date) : null,
+    canVote ? getCloseBefore(stock.id, date) : null,
+    user ? newResults(user.id) : null,
+  ]);
+  const level = results && levelChange(results.xp, tallyXp(results.calls));
   const watch = premium && user && stock
     ? <WatchButton id={stock.id} watched={await isWatched(user.id, stock.id)} />
     : null;
@@ -39,6 +47,8 @@ export default async function Home() {
     <>
       <SiteHeader />
       <main className="container">
+        {/* Rendered without results too: once shown, the card keeps them through a refresh. */}
+        {user && <ResultsReveal initial={results} premium={premium} />}
         <div
           className={styles.banner}
           data-testid="pick-banner"
@@ -64,7 +74,12 @@ export default async function Home() {
             premium={premium}
             headerAction={watch}
             sponsor={premium ? null : sponsorFor("stock", stock.ticker)}
-            belowHeader={votes && <VoteBox key={votes.pickDate} ticker={stock.ticker} initial={votes} signedIn={!!user} reference={reference} />}
+            belowHeader={votes && (
+              <VoteBox
+                key={votes.pickDate} ticker={stock.ticker} initial={votes} signedIn={!!user} reference={reference}
+                announced={level?.up ? level.after.level : undefined}
+              />
+            )}
           />
         ) : (
           <section className="card section">

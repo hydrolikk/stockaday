@@ -1,0 +1,101 @@
+/* The results reveal (SPEC §5.11). Each call waits its turn (--i), then its line is drawn, the
+   change appears and the verdict pops; what they earned comes last (--rows calls in). */
+.card {
+  --last: calc(var(--rows) * 350ms + 850ms);
+  display: grid; gap: 16px; padding: 18px 20px 20px; margin: 24px 0 0;
+}
+.title { margin: 0 0 4px; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.01em; }
+.sub { margin: 0; color: var(--text-secondary); font-size: 0.95rem; }
+
+.calls { list-style: none; margin: 0; padding: 0; }
+.call {
+  --turn: calc(var(--i) * 350ms);
+  display: grid; grid-template-columns: 190px minmax(0, 1fr) 150px 190px; align-items: center; gap: 8px 20px;
+  padding: 14px 0; border-top: 1px solid var(--grid);
+}
+.call:last-child { border-bottom: 1px solid var(--grid); }
+.call p { margin: 0; }
+.stock { font-size: 1.05rem; font-weight: 700; }
+.day { color: var(--text-secondary); font-size: 0.85rem; font-weight: 500; white-space: nowrap; }
+.said { color: var(--text-secondary); font-size: 0.92rem; }
+.said strong { color: var(--text-primary); font-weight: 800; }
+
+/* The stock's closes: a dashed line where they started, the line, a dot where they ended. */
+.line { position: relative; height: 56px; margin-right: 6px; }
+.line svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: draw 700ms var(--turn) cubic-bezier(0.4, 0, 0.3, 1) both; }
+.line path { fill: none; stroke: var(--tone); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.start { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--text-muted); opacity: 0.55; }
+.dot {
+  position: absolute; left: 100%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+  background: var(--tone); box-shadow: 0 0 0 2px var(--surface-1); animation: pop 260ms calc(var(--turn) + 640ms) cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.up { --tone: var(--gain); }
+.down { --tone: var(--loss); }
+.flat { --tone: var(--text-muted); }
+
+.move { text-align: right; animation: appear 240ms calc(var(--turn) + 640ms) ease-out both; }
+.percent { font-size: 1.15rem; font-weight: 800; }
+.prices { color: var(--text-secondary); font-size: 0.82rem; white-space: nowrap; }
+
+.verdict {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px;
+  animation: pop 320ms calc(var(--turn) + 850ms) cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.result { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; }
+.mark { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--text-secondary); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.mark circle { fill: var(--surface-0); stroke: var(--border); stroke-width: 1; }
+.markRight { stroke: #1a1a1a; }
+.markRight circle { fill: var(--logo-yellow); stroke: none; }
+.xp { font-weight: 800; }
+.extra { flex: 1 0 100%; color: var(--text-secondary); font-size: 0.8rem; }
+.rest { margin: 0; color: var(--text-secondary); font-size: 0.92rem; }
+
+/* What they earned, then the way on. */
+.late { animation: appear 280ms var(--last) ease-out both; }
+.foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 40px; }
+.earned { flex: 1 1 340px; max-width: 520px; display: grid; gap: 8px; }
+.earned p { margin: 0; }
+.total { display: flex; align-items: center; gap: 10px; font-size: 1.35rem; font-weight: 800; }
+.star {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--logo-yellow); color: #1a1a1a; font-size: 1rem; animation: spin 900ms var(--last) ease-out both;
+}
+.score { margin-left: 4px; color: var(--text-secondary); font-size: 0.92rem; font-weight: 600; }
+.bar { height: 10px; border-radius: 999px; background: var(--grid); overflow: hidden; }
+.bar span { display: block; height: 100%; width: var(--to); border-radius: inherit; background: var(--series-1); }
+.fill { animation: fill 900ms calc(var(--last) + 250ms) cubic-bezier(0.3, 0, 0.2, 1) both; }
+/* A new level: to the end of the bar, then on from the start of the next. */
+.fillUp { animation: fillUp 1400ms calc(var(--last) + 250ms) cubic-bezier(0.3, 0, 0.2, 1) both; }
+.level { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; color: var(--text-secondary); font-size: 0.88rem; }
+.level strong { color: var(--text-primary); font-weight: 800; }
+.rank { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 0.92rem; animation: appear 280ms calc(var(--last) + 1000ms) ease-out both; }
+.places { font-weight: 700; }
+.places span { color: var(--gain); font-size: 0.8rem; }
+.actions { display: flex; align-items: center; gap: 18px; font-size: 0.92rem; font-weight: 600; margin-left: auto; }
+.button {
+  composes: btn from global;
+  font: inherit; font-weight: 700; min-height: 44px; padding: 8px 20px; border-radius: var(--radius-control);
+  border: 1px solid transparent; background: var(--text-primary); color: var(--surface-1); cursor: pointer;
+}
+
+@keyframes draw { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px -10px -10px 0); } }
+@keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes spin { from { transform: rotate(-180deg) scale(0.5); } to { transform: none; } }
+@keyframes fill { from { width: var(--from); } to { width: var(--to); } }
+@keyframes fillUp { 0% { width: var(--from); } 55% { width: 100%; } 55.01% { width: 0; } 100% { width: var(--to); } }
+
+/* Phones: the call and its verdict on one line, the move under them. */
+@media (max-width: 760px) {
+  .card { padding: 14px 14px 16px; margin-top: 16px; gap: 12px; }
+  .title { font-size: 1.2rem; }
+  .call { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; padding: 12px 0; }
+  .verdict { grid-area: 1 / 2; flex-direction: column; align-items: flex-end; justify-content: center; }
+  .extra { flex: none; text-align: right; max-width: 150px; }
+  .line { grid-area: 2 / 1; height: 48px; }
+  .move { grid-area: 2 / 2; }
+  .actions { flex: 1 1 100%; justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .line svg, .dot, .move, .verdict, .late, .star, .fill, .fillUp, .rank { animation: none; }
+}

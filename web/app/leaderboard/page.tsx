@@ -269,7 +269,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           )}
 
           {mine.length > 0 && tab !== "xp" && (
-            <section className={`card ${styles.board}`} data-testid="my-votes">
+            <section className={`card ${styles.board}`} id="your-calls" data-testid="my-votes">
               <h2 className="section-title">Your recent votes</h2>
               <VoteTable votes={mine} premium={v.premium} />
             </section>

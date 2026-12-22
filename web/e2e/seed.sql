@@ -314,6 +314,13 @@ INSERT INTO pick_votes (user_id, pick_date, horizon_days, direction) VALUES
   ('fake:bull@example.com', '2025-06-02', 90, 'down'), ('fake:bear@example.com', '2025-06-02', 90, 'up'),
   ('fake:member@example.com', '2025-06-02', 90, 'down'), ('fake:member@example.com', '2026-12-10', 90, 'up');
 
+-- The closes behind each score (made up, in line with its outcome). The players have all seen
+-- these results (results_seen_at is the seeding time), so no test meets the results reveal unless
+-- it winds that back.
+UPDATE pick_results r SET start_close = d.close, resolved_at = r.end_session + interval '23 hours',
+  end_close = d.close * CASE r.horizon_days WHEN 90 THEN 0.88 ELSE CASE r.outcome WHEN 'up' THEN 1.0236 ELSE 0.9688 END END
+FROM daily_prices d WHERE d.security_id = r.security_id AND d.session_date = r.start_session;
+
 -- XP (SPEC §5.11): the awards the nightly job would have made, and some made-up streaks.
 -- Totals with 10 XP a vote: Bull Run 1885 (Equity Analyst II), BearHug 340, member 135,
 -- Lucky_7 55, quiet 35.
