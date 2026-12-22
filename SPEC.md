@@ -752,9 +752,13 @@ Registered users call the stock of the day twice: will it close higher or lower 
   so nobody can copy a call while voting is open; a player with none is a 404. A profile never
   shows an email, an account name or private leaderboards.
 - **Achievements** (`web/lib/achievements.ts`, the rules, pure and tested; totals from
-  `web/lib/achievementStats.ts`): 36, each with a name, a short description, its own shape and a
-  difficulty that sets the shape's colour: white easy, yellow medium, pink hard, purple super hard
-  (`web/components/Achievements.tsx`). Groups: voting (1, 10, 100, 500 votes; both horizons on one
+  `web/lib/achievementStats.ts`): 36, each with a name, a short description, its own badge and a
+  difficulty that sets the badge frame's colour: white easy, yellow medium, pink hard, purple super
+  hard (`web/components/Achievements.tsx`). A badge is a picture, `web/public/achievements/<code>.webp`
+  (192 px, shown at 48): a hexagonal medallion with a symbol, made with ChatGPT's image tool for
+  this site. A locked one shows the same picture in grey, faded. The "Achievement
+  unlocked!" notice shows the first new one's badge. A unit test checks every achievement has its
+  picture and none is left over. Groups: voting (1, 10, 100, 500 votes; both horizons on one
   pick), daily streaks (3, 7, 30, 100 days), right calls (first; first 90-day; 10 right 90-day; 3,
   7, 15 and 20 one-week calls right in a row; a right call on a Fortune 500-sized company: not a
   foreign filer, latest fiscal year's revenue in `financial_statements` at least $7.4 billion,
