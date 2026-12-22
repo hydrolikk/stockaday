@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { checkNickname, displayName } from "@/lib/nickname";
-import { isSession, nyseHolidays, voteWindow } from "@/lib/voteDates";
+import {
+  crowdSplit, formatTimeLeft, isSession, nyseHolidays, scoredIn, voteClosesAt, voteWindow,
+} from "@/lib/voteDates";
 
 describe("leaderboard names", () => {
   it("shows the nickname, else the player number", () => {
@@ -60,5 +62,36 @@ describe("vote window", () => {
     expect(voteWindow("2027-01-04", null, 90)).toEqual({ start: "2026-12-31", end: "2027-03-31" });
     // Landing on a weekend: Mon Feb 9 2026 + 90 = Sun May 10 -> Fri May 8.
     expect(voteWindow("2026-02-10", null, 90).end).toBe("2026-05-08");
+  });
+});
+
+describe("the vote box's countdowns and crowd bar", () => {
+  it("closes voting at the next midnight UTC", () => {
+    expect(new Date(voteClosesAt("2026-12-22")).toISOString()).toBe("2026-12-23T00:00:00.000Z");
+    expect(new Date(voteClosesAt("2026-12-31")).toISOString()).toBe("2027-01-01T00:00:00.000Z");
+  });
+
+  it("says the time left in hours and minutes, and nothing once it is over", () => {
+    const min = 60_000;
+    expect(formatTimeLeft((5 * 60 + 12) * min + 30_000)).toBe("5 h 12 min");
+    expect(formatTimeLeft(60 * min)).toBe("1 h 0 min");
+    expect(formatTimeLeft(42 * min)).toBe("42 min");
+    expect(formatTimeLeft(59_000)).toBe("under a minute");
+    expect(formatTimeLeft(0)).toBeNull();
+    expect(formatTimeLeft(-5 * min)).toBeNull();
+  });
+
+  it("says when a vote is scored from its pick day", () => {
+    expect(scoredIn("2026-12-22", "2026-12-29")).toBe("in 7 days");
+    expect(scoredIn("2026-12-22", "2026-12-23")).toBe("tomorrow");
+    expect(scoredIn("2026-12-22", "2026-12-22")).toBe("today");
+  });
+
+  it("splits the crowd in whole percentages that add up to 100", () => {
+    expect(crowdSplit(0, 0)).toBeNull();
+    expect(crowdSplit(16, 9)).toEqual({ total: 25, up: 64, down: 36 });
+    expect(crowdSplit(1, 2)).toEqual({ total: 3, up: 33, down: 67 });
+    expect(crowdSplit(1, 0)).toEqual({ total: 1, up: 100, down: 0 });
+    expect(crowdSplit(0, 3)).toEqual({ total: 3, up: 0, down: 100 });
   });
 });

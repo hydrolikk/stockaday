@@ -13,12 +13,13 @@ test.describe("votes and leaderboard", () => {
     await expect(box.getByRole("link", { name: "Register to vote" })).toHaveAttribute("href", "/auth/sign-up?next=/");
     await expect(box.getByRole("link", { name: "Log in" })).toBeVisible();
     await expect(box.getByRole("button")).toHaveCount(0);
+    await expect(box).toContainText("+10 XP each, and up to +60 more when you are right.");
     await expect(page.getByRole("banner").getByRole("link", { name: "Leaderboard" })).toBeVisible();
     await box.scrollIntoViewIfNeeded();
     await box.screenshot({ path: `e2e/screenshots/vote-visitor-${info.project.name}.png` });
   });
 
-  test("a signed-in user votes once per horizon: a check mark, then one short line each", async ({ page }, info) => {
+  test("a signed-in user votes once per horizon: a check mark, then the call and the crowd", async ({ page }, info) => {
     const email = `voter-${info.project.name}@example.com`;
     await withTodayPickLock(async (db) => {
       // Today's row is stored by the nightly run; make sure it exists, and start with no vote.
@@ -26,6 +27,11 @@ test.describe("votes and leaderboard", () => {
       await db`INSERT INTO stock_of_the_day (pick_date, security_id, method)
                VALUES (${today()}::date, ${ko.id}, 'manual') ON CONFLICT (pick_date) DO NOTHING`;
       await db`DELETE FROM pick_votes WHERE user_id = ${`fake:${email}`}`;
+      // Today's pick (KO unless another was stored first) and the close its votes are scored against.
+      const [ref] = await db<{ ticker: string; close: number }[]>`
+        SELECT s.ticker, d.close FROM stock_of_the_day p JOIN securities s USING (security_id)
+        JOIN daily_prices d ON d.security_id = p.security_id AND d.session_date < p.pick_date
+        WHERE p.pick_date = ${today()}::date ORDER BY d.session_date DESC LIMIT 1`;
 
       await login(page, "/", { as: email });
       const box = page.getByTestId("vote-box");
@@ -33,13 +39,28 @@ test.describe("votes and leaderboard", () => {
       const long = page.getByTestId("vote-90");
       await expect(box).toHaveAttribute("data-state", "open");
       await expect(box.getByRole("heading", { name: "Up or down?" })).toBeVisible();
-      await expect(week).toContainText("In 1 week");
-      await expect(long).toContainText("In 90 days");
+      // The close it is scored against, the time left, and what each call is worth.
+      await expect(box.getByTestId("vote-reference")).toContainText(
+        `Will ${ref.ticker} close above or below $${Number(ref.close).toFixed(2)}, its close on `);
+      await expect(box.getByTestId("vote-closes")).toHaveText(/^Closes in (\d+ h \d+ min|\d+ min|under a minute)$/);
+      await expect(week.getByRole("heading", { name: "In 1 week" })).toBeVisible();
+      await expect(long.getByRole("heading", { name: "In 90 days" })).toBeVisible();
+      await expect(week.getByTestId("vote-reward-7")).toHaveText("+10 XP · +25 if right");
+      await expect(long.getByTestId("vote-reward-90")).toHaveText("+10 XP · +60 if right");
+      await expect(week).toContainText(/Scored after the close on \d+ \w+ \d{4}, in \d+ days/);
+      // Two equal panels side by side on wide screens, one above the other on phones.
+      const [a, b] = [(await week.boundingBox())!, (await long.boundingBox())!];
+      if (info.project.name === "desktop") {
+        expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+        expect(Math.abs(a.width - b.width)).toBeLessThan(1);
+      } else {
+        expect(b.y).toBeGreaterThan(a.y + a.height - 1);
+      }
+      expect((await week.getByRole("button", { name: "Up" }).boundingBox())!.height).toBeGreaterThanOrEqual(56);
       await box.scrollIntoViewIfNeeded();
       await box.screenshot({ path: `e2e/screenshots/vote-open-${info.project.name}.png` });
-      const before = (await box.boundingBox())!.height;
 
-      // The week vote: a check mark, then its row shrinks to one line; the 90-day row stays open.
+      // The week vote: a check mark, then the call, the crowd's bar and the XP; 90 days stays open.
       await week.getByRole("button", { name: "Up" }).click();
       await expect(week).toHaveAttribute("data-state", "confirm");
       await expect(week.getByRole("status")).toContainText("Vote counted: Up");
@@ -47,31 +68,61 @@ test.describe("votes and leaderboard", () => {
       await page.waitForTimeout(700); // the check mark is drawn
       await box.screenshot({ path: `e2e/screenshots/vote-confirm-${info.project.name}.png` });
       await expect(week).toHaveAttribute("data-state", "voted");
-      await expect(week).toContainText("In 1 week: You voted Up");
-      await expect(page.getByTestId("vote-split-7")).toHaveText(/ · \d+% say (up|down) \(\d+ votes?\)/);
+      await expect(week).toContainText("You said Up");
+      await expect(week.getByTestId("vote-earned-7")).toHaveText("+10 XP");
+      await expect(week).toContainText("+25 XP if right.");
+      const split = page.getByTestId("vote-split-7");
+      await expect(split).toHaveAttribute(
+        "aria-label", /^The crowd: \d+% say up, \d+% say down, \d+ votes?\. You said up\.$/);
+      await expect(split).toContainText(/▲ \d+% Up.*\d+ votes?.*\d+% Down ▼/);
       await expect(long).toHaveAttribute("data-state", "open");
       await expect(box).toHaveAttribute("data-state", "open");
-      await page.waitForTimeout(400); // the shrink animation
+      await page.waitForTimeout(1100); // the bar and the marker settle
       await box.screenshot({ path: `e2e/screenshots/vote-half-${info.project.name}.png` });
 
-      // The 90-day vote: then the whole box is two short lines.
+      // The 90-day vote: then the box is the two calls and a Leaderboard link.
       await long.getByRole("button", { name: "Down" }).click();
       await expect(long).toHaveAttribute("data-state", "voted");
-      await expect(long).toContainText("In 90 days: You voted Down");
+      await expect(long).toContainText("You said Down");
+      await expect(page.getByTestId("vote-split-90")).toHaveAttribute("aria-label", /You said down\.$/);
       await expect(box).toHaveAttribute("data-state", "voted");
-      await expect(box.getByRole("heading")).toHaveCount(0);
+      await expect(box.getByRole("heading", { level: 2 })).toHaveText(`Your calls on ${ref.ticker}`);
+      await expect(box.getByTestId("vote-reference")).toContainText(
+        `Scored against its close of $${Number(ref.close).toFixed(2)} on `);
+      await expect(box.getByTestId("vote-closes")).toHaveCount(0);
+      await expect(box.getByRole("button")).toHaveCount(0);
       await expect(box.getByRole("link", { name: "Leaderboard" })).toHaveAttribute("href", "/leaderboard");
-      await page.waitForTimeout(400);
-      expect((await box.boundingBox())!.height).toBeLessThan(before / 1.5);
+      await page.waitForTimeout(1100);
       await box.screenshot({ path: `e2e/screenshots/vote-done-${info.project.name}.png` });
 
-      // Already voted: the short lines on load, and one stored vote per horizon.
+      // Already voted: the calls on load, and one stored vote per horizon.
       await page.reload();
       await expect(page.getByTestId("vote-box")).toHaveAttribute("data-state", "voted");
       const rows = await db<{ horizon_days: number; direction: string }[]>`
         SELECT horizon_days, direction FROM pick_votes
         WHERE user_id = ${`fake:${email}`} AND pick_date = ${today()}::date ORDER BY horizon_days`;
       expect(rows).toEqual([{ horizon_days: 7, direction: "up" }, { horizon_days: 90, direction: "down" }]);
+    });
+  });
+
+  test("a page left open past midnight UTC stops taking votes on the old pick", async ({ page }, info) => {
+    const email = `late-voter-${info.project.name}@example.com`;
+    await withTodayPickLock(async (db) => {
+      const [ko] = await db<{ id: number }[]>`SELECT security_id AS id FROM securities WHERE ticker = 'KO'`;
+      await db`INSERT INTO stock_of_the_day (pick_date, security_id, method)
+               VALUES (${today()}::date, ${ko.id}, 'manual') ON CONFLICT (pick_date) DO NOTHING`;
+      await db`DELETE FROM pick_votes WHERE user_id = ${`fake:${email}`}`;
+      await page.clock.install();
+      await login(page, "/", { as: email });
+      const box = page.getByTestId("vote-box");
+      await expect(box).toHaveAttribute("data-state", "open");
+      await page.clock.fastForward("24:00:00");
+      await expect(box).toHaveAttribute("data-state", "ended");
+      await expect(box.getByTestId("vote-closes")).toHaveText("Voting closed");
+      await expect(box.getByTestId("vote-ended")).toContainText("Voting on this pick has closed.");
+      for (const button of await box.getByRole("button").all()) await expect(button).toBeDisabled();
+      const votes = await db`SELECT 1 FROM pick_votes WHERE user_id = ${`fake:${email}`}`;
+      expect(votes).toHaveLength(0);
     });
   });
 

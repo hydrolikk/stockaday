@@ -35,6 +35,7 @@ export interface HorizonVote {
 export interface VoteState {
   pickDate: string;
   open: boolean;              // today's pick is stored, so votes can be taken
+  asOf: number;               // the server's clock when read (ms), where the box's countdown starts
   votes: HorizonVote[];       // in HORIZONS order
   xp: number | null;          // the viewer's total XP (null for visitors)
 }
@@ -55,7 +56,7 @@ export async function voteState(userId: string | null, pickDate: string): Promis
   const count = (h: Horizon, d: Direction) =>
     counts.find((c) => c.horizon_days === h && c.direction === d)?.n ?? 0;
   return {
-    pickDate, open: pick.open,
+    pickDate, open: pick.open, asOf: Date.now(),
     votes: HORIZONS.map((h) => ({
       horizon: h, myVote: mine.find((m) => m.horizon_days === h)?.direction ?? null,
       up: count(h, "up"), down: count(h, "down"), scoredAfter: voteWindow(pickDate, null, h).end,

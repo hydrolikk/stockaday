@@ -1,75 +1,129 @@
-.box {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 12px 24px; padding: 16px 20px; margin: 16px 0; overflow: hidden;
+/* The vote box (SPEC §5.11): one of the few boxes on the stock page, so it stands out. */
+.box { display: grid; gap: 16px; padding: 18px 20px 20px; margin: 16px 0; overflow: hidden; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; }
+.headText { flex: 1 1 300px; min-width: 0; }
+.title { margin: 0 0 4px; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.01em; }
+.sub { margin: 0; color: var(--text-secondary); font-size: 0.95rem; }
+.sub strong { color: var(--text-primary); font-weight: 800; }
+.pitch { margin: 0; color: var(--text-secondary); font-size: 0.92rem; }
+.muted { color: var(--text-secondary); }
+.nowrap { white-space: nowrap; }
+.more { flex: none; font-size: 0.9rem; font-weight: 700; }
+
+/* Time left to vote: a status pill with a beating dot. */
+.clock {
+  flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px;
+  font-size: 0.85rem; font-weight: 700; color: var(--text-primary);
+  background: color-mix(in srgb, var(--logo-yellow) 18%, transparent);
 }
-.text { flex: 1 1 100%; min-width: 0; }
-.title { margin: 0 0 4px; font-size: 1.05rem; }
-.sub { margin: 0; color: var(--text-secondary); font-size: 0.92rem; }
-.rows { flex: 1 1 100%; display: grid; }
-.row {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 8px 24px; padding: 10px 0; border-top: 1px solid var(--grid);
+.clock::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--logo-yellow);
+  animation: beat 1.6s ease-in-out infinite;
 }
-.rowText { min-width: 0; }
-.rowLabel { margin: 0; font-weight: 600; }
-.rowSub { margin: 0; color: var(--text-secondary); font-size: 0.85rem; }
-.actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.button {
-  font: inherit; font-weight: 600; min-height: 44px; padding: 8px 18px; border-radius: 8px;
-  border: 1px solid var(--border); background: var(--surface-0); color: var(--text-primary);
-  cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+.clockEnded { background: var(--surface-0); color: var(--text-secondary); }
+.clockEnded::before { background: var(--text-muted); animation: none; }
+
+/* A panel per horizon: two equal columns, one on phones. */
+.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.panel {
+  min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px;
+  border-radius: var(--radius-control); background: var(--surface-0); border: 1px solid var(--border);
+}
+.panelHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.horizon { margin: 0; font-size: 1.12rem; font-weight: 800; }
+.panelSub { margin: 0; color: var(--text-secondary); font-size: 0.85rem; }
+.reward, .earned, .xp {
+  padding: 2px 9px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.reward { color: var(--text-primary); background: color-mix(in srgb, var(--logo-yellow) 18%, transparent); }
+.earned, .xp { background: var(--logo-yellow); color: #1a1a1a; }
+.xp { animation: pop 360ms 500ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+
+/* Up and Down: big, and coloured by their side. */
+.buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; }
+.vote {
+  font: inherit; font-size: 1.1rem; font-weight: 800; min-height: 56px; padding: 8px 14px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+  border-radius: var(--radius-control); border: 2px solid var(--border); background: var(--surface-1);
+  color: var(--text-primary);
   transition: transform 120ms ease, background-color 120ms ease, border-color 120ms ease;
 }
-.primary { background: var(--text-primary); color: var(--surface-1); border-color: transparent; }
-.vote { min-width: 104px; justify-content: center; }
 .vote.up { border-color: var(--gain); color: var(--gain); }
 .vote.down { border-color: var(--loss); color: var(--loss); }
 .vote.up:hover:not(:disabled), .vote.up.picked { background: var(--gain-fill); }
 .vote.down:hover:not(:disabled), .vote.down.picked { background: var(--loss-fill); }
-.vote:active:not(:disabled) { transform: scale(0.96); }
-.vote:disabled { cursor: default; opacity: 0.7; }
+.vote:active:not(:disabled) { transform: scale(0.97); }
+.vote:disabled { cursor: default; opacity: 0.55; }
 .vote.picked { opacity: 1; animation: pulse 700ms ease-in-out infinite alternate; }
-.error { flex-basis: 100%; margin: 0; color: var(--loss); font-size: 0.9rem; }
 
+/* After a vote: the check mark, then the call and the crowd. */
 .confirm {
-  display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 44px;
+  display: flex; align-items: center; gap: 10px; font-weight: 700; min-height: 56px; margin-top: auto;
   animation: pop 360ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
-}
-.xp {
-  padding: 2px 8px; border-radius: 999px; font-size: 0.82rem; background: var(--logo-yellow); color: #1a1a1a;
-  animation: pop 360ms 500ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
 }
 .check { width: 36px; height: 36px; fill: none; stroke: var(--gain); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .check circle { stroke-dasharray: 151; stroke-dashoffset: 151; animation: draw 500ms ease-out forwards; }
 .check path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: draw 300ms 380ms ease-out forwards; }
-
-/* A row already voted: one line. When both are, the box is just the two lines. */
-.compact { flex-wrap: nowrap; justify-content: flex-start; gap: 12px; padding: 8px 0; }
-.line { margin: 0; flex: 1 1 auto; min-width: 0; font-size: 0.92rem; }
-.muted { color: var(--text-secondary); }
-.done { padding: 6px 16px; gap: 4px 16px; flex-wrap: nowrap; align-items: center; }
-.done .rows { flex: 1 1 auto; }
-.done .row:first-child { border-top: 0; }
-.more { flex: none; font-size: 0.9rem; font-weight: 600; }
+.call { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 1.02rem; }
+.call strong { font-weight: 800; }
 .badge {
-  flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center;
+  flex: none; width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center;
   font-size: 0.8rem; animation: pop 360ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
 }
 .badge.up { background: var(--gain-fill); color: var(--gain); }
 .badge.down { background: var(--loss-fill); color: var(--loss); }
 
+.crowd { display: grid; gap: 6px; }
+.crowdLabels {
+  display: flex; justify-content: space-between; gap: 8px; font-size: 0.82rem; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.crowdLabels i { font-style: normal; font-size: 0.7rem; }
+.crowdLabels .muted { font-weight: 500; }
+.upMark { color: var(--gain); }
+.downMark { color: var(--loss); }
+.track { position: relative; padding-bottom: 24px; }
+.bar { display: flex; gap: 2px; height: 10px; border-radius: 999px; overflow: hidden; }
+.barUp { flex: 0 1 var(--up); background: var(--gain); animation: grow 900ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.barDown { flex: 1 1 0; background: var(--loss); }
+.you {
+  position: absolute; top: 16px; transform: translateX(-50%); padding: 1px 7px; border-radius: 999px;
+  font-size: 0.68rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
+  background: var(--text-primary); color: var(--surface-1);
+  animation: rise 360ms 650ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.you::before {
+  content: ""; position: absolute; left: 50%; top: -4px; transform: translateX(-50%);
+  border: 4px solid transparent; border-top: 0; border-bottom-color: var(--text-primary);
+}
+
+/* Visitors: Register and Log in. */
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.button {
+  font: inherit; font-weight: 700; min-height: 44px; padding: 8px 18px; border-radius: var(--radius-control);
+  border: 1px solid var(--border); background: var(--surface-0); color: var(--text-primary);
+  cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+}
+.primary { background: var(--text-primary); color: var(--surface-1); border-color: transparent; }
+.error { margin: 0; color: var(--loss); font-size: 0.9rem; }
+
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes rise { from { transform: translate(-50%, 6px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.04); } }
+@keyframes grow { from { flex-basis: 50%; } }
+@keyframes beat { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .confirm, .badge, .xp, .vote.picked, .check circle, .check path { animation: none; stroke-dashoffset: 0; }
+  .confirm, .badge, .xp, .you, .barUp, .clock::before, .vote.picked, .check circle, .check path {
+    animation: none; stroke-dashoffset: 0;
+  }
 }
 
 @media (max-width: 640px) {
-  .box { padding: 14px 16px; }
-  .row .actions { width: 100%; }
-  .row .actions .button { flex: 1 1 0; justify-content: center; }
-  .compact { align-items: flex-start; }
-  .done { flex-wrap: wrap; padding: 6px 16px 12px; }
+  .box { padding: 14px 14px 16px; gap: 14px; }
+  .title { font-size: 1.2rem; }
+  .panels { grid-template-columns: minmax(0, 1fr); }
+  .actions .button { flex: 1 1 0; justify-content: center; }
 }

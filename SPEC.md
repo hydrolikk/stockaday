@@ -698,14 +698,23 @@ Registered users call the stock of the day twice: will it close higher or lower 
   A vote is final. Before today's row is stored (just after midnight, until `pick-guard`) the box
   says voting opens shortly. Visitors see Register and Log in instead of the buttons. Off when
   accounts are off (the demo): no box, no header link, `/leaderboard` is 404.
-- **The box** sits under the stock header on `/` (`web/components/VoteBox.tsx`): "Up or down?",
-  then one row per horizon ("In 1 week", "In 90 days") with its scoring date and Up / Down. A vote
-  goes through the server action `voteOnToday(horizon, direction)` (`web/app/voteActions.ts`),
-  which checks the viewer, the rate limit, the horizon and today's date again. After a vote its
-  row shows a check mark (about one second), then shrinks to one line: the vote, the crowd's split
-  for that horizon ("64% say up (25 votes)", shown only after voting) and when it is scored. With
-  both votes cast the box is just the two lines and a Leaderboard link, also on load. Reduced
-  motion: no animation.
+- **The box** sits under the stock header on `/` (`web/components/VoteBox.tsx`), one of the few
+  boxes on the stock page (§5.4). "Up or down?", then the close the votes are scored against
+  ("Will KO close above or below $94.18, its close on 11 Dec 2026?", the stock's last close before
+  the pick date) and a status pill with the time left to vote ("Closes in 5 h 12 min", counting
+  down to midnight UTC from the server's clock; "Voting closed" after it). Under them a panel per
+  horizon ("In 1 week", "In 90 days"), two equal columns on wide screens and one above the other
+  on phones, each with its scoring date ("…, in 6 days"), the XP on offer ("+10 XP · +25 if right")
+  and big Up / Down buttons. A vote goes through the server action
+  `voteOnToday(pickDate, horizon, direction)` (`web/app/voteActions.ts`), which checks the viewer,
+  the rate limit, the horizon and today's date again, and refuses a pick date that is not today's:
+  a page left open past midnight says voting has closed rather than vote on a pick it never showed
+  (its buttons turn off when the countdown ends). After a vote its panel shows a check mark (about
+  one second), then the call ("You said Up"), the XP earned (+10), the crowd's split for that
+  horizon as a green and red bar with the percentages, the number of votes (robots included) and a
+  "You" marker on the player's side (shown only after voting), when it is scored and the XP a right
+  call adds. With both votes cast the box is "Your calls on KO", the two panels and a Leaderboard
+  link, also on load. Reduced motion: no animation.
 - **Scoring** (`python -m jobs.votes`, nightly after `pick`), per pick and horizon H: start = the
   last session before the pick date (the latest close when voting opens); end = the last session
   on or before start + H days. Outcome `up` or `down` from the two split-adjusted closes; `flat`
