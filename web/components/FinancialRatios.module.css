@@ -13,7 +13,7 @@
 .sub { display: block; font-size: 0.72rem; font-weight: 400; color: var(--text-muted); }
 .name {
   position: sticky; left: 0; z-index: 1; text-align: left !important;
-  background: var(--surface-1); font-weight: 400; min-width: 11rem; white-space: normal !important;
+  background: var(--surface-0); font-weight: 400; min-width: 11rem; white-space: normal !important;
   /* A divider where the scrolling numbers slide under the pinned column. */
   box-shadow: inset -1px 0 0 var(--grid);
 }

@@ -22,7 +22,9 @@ async function headerFitsOneLine(page: Page) {
     ]);
     expect(Math.abs(logo!.y + logo!.height / 2 - (links!.y + links!.height / 2))).toBeLessThan(8);
     expect(links!.x + links!.width).toBeLessThanOrEqual(width);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    // Charts size themselves from a resize callback, which a slow machine runs a beat after the
+    // resize: check once the page has caught up.
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 }
 

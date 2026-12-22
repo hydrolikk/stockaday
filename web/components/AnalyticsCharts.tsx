@@ -102,7 +102,7 @@ export function EarningsChart({ events, ticker }: { events: [string, number, num
             <g key={d} opacity={hover == null || hover === i ? 1 : 0.55}>
               <path d={barPath(cx(i) - barW / 2, barW, y(0), y(r))} fill="var(--series-1)" />
               <circle cx={cx(i)} cy={y(rm)} r={4} fill="var(--text-secondary)"
-                stroke="var(--surface-1)" strokeWidth={2} data-testid="market-marker" />
+                stroke="var(--surface-0)" strokeWidth={2} data-testid="market-marker" />
               {i % every === (events.length - 1) % every && (
                 <text x={cx(i)} y={height - 6} textAnchor="middle" fontSize={FONT} fill="var(--text-muted)">
                   {shortMonth(d)}
@@ -207,8 +207,8 @@ export function YtdChart({ points, ticker, sector }: {
           {h && hover != null && (
             <g aria-hidden="true">
               <line x1={xs[hover]} x2={xs[hover]} y1={m.top} y2={height - m.bottom} stroke="var(--text-muted)" strokeDasharray="3 3" />
-              {h[2] != null && <circle cx={xs[hover]} cy={y(h[2])} r={4} fill="var(--series-2)" stroke="var(--surface-1)" strokeWidth={2} />}
-              <circle cx={xs[hover]} cy={y(h[1])} r={4} fill="var(--series-1)" stroke="var(--surface-1)" strokeWidth={2} />
+              {h[2] != null && <circle cx={xs[hover]} cy={y(h[2])} r={4} fill="var(--series-2)" stroke="var(--surface-0)" strokeWidth={2} />}
+              <circle cx={xs[hover]} cy={y(h[1])} r={4} fill="var(--series-1)" stroke="var(--surface-0)" strokeWidth={2} />
             </g>
           )}
           <rect x={m.left} y={0} width={Math.max(0, plotRight - m.left)} height={height} fill="transparent"
@@ -270,7 +270,7 @@ export function DrawdownChart({ points, ticker }: { points: [string, number][]; 
           {h && hover != null && (
             <g aria-hidden="true">
               <line x1={xs[hover]} x2={xs[hover]} y1={m.top} y2={height - m.bottom} stroke="var(--text-muted)" strokeDasharray="3 3" />
-              <circle cx={xs[hover]} cy={y(h[1])} r={4} fill="var(--series-1)" stroke="var(--surface-1)" strokeWidth={2} />
+              <circle cx={xs[hover]} cy={y(h[1])} r={4} fill="var(--series-1)" stroke="var(--surface-0)" strokeWidth={2} />
             </g>
           )}
           <rect x={m.left} y={0} width={Math.max(0, width - m.left - m.right)} height={height} fill="transparent"
@@ -333,7 +333,7 @@ export function TrendChart({ points, ticker }: {
           {h && hover != null && (
             <g aria-hidden="true">
               <line x1={xs[hover]} x2={xs[hover]} y1={m.top} y2={height - m.bottom} stroke="var(--text-muted)" strokeDasharray="3 3" />
-              <circle cx={xs[hover]} cy={y(h[1])} r={4} fill="var(--series-1)" stroke="var(--surface-1)" strokeWidth={2} />
+              <circle cx={xs[hover]} cy={y(h[1])} r={4} fill="var(--series-1)" stroke="var(--surface-0)" strokeWidth={2} />
             </g>
           )}
           <rect x={m.left} y={0} width={Math.max(0, width - m.left - m.right)} height={height} fill="transparent"

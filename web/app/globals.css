@@ -4,7 +4,10 @@
    data-theme attribute on <html>, set before the first paint from the visitor's choice
    (lib/theme.ts); without it the page is dark. */
 :root {
-  --radius: 10px;
+  /* Corner radii: 8px for buttons, inputs and other controls, 12px for the few boxes (cards),
+     pills only for statuses and filters. */
+  --radius: 12px;
+  --radius-control: 8px;
   --max-width: 1080px;
   /* Manrope for text, Geist Mono for ticker symbols (app/layout.tsx loads both); numbers use
      Manrope's equal-width digits (.num), as a mono decimal point reads as a gap.
@@ -164,9 +167,17 @@ button, input, select, textarea { font-family: inherit; }
   padding: 20px;
 }
 @media (max-width: 640px) {
-  .card { padding: 14px; border-radius: 8px; }
+  .card { padding: 14px; }
 }
 .section { margin: 16px 0; }
+/* An open section (SPEC §5.4): no box. A hairline above sets it off from the one before; the
+   stock page is built from these, keeping boxes for the vote, the members' paywall and the
+   sponsored card, so those stand out. Inside, "the background" is --surface-0. */
+.open-section { margin: 40px 0 0; padding-top: 26px; border-top: 1px solid var(--border); }
+.open-section .section-title { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 14px; }
+@media (max-width: 640px) {
+  .open-section { margin-top: 32px; padding-top: 22px; }
+}
 .section-title { font-size: 1rem; font-weight: 600; margin: 0 0 12px; }
 /* Headings take the theme's heading colour (plain text colour except in Miami). */
 h1, h2, h3, .section-title { color: var(--heading, inherit); text-shadow: var(--heading-glow, none); }

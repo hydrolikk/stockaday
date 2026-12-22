@@ -28,7 +28,7 @@ function cssVar(name: string): string {
 
 function dotColors(): DotColors {
   return {
-    filing: cssVar("--event-filing"), news: cssVar("--event-news"), ring: cssVar("--surface-1"),
+    filing: cssVar("--event-filing"), news: cssVar("--event-news"), ring: cssVar("--surface-0"),
     inkOnFiling: "#0b0b0b", inkOnNews: "#ffffff", // dataviz palette: labels inside fills
   };
 }
@@ -66,7 +66,7 @@ function addPriceSeries(c: IChartApi, type: ChartType): ISeriesApi<SeriesType> {
 function themeOptions() {
   return {
     layout: {
-      background: { type: ColorType.Solid, color: cssVar("--surface-1") },
+      background: { type: ColorType.Solid, color: "transparent" }, // open section: the page shows through
       textColor: cssVar("--text-secondary"),
     },
     grid: { vertLines: { visible: false }, horzLines: { color: cssVar("--grid") } },
@@ -251,7 +251,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   const rangeGroup = useSegmentThumb<HTMLDivElement>(range);
 
   return (
-    <section className={`card section ${styles.card}`} aria-labelledby="chart-title">
+    <section className={`open-section ${styles.card}`} aria-labelledby="chart-title">
       <div className={styles.toolbar}>
         <div className={styles.head}>
           <h2 id="chart-title" className="section-title" style={{ margin: 0 }}>

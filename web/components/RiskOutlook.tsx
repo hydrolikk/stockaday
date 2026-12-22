@@ -207,7 +207,7 @@ export function RiskOutlookLocked() {
 export function RiskOutlook({ scores }: { scores: Scores | null }) {
   if (!scores) {
     return (
-      <section className="card section" aria-labelledby="risk-title" data-testid="risk">
+      <section className="open-section" aria-labelledby="risk-title" data-testid="risk">
         <Title />
         <p className="muted" style={{ margin: 0 }} data-testid="risk-missing">
           The risk and outlook scores are computed every Sunday and are not available for this
@@ -221,7 +221,7 @@ export function RiskOutlook({ scores }: { scores: Scores | null }) {
   const g = s.garch, bp = s.beta_path, mv = s.moves;
   const cagr = t.status === "ok" ? t.cagr : null;
   return (
-    <section className="card section" aria-labelledby="risk-title" data-testid="risk"
+    <section className="open-section" aria-labelledby="risk-title" data-testid="risk"
       data-as-of={scores.asOf}>
       <Title />
       <p className={a.asOf}>

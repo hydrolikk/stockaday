@@ -11,7 +11,7 @@ export function EventLinks({ events }: { events: ChartEvent[] }) {
   const news = events.length - filings;
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   return (
-    <section className="card section" aria-labelledby="events-title" data-testid="event-links">
+    <section className="open-section" aria-labelledby="events-title" data-testid="event-links">
       <h2 id="events-title" className="section-title">News and filings</h2>
       {events.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>
