@@ -188,8 +188,11 @@ export default function About() {
             <li>A spike is <b>explained</b> when an SEC filing or a news headline is placed on
               session t or t − 1.</li>
           </ul>
-          <p>Spikes are listed with their filings and headlines on the stock page and drawn as grey ticks along
-            the bottom of the price chart.</p>
+          <p>Spikes stand out among the volume bars of the price chart, and are listed on the stock page
+            with their filings and headlines. The one that says most about the move shows first, the
+            others under “See more”. Fixed rules on the titles choose it: first a headline that says
+            why the shares moved, then the company’s results, its other news, its filings, and last
+            commentary, round-ups and news about other companies.</p>
         </Section>
 
         <Section id="ratios" title="6. Financial ratios">

@@ -200,7 +200,7 @@ export function spikeTimes(
   return [...out].sort();
 }
 
-/** A spike row joined with the filings placed on its session or the one before. */
+/** A spike row joined with the filings and headlines placed on its session or the one before. */
 export interface SpikeRow<E> {
   session: string; z: number; volume: number; explained: boolean; events: E[];
 }

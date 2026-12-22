@@ -54,7 +54,8 @@ export async function StockView({ stock, premium, belowHeader, headerAction, spo
         classification={classification}
       />
       <AnalyticsSection
-        analytics={analytics} ticker={stock.ticker} events={events} daily={history.daily}
+        analytics={analytics} ticker={stock.ticker} securityName={stock.securityName}
+        events={events} daily={history.daily}
         statements={statements} cik={stock.cik} sector={stock.sector}
       />
       {premium ? <RiskOutlook scores={scores} /> : <RiskOutlookLocked />}

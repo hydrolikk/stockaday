@@ -1120,7 +1120,15 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
 - Shown:
   - Number of spikes
   - Share explained
-  - A list of spike days with their events
+  - A list of spike days with their events: the most telling one, the others behind "See more (n)"
+
+  `web/lib/relevance.ts` ranks a spike's events by fixed rules on their titles, when the page
+  renders: a headline that says why the shares moved ("shares are trading lower after …"), a beat or
+  a miss, a results report, guidance, the earnings 8-K, other news of the company, 8-Ks about deals,
+  directors and the like, analysts' upgrades and downgrades, other filings, commentary (questions,
+  transcripts, valuations), round-ups, and headlines that don't name the company. Among equals, the
+  spike's own session comes first, then the newest. A headline names the company by its ticker or
+  the first words of its name.
 
   The price chart shows the daily volume (weekly on Max) as semi-transparent grey bars along its bottom fifth; spike sessions are drawn as less transparent orange bars.
 

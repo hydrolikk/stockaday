@@ -6,10 +6,12 @@ import {
   formatPoints, formatRatio, formatShare, spikeRows, unavailableReason,
 } from "@/lib/analytics";
 import { FinancialRatios } from "@/components/FinancialRatios";
+import { ShowMore } from "@/components/ShowMore";
 import type { ChartEvent } from "@/lib/events";
 import { formatCompact, formatDate, formatPercent } from "@/lib/format";
 import type { Point } from "@/lib/ranges";
 import type { StatementRow } from "@/lib/ratios";
+import { rankEvents } from "@/lib/relevance";
 import { PHASE_LABEL, phaseSentence, rangeSentence, versus } from "@/lib/trend";
 import styles from "./AnalyticsSection.module.css";
 
@@ -46,8 +48,28 @@ function NotAvailable({ text, testId }: { text: string; testId: string }) {
   return <p className={styles.na} data-testid={testId}>{text}</p>;
 }
 
-export function AnalyticsSection({ analytics, ticker, events, daily, statements, cik, sector }: {
-  analytics: Analytics | null; ticker: string; events: ChartEvent[]; daily: Point[];
+/** A spike's filings and headlines: the most telling one, the others behind "See more". */
+function SpikeEvents({ events }: { events: ChartEvent[] }) {
+  const [first, ...rest] = events;
+  const link = (ev: ChartEvent) => (
+    <li key={ev.id}><a href={ev.url} target="_blank" rel="noopener noreferrer">{ev.title}</a></li>
+  );
+  return (
+    <>
+      <ul className={styles.spikeEvents}>{link(first)}</ul>
+      {rest.length > 0 && (
+        <ShowMore count={rest.length} inline>
+          <ul className={styles.spikeEvents}>{rest.map(link)}</ul>
+        </ShowMore>
+      )}
+    </>
+  );
+}
+
+export function AnalyticsSection({
+  analytics, ticker, securityName, events, daily, statements, cik, sector,
+}: {
+  analytics: Analytics | null; ticker: string; securityName: string; events: ChartEvent[]; daily: Point[];
   statements: { rows: StatementRow[]; urls: Record<string, string> };
   cik: number | null; sector: string | null;
 }) {
@@ -69,7 +91,8 @@ export function AnalyticsSection({ analytics, ticker, events, daily, statements,
   const vol = m.volume;
   const previous = new Map<string, string>();
   for (let i = 1; i < daily.length; i++) previous.set(daily[i][0], daily[i - 1][0]);
-  const spikes = spikeRows(s.spikes ?? [], events, previous);
+  const spikes = spikeRows(s.spikes ?? [], events, previous)
+    .map((r) => ({ ...r, events: rankEvents(r.events, r.session, { securityName, ticker }) }));
 
   return (
     <section className="open-section" aria-labelledby="analytics-title" data-testid="analytics"
@@ -201,13 +224,7 @@ export function AnalyticsSection({ analytics, ticker, events, daily, statements,
                         <span className="num muted">{formatCompact(r.volume)} shares · z {r.z.toFixed(1)}</span>
                       </span>
                       {r.events.length ? (
-                        <ul className={styles.spikeEvents}>
-                          {r.events.map((ev) => (
-                            <li key={ev.id}>
-                              <a href={ev.url} target="_blank" rel="noopener noreferrer">{ev.title}</a>
-                            </li>
-                          ))}
-                        </ul>
+                        <SpikeEvents events={r.events} />
                       ) : (
                         <span className={styles.unexplained}>No filing or headline that day or the day before</span>
                       )}
@@ -215,7 +232,7 @@ export function AnalyticsSection({ analytics, ticker, events, daily, statements,
                   ))}
                 </ul>
               )}
-              <p className={styles.fine}>Explained: a filing or a headline that day or the day before. Spikes are also marked as grey ticks under the price chart.</p>
+              <p className={styles.fine}>Explained: a filing or a headline that day or the day before. The one that says most about the move comes first. Spikes also stand out among the price chart’s volume bars.</p>
             </>
           )}
         </Card>
