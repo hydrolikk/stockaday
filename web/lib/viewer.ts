@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { type Account, hasPremium, isAdminEmail, sessionBlock } from "./access";
+import { type Account, hasPremium, isAdmin, sessionBlock } from "./access";
 import { accountsSql } from "./accountsDb";
 import { type SessionUser, accountsEnabled, getSessionUser } from "./session";
 
@@ -71,7 +71,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   if (!accountsEnabled()) return OPEN;
   const user = await getSessionUser();
   if (!user) return { accounts: true, user: null, account: null, admin: false, premium: false };
-  const admin = isAdminEmail(user.email, process.env.ADMIN_EMAILS);
+  const admin = isAdmin(user, process.env.ADMIN_EMAILS);
   const account = await ensureAccount(user, admin);
   const block = sessionBlock(account, user.sessionStart, admin);
   if (block) {

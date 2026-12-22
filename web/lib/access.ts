@@ -37,10 +37,19 @@ export function sessionBlock(
 /** Stripe subscription statuses that keep access: past_due while Stripe retries the card. */
 export const PAYING_STATUSES = new Set(["active", "trialing", "past_due"]);
 
+/** Whether an address is on the ADMIN_EMAILS list. Not enough for admin rights: see isAdmin. */
 export function isAdminEmail(email: string | null | undefined, list: string | undefined): boolean {
   if (!email || !list) return false;
   const admins = list.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
   return admins.includes(email.toLowerCase());
+}
+
+/**
+ * Admin rights: an address on the list that its owner has confirmed. Without that, anyone could
+ * register a listed address that has no account yet and be an admin.
+ */
+export function isAdmin(user: { email: string; emailVerified: boolean } | null, list: string | undefined): boolean {
+  return !!user?.emailVerified && isAdminEmail(user.email, list);
 }
 
 export function isPaying(a: Pick<Account, "subscriptionStatus"> | null): boolean {

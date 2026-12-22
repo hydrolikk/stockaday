@@ -8,7 +8,9 @@ import styles from "../login/login.module.css";
 
 // Sign-up and sign-in forms (SPEC §5.6). Neon Auth holds the passwords; with AUTH_FAKE=1 (e2e
 // only) the form signs in through the test route and ignores the password.
-export function AuthForm({ mode, next, fake }: { mode: "sign-in" | "sign-up"; next: string; fake: boolean }) {
+export function AuthForm({ mode, next, fake, google }: {
+  mode: "sign-in" | "sign-up"; next: string; fake: boolean; google: boolean;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -32,7 +34,10 @@ export function AuthForm({ mode, next, fake }: { mode: "sign-in" | "sign-up"; ne
         failure = (await authClient().signIn.email({ email, password })).error;
       }
       if (failure) {
-        setError(failureText(failure, status));
+        // Someone who joined with Google has no password here, and may not remember which they used.
+        const hint = google && failure.code === "INVALID_EMAIL_OR_PASSWORD"
+          ? " If you joined with Google, use the Google button." : "";
+        setError(failureText(failure, status) + hint);
         return;
       }
       router.replace(next);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canViewStock, hasPremium, isAdminEmail, isPaying, maySubscribe, planLabel } from "@/lib/access";
+import { canViewStock, hasPremium, isAdmin, isAdminEmail, isPaying, maySubscribe, planLabel } from "@/lib/access";
 import { signValue, verifyValue } from "@/lib/auth";
 
 const acct = (o: { subscriptionStatus?: string | null; premiumOverride?: boolean; approved?: boolean } = {}) => ({
@@ -14,6 +14,14 @@ describe("access (SPEC §5.6)", () => {
     expect(isAdminEmail("me@example.com", undefined)).toBe(false);
     expect(isAdminEmail(null, "me@example.com")).toBe(false);
     expect(isAdminEmail("e@example.com", "me@example.com")).toBe(false);
+  });
+
+  it("a listed address has admin rights only once its owner has confirmed it", () => {
+    const user = (email: string, emailVerified: boolean) => ({ email, emailVerified });
+    expect(isAdmin(user("me@example.com", true), "me@example.com")).toBe(true);
+    expect(isAdmin(user("me@example.com", false), "me@example.com")).toBe(false);
+    expect(isAdmin(user("else@example.com", true), "me@example.com")).toBe(false);
+    expect(isAdmin(null, "me@example.com")).toBe(false);
   });
 
   it("active, trialing and past_due subscriptions pay; the rest do not", () => {

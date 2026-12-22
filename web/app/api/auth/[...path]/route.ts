@@ -1,4 +1,5 @@
 import { neonAuth } from "@/lib/neonAuth";
+import { googleSignIn } from "@/lib/session";
 import { authLimit, hit, tooManyResponse } from "@/lib/rateLimit";
 
 // Neon Auth's endpoints (sign-up, sign-in, sessions), proxied through our own origin so its
@@ -6,12 +7,18 @@ import { authLimit, hit, tooManyResponse } from "@/lib/rateLimit";
 // emailed code counts against the per-IP auth limit.
 const LIMITED = /\/(sign-in|sign-up|email-otp|forget-password|request-password-reset|reset-password|send-verification-email|verify-email)(\/|$)/;
 
+// Signing in with, or linking, a Google account: refused until the site turns it on.
+const SOCIAL = /\/(sign-in\/social|link-social)\/?$/;
+
 type Ctx = { params: Promise<{ path: string[] }> };
 
 function handle(method: "GET" | "POST" | "PUT" | "DELETE" | "PATCH") {
   return async (request: Request, ctx: Ctx) => {
     if (!process.env.NEON_AUTH_BASE_URL) {
       return Response.json({ error: "Accounts are not set up." }, { status: 404 });
+    }
+    if (SOCIAL.test(new URL(request.url).pathname) && !googleSignIn()) {
+      return Response.json({ code: "GOOGLE_OFF", message: "Google sign-in is not available." }, { status: 404 });
     }
     if (method === "POST" && LIMITED.test(new URL(request.url).pathname)) {
       const verdict = await hit(authLimit(), request.headers);

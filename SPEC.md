@@ -561,9 +561,27 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   functions in `web/lib/access.ts`.
 - **Member:** a Stripe subscription in `active`, `trialing` or `past_due`; free access granted
   by an admin (`premium_override`); or an admin (`ADMIN_EMAILS`, comma-separated).
+- **Admin rights need a confirmed email** (`isAdmin` in `web/lib/access.ts`): being on the list is
+  not enough, or anyone could register a listed address that has no account yet. An unconfirmed
+  one is an ordinary account; the site does not say it is on the list.
 - **Logins:** Neon Auth (managed Better Auth; `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`),
   email and password, through `/api/auth/*`. Pages: `/auth/sign-up`, `/auth/sign-in`,
   `/auth/forgot-password`, `/account`. The session's user carries `emailVerified`.
+- **Google sign-in** (off until `GOOGLE_SIGN_IN=1`): "Continue with Google" above the email form on
+  `/auth/sign-in` and `/auth/sign-up`; the first use creates the account. Neon Auth runs it, with our
+  own Google keys entered in its console, never in this repo or on Vercel (Neon's shared keys are
+  for development). It asks for name, email and photo only, and no Google script loads on our pages.
+  - The way back is `/auth/google?next=…` (`web/lib/google.ts`): Neon Auth adds a one-time code,
+    which the `@neon/auth` middleware, run by that route alone, swaps for the session cookies. The
+    code works only with the cookie set before leaving. `next` stays on this site (`safeNextPath`).
+  - People are recognised by their Google ID, not their email. When an account with the same email
+    exists, Neon Auth joins the two only if that email was confirmed; otherwise it refuses
+    (`account_not_linked`), so nobody can register someone else's address and wait for them. The
+    sign-in page explains what to do. It writes its own sentence for every error code and never
+    shows text from the address.
+  - A Google account counts as confirmed. Someone who loses it can set a password with "Forgot your
+    password?".
+  - Off, `/api/auth/sign-in/social` and `/api/auth/link-social` answer 404.
 - **Password reset** (`/auth/forgot-password`, M15): by emailed 6-digit code (Neon Auth email
   OTP, `forget-password`), which works on Neon's shared email service; reset links would need
   custom SMTP. Step one always answers "if an account exists, we sent a code". Then code and new
@@ -628,7 +646,8 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
 - **Off by default.** Without `NEON_AUTH_BASE_URL` (and always in demo mode) accounts are off and
   everyone sees everything, as before.
 - **Tests.** `AUTH_FAKE=1` (a signed test cookie, `/api/test/sign-in`; `/api/test/otp` stands in
-  for emailed codes and accepts `123456`; addresses starting `unverified` begin unconfirmed) and `STRIPE_FAKE=1`
+  for emailed codes and accepts `123456`; addresses starting `unverified` begin unconfirmed;
+  `/api/test/google` stands in for Google and does what the test's `sad_fake_google` cookie says) and `STRIPE_FAKE=1`
   (checkout and portal apply synthetic events) exist for e2e only and are refused when `VERCEL`
   is set.
 
@@ -1745,6 +1764,7 @@ DEMO_MODE=                 # 1 only on the demo's Vercel project
 ACCOUNTS_DATABASE_URL=     # website, account tables only (web_app, §5.6)
 NEON_AUTH_BASE_URL=        # Neon Auth; empty = accounts off
 NEON_AUTH_COOKIE_SECRET=
+GOOGLE_SIGN_IN=            # 1 shows "Continue with Google" (§5.6); its keys live in Neon
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 STRIPE_PRICE_ID=

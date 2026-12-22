@@ -15,3 +15,15 @@
 .notice { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--surface-1); border: 1px solid var(--border); }
 
 .logo { display: inline-flex; align-items: center; gap: 10px; }
+
+/* "Continue with Google", in the two colour sets of Google's own button rules. */
+.google {
+  composes: btn from global;
+  width: 100%; min-height: 44px; margin-top: 16px; padding: 10px 12px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  border: 1px solid #8e918f; border-radius: 8px; background: #131314; color: #e3e3e3;
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+:global([data-theme="light"]) .google { border-color: #747775; background: #ffffff; color: #1f1f1f; }
+.or { display: flex; align-items: center; gap: 12px; margin-top: 16px; color: var(--text-secondary); font-size: 0.85rem; }
+.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--border); }

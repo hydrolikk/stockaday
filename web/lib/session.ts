@@ -20,6 +20,11 @@ export function accountsEnabled(): boolean {
   return !isDemo() && (fakeAuth() || !!process.env.NEON_AUTH_BASE_URL);
 }
 
+/** "Continue with Google" shows, and its endpoints answer, only once the site turns it on. */
+export function googleSignIn(): boolean {
+  return accountsEnabled() && process.env.GOOGLE_SIGN_IN === "1";
+}
+
 export async function getSessionUser(): Promise<SessionUser | null> {
   if (fakeAuth()) {
     const token = (await cookies()).get(FAKE_COOKIE)?.value;
