@@ -57,7 +57,7 @@ test("a wide system font keeps Register beside the logo", async ({ page }) => {
   await login(page, "/", { as: null });
   // The wordmark is in the device's own font: 4.2 to 5.8 em wide in those tried. Wider still here.
   await page.locator("[data-wordmark]").evaluate((el) => { el.style.display = "inline-block"; el.style.width = "5.9em"; });
-  for (const width of [320, 340, 360, 384, 401, 412, 481]) {
+  for (const width of [320, 340, 360, 384, 400, 401, 412, 430, 431, 480, 481]) {
     await page.setViewportSize({ width, height: 800 });
     const s = await layout(page);
     expect(s.bar!.height, `one line at ${width}px`).toBe(58);

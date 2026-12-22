@@ -83,12 +83,14 @@
 @media (max-width: 480px) {
   .actions a.signIn { display: none; }
 }
-/* Narrow phones: tighter gaps, so the account links still fit beside the logo. */
-@media (max-width: 400px) {
-  .bar { padding-left: 12px; padding-right: 12px; }
+/* Phones: smaller account links with tighter gaps, so they fit beside the logo. */
+@media (max-width: 430px) {
   .actions { gap: 4px 8px; font-size: 0.9rem; }
   .auth { gap: 8px; }
   .actions a.signUp { padding: 6px 10px; }
+}
+@media (max-width: 400px) {
+  .bar { padding-left: 12px; padding-right: 12px; }
   .scroller { gap: 22px; padding-left: 12px; padding-right: 12px; }
 }
 /* A signed-in user who is suspended, or was signed out everywhere (SPEC §5.6). */
