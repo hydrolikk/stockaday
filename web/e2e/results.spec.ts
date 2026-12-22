@@ -142,7 +142,8 @@ test.describe("results reveal", () => {
         await expect.poll(seen, { timeout: 8000 }).toBe(true);
         const star = page.getByTestId("watch-button");
         await star.click();
-        await expect(star).toHaveText("On your watchlist");
+        // With the message beside the star, so a save that was refused says why.
+        await expect(star.locator("..")).toHaveText(/^On your watchlist\s*Added /);
         await expect(star).toBeEnabled(); // saved, and the page refreshed
         await expect(card(page).getByTestId("results-call")).toHaveCount(2);
       } finally {
