@@ -43,7 +43,15 @@ test.describe("M6: analytics", () => {
     const spikes = page.getByTestId("spike");
     await expect(spikes).toHaveCount(5);
     await expect(spikes.first()).toContainText("27 Oct 2026");
-    await expect(spikes.first()).toContainText("Earnings release");
+    // Only the event that says most shows; "See more" opens the rest, and closes them again.
+    const fd = spikes.first().getByRole("link", { name: "Regulation FD disclosure" });
+    await expect(spikes.first().getByRole("link")).toHaveText("8-K — Earnings release (Item 2.02)");
+    await expect(fd).toBeHidden();
+    await spikes.first().getByRole("button", { name: "See more (1)" }).click();
+    await expect(fd).toBeVisible();
+    await spikes.first().getByRole("button", { name: "See less" }).click();
+    await expect(fd).toBeHidden();
+    await expect(spikes.nth(1).getByRole("button")).toHaveCount(0); // one event: nothing to open
     const june = spikes.filter({ hasText: "15 Jun 2026" });
     await expect(june).toHaveAttribute("data-explained", "0");
     await expect(june).toContainText("No filing or headline that day or the day before");
