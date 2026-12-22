@@ -9,7 +9,7 @@ import { breadthLine } from "@/lib/market";
 import { getBreadth } from "@/lib/marketData";
 import market from "@/components/Market.module.css";
 import { getPick, todayUtc } from "@/lib/picks";
-import { getStockById } from "@/lib/stocks";
+import { getCloseBefore, getStockById } from "@/lib/stocks";
 import { sponsorFor } from "@/lib/sponsors";
 import { getViewer } from "@/lib/viewer";
 import { voteState } from "@/lib/votes";
@@ -29,7 +29,9 @@ export default async function Home() {
   const stock = pick && (await getStockById(pick.stockId));
   const [{ premium, accounts, user }, breadth] = await Promise.all([getViewer(), getBreadth(1)]);
   // The vote needs accounts (off in the demo) and a pick to vote on (SPEC §5.11).
-  const votes = accounts && stock ? await voteState(user?.id ?? null, date) : null;
+  const [votes, reference] = accounts && stock
+    ? await Promise.all([voteState(user?.id ?? null, date), getCloseBefore(stock.id, date)])
+    : [null, null];
   const watch = premium && user && stock
     ? <WatchButton id={stock.id} watched={await isWatched(user.id, stock.id)} />
     : null;
@@ -62,7 +64,7 @@ export default async function Home() {
             premium={premium}
             headerAction={watch}
             sponsor={premium ? null : sponsorFor("stock", stock.ticker)}
-            belowHeader={votes && <VoteBox ticker={stock.ticker} initial={votes} signedIn={!!user} />}
+            belowHeader={votes && <VoteBox key={votes.pickDate} ticker={stock.ticker} initial={votes} signedIn={!!user} reference={reference} />}
           />
         ) : (
           <section className="card section">

@@ -77,3 +77,31 @@ export function voteWindow(pickDate: string, startSession?: string | null, days:
   const start = startSession ?? lastSessionBefore(pickDate);
   return { start, end: lastSessionBefore(addDays(start, days + 1)) };
 }
+
+/** When voting on a pick ends: the next midnight UTC (pick dates are UTC dates), in ms. */
+export function voteClosesAt(pickDate: string): number {
+  return Date.parse(`${addDays(pickDate, 1)}T00:00:00Z`);
+}
+
+/** Time left to vote, for the box: "5 h 12 min", "42 min", "under a minute"; null once over. */
+export function formatTimeLeft(ms: number): string | null {
+  if (ms <= 0) return null;
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return "under a minute";
+  const h = Math.floor(min / 60);
+  return h ? `${h} h ${min % 60} min` : `${min} min`;
+}
+
+/** When a vote cast on `pickDate` is scored, said from that day: "today", "tomorrow", "in 6 days". */
+export function scoredIn(pickDate: string, scoredAfter: string): string {
+  const days = Math.round((Date.parse(scoredAfter) - Date.parse(pickDate)) / 86_400_000);
+  return days <= 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+}
+
+/** The crowd's split for the bar: whole percentages that add up to 100 (null with no votes). */
+export function crowdSplit(up: number, down: number): { total: number; up: number; down: number } | null {
+  const total = up + down;
+  if (!total) return null;
+  const upPct = Math.round((up / total) * 100);
+  return { total, up: upPct, down: 100 - upPct };
+}

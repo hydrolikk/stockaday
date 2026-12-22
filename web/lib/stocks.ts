@@ -90,6 +90,15 @@ export interface KeyStats {
   low52w: number | null;
 }
 
+/** The close a vote on `pickDate` is scored against (SPEC §5.11): the last one before that day. */
+export async function getCloseBefore(id: number, pickDate: string): Promise<{ date: string; close: number } | null> {
+  const rows = await sql<{ date: string; close: number }[]>`
+    SELECT session_date::text AS date, close FROM daily_prices
+    WHERE security_id = ${id} AND session_date < ${pickDate}::date AND close IS NOT NULL
+    ORDER BY session_date DESC LIMIT 1`;
+  return rows[0] ? { date: rows[0].date, close: Number(rows[0].close) } : null;
+}
+
 /** SPEC §6.2: the price-based figures, computed live (market cap and P/E: getFundamentals). */
 export async function getKeyStats(id: number): Promise<KeyStats> {
   const rows = await sql<{
