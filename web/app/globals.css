@@ -6,7 +6,12 @@
 :root {
   --radius: 10px;
   --max-width: 1080px;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Manrope for text, Geist Mono for ticker symbols (app/layout.tsx loads both); numbers use
+     Manrope's equal-width digits (.num), as a mono decimal point reads as a gap.
+     The wordmark keeps the device's own heavy italic (--font-system), as Manrope has no italic. */
+  --font-system: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-manrope), var(--font-system);
 }
 :root, [data-theme="dark"] {
   color-scheme: dark;
@@ -106,6 +111,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
+  font-weight: 500; /* Manrope's 400 looks thin on the dark themes */
   background: var(--surface-0);
   color: var(--text-primary);
   line-height: 1.5;
@@ -116,7 +122,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* Form controls take the page's font, not the browser's. */
+button, input, select, textarea { font-family: inherit; }
 .num { font-variant-numeric: tabular-nums; }
+/* A ticker symbol shown as a label (not in a sentence). */
+.ticker-symbol { font-family: var(--font-mono); font-weight: 600; letter-spacing: 0; }
 /* A player's name on a board: plain text that links to their profile. */
 .player-link { color: inherit; text-decoration: none; }
 .player-link:hover { color: var(--accent); text-decoration: underline; }

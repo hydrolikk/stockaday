@@ -16,7 +16,7 @@
 .list:empty { display: none; }
 .option { display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
 .option[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.ticker { font-weight: 600; min-width: 4.5em; color: var(--text-primary); }
+.ticker { font-family: var(--font-mono); font-weight: 600; min-width: 4.5em; color: var(--text-primary); }
 .name { color: var(--text-secondary); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge { font-size: 0.75rem; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; white-space: nowrap; }
 .message { margin: 0; padding: 8px 10px; color: var(--text-secondary); }

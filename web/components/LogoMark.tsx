@@ -27,7 +27,7 @@ export function Logo({ className, markClassName, nameClassName }: {
     <span className={className}>
       <LogoMark className={markClassName} />
       <span className={nameClassName} data-wordmark
-        style={{ fontStyle: "italic", fontWeight: 800, letterSpacing: "-0.03em" }}>
+        style={{ fontFamily: "var(--font-system)", fontStyle: "italic", fontWeight: 800, letterSpacing: "-0.03em" }}>
         stock<span style={{ color: "var(--logo-red)" }}>a</span>day<span style={{ color: "var(--logo-yellow)" }}>.</span>
       </span>
     </span>
