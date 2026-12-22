@@ -5,7 +5,8 @@ known then: the four latest quarters reported by that date. A quarter counts as 
 after it ends, or 75 days for one derived from an annual report (the 10-Q and 10-K deadlines
 of most large filers). EPS comes from jobs.stats.fundamentals.quarterly_eps, split-adjusted to
 the latest session, like the stored split-adjusted closes. Months with a trailing EPS of zero
-or less have no P/E.
+or less have no P/E. The trailing EPS is stored with the dates it changed, so the website can
+draw the P/E of every session from the closes it already has.
 """
 
 from __future__ import annotations
@@ -33,7 +34,21 @@ def ttm_eps_at(quarters: Sequence[Quarter], when: date) -> float | None:
         return None
     if (when - known[-1].end).days > STALE_AFTER_DAYS:
         return None
-    return sum(q.value for q in known)
+    # Rounded: quarters that cancel out would otherwise leave 1e-17 and a P/E in the billions.
+    return round(sum(q.value for q in known), 4)
+
+
+def eps_steps(quarters: Sequence[Quarter], start: date, end: date) -> list[list[Any]]:
+    """The trailing EPS from `start` to `end` as [first day, EPS or None], one per change."""
+    days = {start}
+    for q in quarters:
+        days |= {_known(q), q.end + timedelta(days=STALE_AFTER_DAYS + 1)}
+    out: list[list[Any]] = []
+    for d in sorted(d for d in days if start <= d <= end):
+        eps = ttm_eps_at(quarters, d)
+        if not out or out[-1][1] != eps:
+            out.append([d.isoformat(), eps])
+    return out
 
 
 def _quantile(xs: list[float], p: float) -> float:
@@ -66,6 +81,7 @@ def pe_history(
         "months": len(points),
         "negative_months": sum(1 for _, p in points if p is None),
         "points": points,
+        "eps": eps_steps(qs, month_closes[0][0], latest[0]),
     }
     if len(history) < MIN_MONTHS:
         return {"status": "insufficient", "min_months": MIN_MONTHS, **out}

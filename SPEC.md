@@ -1365,7 +1365,7 @@ A section on the stock page, after the analytics, for members only. Free visitor
   - **Bad days:** over the last 756 sessions (at least 250): historical VaR and CVaR at 95%, the worst day, downside deviation, and the regime (σ of the last 63 sessions over σ of the last 252: calm below 0.8, stressed above 1.25).
   - **Today's volatility** (`jobs/scores/dynamics.py`): GARCH(1,1) (Bollerslev 1986) on the demeaned daily log returns of the last 756 sessions (at least 500), variance targeting, α and β by maximum likelihood on a grid refined three times. Shown in the Bad days card: √(252 h) for the next day against the long-run level, and the half-life ln 0.5 / ln(α + β).
   - **Market sensitivity over time:** a Kalman filter on r = α + βₜ rᴹ + ε with βₜ a random walk; α and var(ε) from the 3-year regression, β₀ from the first 126 sessions, the random walk's variance by maximum likelihood over 21 log-spaced values. Filtered (no look-ahead), one point every 5 sessions with its standard deviation; the 3-year regression beta and the past year's range beside it.
-  - **Daily moves:** 25 bins over mean ± 4 SD (the end bins take the rest), the normal curve's expected count per bin, skew, excess kurtosis, days beyond 3 SD against the normal's 0.27%, and the 3 worst and best days.
+  - **Daily moves:** bins of a round width (0.1%, 0.2%, 0.25%, 0.5%, 1%, …: the one nearest a fifth of a standard deviation) that meet at 0, out to 4 SD each way (the end bins take the rest), the normal curve's expected count per bin, skew, excess kurtosis, days beyond 3 SD against the normal's 0.27%, and the 3 worst and best days.
   - **Factor profile:** percentiles among the stocks with data. Value: earnings, sales, book and FCF over market cap. Quality: gross profit / assets (not for financials), ROA, (CFO − net income) / assets, lower debt / assets. Momentum: total return from 252 to 21 sessions ago. Low volatility: lower 1-year σ. A factor is the mean of its parts' percentiles (at least 2), ranked again.
   - **Reverse DCF:** the yearly FCF growth over 10 years, then 2.5% forever, that makes the DCF equal the enterprise value. FCF = CFO − capex (TTM, else FY0); EV = market cap + debt − cash − short-term investments; discount rate 4.3% + β × 5% (β held in [0.5, 2], 1 if unknown). Solved by bisection in [−50%, +100%]. Not for financials, nor when FCF or EV is not positive.
   - **Trend:** revenue growth, operating and net margin and FCF per fiscal year, compound revenue growth, and whether growth sped up or slowed (latest year more than 2 points from the earlier years' mean).
@@ -1375,11 +1375,28 @@ A section on the stock page, after the analytics, for members only. Free visitor
     consecutive quarters of diluted EPS (basic when diluted is missing) known by then. A quarter is
     known 45 days after it ends, 75 days when it is a fourth quarter derived from the 10-K; the
     latest must be within 200 days. Months with a loss have no P/E (`negative_months`). At least 24
-    months (`insufficient`). Stored: the monthly points, median, 10th and 90th percentiles, low,
-    high, today's P/E from the last close and the current TTM EPS, its percentile (lower months +
+    months (`insufficient`). Stored: the monthly points, the trailing EPS with the date of each
+    change (`eps`, so the website draws the P/E of every session from its own closes), median, 10th
+    and 90th percentiles, low, high, today's P/E from the last close and the current TTM EPS, its percentile (lower months +
     ½ equal), and the median `key_stats.pe_ttm` of the sector's stocks with a positive one (at least
     5). Statuses `negative_eps`, `stale`, `foreign`, `multi_class` (share classes, or a CIK with
     several active tickers), `missing`. Bolten (*Stock Market Cycles*, 2000) on the multiple.
+- **Charts** (`RiskCharts.tsx`, on `components/chart/`): the four charts look and work like the price
+  chart (§5.3): the full width of their column, 300 px high (240 on phones), the axis on the right,
+  hairlines across only, 12 px text at its real size, a dashed crosshair with its values on the
+  axes, and above the chart a reading that follows it (at rest: the latest value, the typical day,
+  the mix).
+  - Market sensitivity and P/E use the price chart's own engine and options (`chart/theme.ts`,
+    `HistoryChart`): a line, a shaded range with thin edges behind it (the beta's 95% range; the
+    P/E's 10th to 90th percentiles) and dotted levels named where the line leaves room (the market's
+    1 and the 3-year regression; the median). The P/E line has one point per session; it breaks
+    where the last 12 months are a loss, and leaves the chart at the top above 1.4 times the 90th
+    percentile. Scores without `eps`, or whose `eps` no longer fits the closes (a split), show the
+    month ends.
+  - Daily moves and the balance chart are drawn as SVG at the size they take (`chart/Plot.tsx`): red
+    bars for down days and green for up days, the smooth normal curve and lines at ±3 SD; and the
+    stocks, the mix and the best mixes by volatility (across, not from 0) and return (up), with
+    names placed so that they do not overlap (`lib/labels.ts`).
 - **Not advice:** the section shows measurements and what the price implies. No buy or sell rating, score out of 100, price target or forecast. It says so under its title.
 - **Statuses:** financial companies (SIC 6000–6799) get `financial` for Altman, Beneish and the DCF; foreign filers get `foreign` for every statement-based model.
 

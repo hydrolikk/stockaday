@@ -10,6 +10,13 @@ async function todaysTicker(page: Page): Promise<string> {
   return t!;
 }
 
+async function hoverMiddle(page: Page, chart: string) {
+  const el = page.getByTestId(chart);
+  await el.scrollIntoViewIfNeeded();
+  const box = (await el.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2, { steps: 3 });
+}
+
 test.describe("risk and outlook", () => {
   test("a member sees every card on KO", async ({ page }, info) => {
     await login(page, "/stock/KO");
@@ -40,9 +47,22 @@ test.describe("risk and outlook", () => {
     await expect(page.getByTestId("moves-sentence")).toContainText(
       "had 11 days beyond 3 standard deviations; a normal curve expects about 2",
     );
-    await expect(page.getByTestId("moves-chart").locator("rect")).toHaveCount(25);
     await expect(page.getByTestId("moves-big")).toHaveText("11");
-    await page.getByTestId("risk-beta_path").scrollIntoViewIfNeeded();
+    // The reading above each chart follows the crosshair, like the price chart's.
+    const beta = page.getByTestId("risk-beta_path");
+    await expect(beta.getByTestId("reading")).toHaveText("0.60");
+    await hoverMiddle(page, "beta-chart");
+    await expect(beta.getByTestId("reading")).not.toHaveText("0.60");
+    const moves = page.getByTestId("risk-moves");
+    await expect(moves.getByTestId("reading")).toHaveText("±1.01%");
+    await expect(moves.getByTestId("moves-bar")).toHaveCount(42);
+    await hoverMiddle(page, "moves-chart");
+    await expect(moves.getByTestId("reading")).toHaveText(/^\d+ days$/);
+    await expect(moves).toContainText("A normal curve expects");
+    await expect(moves.getByTestId("moves-chart-cursor")).toBeVisible();
+    await page.mouse.move(1, 1);
+    await expect(moves.getByTestId("reading")).toHaveText("±1.01%");
+    await beta.scrollIntoViewIfNeeded();
     await page.getByTestId("risk-beta_path").screenshot({ path: `e2e/screenshots/risk-beta-${info.project.name}.png` });
     await page.getByTestId("risk-moves").screenshot({ path: `e2e/screenshots/risk-moves-${info.project.name}.png` });
     // Stocks that would have balanced it: past figures, partners linked, a hindsight caveat.
@@ -57,7 +77,15 @@ test.describe("risk and outlook", () => {
     await expect(balance.getByRole("link", { name: "META", exact: true }))
       .toHaveAttribute("href", "/stock/META");
     await expect(page.getByTestId("mix-sharpe")).toHaveText("0.81");
-    await expect(page.getByTestId("frontier-chart").locator("circle")).toHaveCount(5);
+    // The five stocks and the mix, each named; the one nearest the pointer is read out.
+    const dots = page.getByTestId("frontier-chart").locator("circle");
+    await expect(dots).toHaveCount(6);
+    await expect(balance.getByTestId("reading")).toHaveText("Mix");
+    await dots.nth(2).hover();
+    await expect(balance.getByTestId("reading")).toHaveText("META");
+    await expect(balance).toContainText("return 31.2% a year");
+    await page.mouse.move(1, 1);
+    await expect(balance.getByTestId("reading")).toHaveText("Mix");
     await expect(page.getByTestId("portfolio-caveat")).toContainText("not a recommendation");
     await expect(balance).not.toContainText(/\bbuy (now|these)\b/i);
     const box = await page.getByTestId("frontier-chart").boundingBox();

@@ -58,7 +58,7 @@ export async function StockView({ stock, premium, belowHeader, headerAction, spo
         events={events} daily={history.daily}
         statements={statements} cik={stock.cik} sector={stock.sector}
       />
-      {premium ? <RiskOutlook scores={scores} /> : <RiskOutlookLocked />}
+      {premium ? <RiskOutlook scores={scores} daily={history.daily} /> : <RiskOutlookLocked />}
       <Correlations ticker={stock.ticker} metrics={correlation} names={peerNames} />
       <InsiderTrades
         trades={insiders} cik={stock.cik}

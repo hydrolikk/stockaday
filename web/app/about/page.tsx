@@ -560,10 +560,10 @@ export default function About() {
 
         <Section id="moves" title="16. Daily moves">
           <p>
-            The daily total returns of the last 756 sessions (at least 500), in 25 bins over ±4
-            standard deviations from their mean (days beyond go into the end bins), next to the
-            number of days a normal curve with the same mean and standard deviation puts in each
-            bin.
+            The daily total returns of the last 756 sessions (at least 500), in bins of a round
+            width, about a fifth of a standard deviation, out to 4 standard deviations on each
+            side of 0 (days beyond go into the end bins), next to the number of days a normal
+            curve with the same mean and standard deviation puts in each bin.
           </p>
           <F>skew = mean(zₜ³),   excess kurtosis = mean(zₜ⁴) − 3,   zₜ = (rₜ − r̄) / s</F>
           <p>
@@ -601,7 +601,7 @@ export default function About() {
           <p>
             The card then shows what that mix actually did over the same years, rebalanced daily,
             next to the stock alone. Because the weights were chosen knowing those years, the mix
-            looks better than anyone could have done in real time. The dashed curve is the
+            looks better than anyone could have done in real time. The curve is the
             efficient frontier of the five stocks: the lowest volatility for each return, short
             sales allowed (Merton, 1972). It is a measure of past diversification, not advice to
             buy any of these stocks.
@@ -621,7 +621,8 @@ export default function About() {
             known at the time, a quarter counts from 45 days after it ends, or 75 days for a
             fourth quarter taken from the annual report. A month whose four quarters add up to a
             loss, or whose latest quarter is over 200 days old, has no P/E. At least 24 months
-            with a P/E are needed.
+            with a P/E are needed. The chart draws the P/E of every session, from its close and
+            the EPS known that day.
           </p>
           <p>
             The card gives the share of months with a lower P/E than today, the median, and the

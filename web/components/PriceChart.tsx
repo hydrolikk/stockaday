@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BaselineSeries, CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries,
+  BaselineSeries, CandlestickSeries, HistogramSeries, LineSeries,
   createChart, type SeriesType,
   type IChartApi, type ISeriesApi, type MouseEventParams, type Time,
 } from "lightweight-charts";
 import { EventDots, type DotColors } from "@/components/chart/eventDots";
+import { chartOptions, cssVar, themeOptions } from "@/components/chart/theme";
 import { ChartTypePicker } from "@/components/ChartTypePicker";
 import { useSegmentThumb } from "@/components/segmentThumb";
 import { EventPopover, type PopoverState } from "@/components/EventPopover";
@@ -20,11 +21,6 @@ import { formatCompact, formatDate, formatPercent, formatPrice } from "@/lib/for
 import { THEME_EVENT } from "@/lib/theme";
 import { DEFAULT_RANGE, RANGES, RANGE_LABELS, sliceRange, type Point, type Range } from "@/lib/ranges";
 import styles from "./PriceChart.module.css";
-
-
-function cssVar(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
 
 function dotColors(): DotColors {
   return {
@@ -61,20 +57,6 @@ function addPriceSeries(c: IChartApi, type: ChartType): ISeriesApi<SeriesType> {
   return c.addSeries(LineSeries, {
     ...common, color: cssVar("--series-1"), lineWidth: 2, crosshairMarkerRadius: 4,
   });
-}
-
-function themeOptions() {
-  return {
-    layout: {
-      background: { type: ColorType.Solid, color: "transparent" }, // open section: the page shows through
-      textColor: cssVar("--text-secondary"),
-    },
-    grid: { vertLines: { visible: false }, horzLines: { color: cssVar("--grid") } },
-    crosshair: {
-      vertLine: { color: cssVar("--text-muted"), labelBackgroundColor: cssVar("--text-secondary") },
-      horzLine: { color: cssVar("--text-muted"), labelBackgroundColor: cssVar("--text-secondary") },
-    },
-  };
 }
 
 export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
@@ -138,16 +120,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   // Create the chart once; follow the light/dark setting.
   useEffect(() => {
     if (!container.current) return;
-    const c = createChart(container.current, {
-      autoSize: true,
-      ...themeOptions(),
-      layout: { ...themeOptions().layout, attributionLogo: false, fontFamily: "inherit" },
-      rightPriceScale: { borderVisible: false },
-      timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true },
-      crosshair: { ...themeOptions().crosshair, mode: CrosshairMode.Magnet },
-      handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: false },
-      handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
-    });
+    const c = createChart(container.current, chartOptions());
     // Volume bars along the bottom fifth, on their own hidden scale (SPEC §5.3).
     const v = c.addSeries(HistogramSeries, {
       priceScaleId: "", priceFormat: { type: "volume" },

@@ -14,6 +14,7 @@ Sources:
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 from typing import Any
 
 import numpy as np
@@ -182,10 +183,17 @@ def _phi(z: float) -> float:
     return 0.5 * (1 + math.erf(z / math.sqrt(2)))
 
 
+def _bin_width(sd: float) -> float:
+    """The round width (0.1%, 0.2%, 0.25%, 0.5%, 1%, …) nearest a fifth of a typical day."""
+    widths = [m * 10.0**e for e in range(-4, 0) for m in (1, 2, 2.5, 5)]
+    return min(widths, key=lambda w: abs(math.log(w / (sd / 5))))
+
+
 def moves(r: pd.Series) -> dict[str, Any]:
     """The last 3 years of daily returns as a histogram next to the normal curve with the same
     mean and standard deviation, its skew and excess kurtosis, and the days beyond 3 standard
-    deviations against how many the normal curve expects."""
+    deviations against how many the normal curve expects. The bins have a round width and meet
+    at 0, so each holds only up days or only down days."""
     w = _window(r)
     if len(w) < MIN_OBS:
         return {"status": "insufficient", "obs": int(len(w))}
@@ -197,14 +205,13 @@ def moves(r: pd.Series) -> dict[str, Any]:
     z = (x - mean) / sd
     skew = float((z**3).mean())
     kurt = float((z**4).mean() - 3)
-    # 25 bins over ±4 standard deviations; days beyond go into the end bins.
-    edges = mean + sd * np.linspace(-4, 4, 26)
+    # Bins out to 4 standard deviations on each side of 0; days beyond go into the end bins.
+    width = _bin_width(sd)
+    side = math.ceil(4 * sd / width - 1e-9)
+    edges = np.array([round(k * width, 6) for k in range(-side, side + 1)])
     counts = np.histogram(np.clip(x, edges[0], edges[-1]), bins=edges)[0]
-    expected = [
-        n * (_phi((edges[i + 1] - mean) / sd) - _phi((edges[i] - mean) / sd)) for i in range(25)
-    ]
-    expected[0] += n * _phi(-4)
-    expected[-1] += n * _phi(-4)
+    below = [0.0, *(_phi((e - mean) / sd) for e in edges[1:-1]), 1.0]
+    expected = [n * (b - a) for a, b in pairwise(below)]
     big = int((np.abs(z) > 3).sum())
     order = np.argsort(x)
     dates = w.index

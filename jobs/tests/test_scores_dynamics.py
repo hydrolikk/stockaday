@@ -72,7 +72,20 @@ def test_moves_count_fat_tails() -> None:
     assert abs(normal["kurtosis"]) < 0.6 and fat["kurtosis"] > 2
     assert fat["big_days"] > normal["big_days"]
     assert normal["big_expected"] == round(T * 0.0027, 1)
-    assert sum(normal["counts"]) == T and len(normal["edges"]) == 26
+    assert sum(normal["counts"]) == T and len(normal["edges"]) == len(normal["counts"]) + 1
     assert abs(sum(normal["normal"]) - T) < 1
     w, b = fat["worst"][0], fat["best"][0]
     assert w[1] < 0 < b[1] and len(fat["worst"]) == 3
+
+
+def test_moves_bins_are_round_and_meet_at_zero() -> None:
+    rng = np.random.default_rng(4)
+    for sd, width in ((0.006, 0.001), (0.01, 0.002), (0.014, 0.0025), (0.022, 0.005), (0.06, 0.01)):
+        x = rng.normal(0.0004, sd, T)
+        x[:2] = (0.0, 9 * sd)  # an unchanged day counts with the up days; a huge one at the end
+        m = dy.moves(pd.Series(x, index=IDX))
+        edges = np.array(m["edges"])
+        assert np.allclose(np.diff(edges), width) and np.allclose(edges, -edges[::-1])
+        assert edges[-1] >= 4 * m["sd"] > edges[-2] - width
+        up = [c for c, e in zip(m["counts"], m["edges"], strict=False) if e >= 0]
+        assert sum(up) == int((x >= 0).sum()) and up[-1] >= 1
