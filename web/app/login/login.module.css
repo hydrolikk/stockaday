@@ -6,8 +6,7 @@
 .input { font: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-0); color: var(--text-primary); }
 .error { color: var(--text-primary); margin: 0; font-weight: 600; }
 .error::before { content: "⚠ "; }
-.button { font: inherit; font-weight: 600; padding: 10px 12px; border: 0; border-radius: 8px; background: var(--text-primary); color: var(--surface-1); cursor: pointer; min-height: 44px; }
-.button:disabled { opacity: 0.6; }
+.button { composes: btn from global; font: inherit; font-weight: 600; padding: 10px 12px; border: 0; border-radius: 8px; background: var(--text-primary); color: var(--surface-1); cursor: pointer; min-height: 44px; }
 .small { font-size: 0.85rem; justify-self: start; }
 .linkButton {
   background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer;

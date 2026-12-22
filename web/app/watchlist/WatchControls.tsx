@@ -11,7 +11,13 @@ import styles from "./watchlist.module.css";
 function useAction() {
   const [pending, start] = useTransition();
   const [reply, setReply] = useState<WatchReply | null>(null);
-  const run = (fn: () => Promise<WatchReply>) => start(async () => setReply(await fn()));
+  const run = (fn: () => Promise<WatchReply>) => start(async () => {
+    try {
+      setReply(await fn());
+    } catch { // the connection dropped: say so, in place of the page's error screen
+      setReply({ ok: false, message: "That didn’t save. Try again." });
+    }
+  });
   const message = reply && reply.message ? (
     <span className={reply.ok ? styles.ok : styles.error} role={reply.ok ? "status" : "alert"}>
       {reply.message}
@@ -89,14 +95,22 @@ export function RemoveStock({ id, ticker }: { id: number; ticker: string }) {
 /** On a stock page: add the stock to the watchlist, or take it off. */
 export function WatchButton({ id, watched }: { id: number; watched: boolean }) {
   const a = useAction();
+  // Changes at once; goes back if the action fails.
+  const [on, setOn] = useOptimistic(watched);
+  const [clicked, setClicked] = useState(false); // no pop when the page opens on a watched stock
   return (
     <span className={styles.watch}>
       <button
-        type="button" className={watched ? styles.watching : styles.watchBtn} disabled={a.pending}
-        aria-pressed={watched} data-testid="watch-button"
-        onClick={() => a.run(() => watchAction(id, !watched))}
+        type="button" className={styles.watchBtn} aria-pressed={on} data-testid="watch-button"
+        onClick={() => {
+          setClicked(true);
+          a.run(() => { setOn(!on); return watchAction(id, !on); });
+        }}
       >
-        {watched ? "★ On your watchlist" : "☆ Add to watchlist"}
+        <svg className={`${styles.star} ${clicked ? styles.pop : ""}`} viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3L2.8 9.5l6.4-.9z" />
+        </svg>
+        {on ? "On your watchlist" : "Add to watchlist"}
       </button>
       {a.message && !a.pending && <span className={styles.watchMsg}>{a.message}</span>}
     </span>

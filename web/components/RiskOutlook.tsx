@@ -6,6 +6,7 @@ import {
   ZONE_LABEL, altmanSentence, beneishSentence, dcfSentence, factorWords, formatFactorValue,
   type Portfolio, betaSentence, peSentence, peUnavailable, garchSentence, movesSentence, paceSentence, portfolioSentence, rate, riskSentence, scoreUnavailable,
 } from "@/lib/scores";
+import { PageLink } from "./PageLink";
 import a from "./AnalyticsSection.module.css";
 import { BetaChart, MovesChart, PeChart } from "./RiskCharts";
 import styles from "./RiskOutlook.module.css";
@@ -144,7 +145,7 @@ function Balance({ p }: { p: Portfolio | undefined }) {
             <tbody>
               {p.rows.map((r, i) => (
                 <tr key={r.ticker}>
-                  <td>{i === 0 ? <b>{r.ticker}</b> : <Link href={`/stock/${r.ticker}`}>{r.ticker}</Link>}</td>
+                  <td>{i === 0 ? <b>{r.ticker}</b> : <PageLink href={`/stock/${r.ticker}`}>{r.ticker}</PageLink>}</td>
                   <td className="num">{rate(r.weight, 0)}</td>
                   <td className="num">{rate(r.ret)}</td>
                   <td className="num">{rate(r.vol)}</td>
@@ -198,7 +199,7 @@ export function RiskOutlookLocked() {
         <li>Stocks that would have balanced it (a Markowitz optimizer)</li>
       </ul>
       <p className={styles.unlock}>
-        <Link href="/pricing" className={styles.primary}>Unlock with a membership</Link>
+        <PageLink href="/pricing" className={styles.primary}>Unlock with a membership</PageLink>
       </p>
     </section>
   );

@@ -140,6 +140,21 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 }
 /* Form controls take the page's font, not the browser's. */
 button, input, select, textarea { font-family: inherit; }
+/* Every button, and every link that looks like one (SPEC §5.4): it takes a light tint of its own
+   text colour under the mouse, so it shows on any theme and on filled and outlined buttons alike,
+   and shrinks to 97% while pressed. Modules add it with `composes: btn from global`. */
+.btn {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms ease, box-shadow 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 12%, transparent); }
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97); box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 18%, transparent);
+}
+.btn:disabled { cursor: default; opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) { .btn:active:not(:disabled) { transform: none; } }
 .num { font-variant-numeric: tabular-nums; }
 /* A ticker symbol shown as a label (not in a sentence). */
 .ticker-symbol { font-family: var(--font-mono); font-weight: 600; letter-spacing: 0; }

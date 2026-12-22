@@ -5,6 +5,8 @@ import { HeaderMenu, HeaderSearch } from "./HeaderMenu";
 import { type Tab } from "@/lib/tabs";
 import { HeaderTabs } from "./HeaderTabs";
 import { Logo } from "./LogoMark";
+import { PageLink } from "./PageLink";
+import { PageLoading } from "./PageLoading";
 import styles from "./SiteHeader.module.css";
 
 // The header (SPEC §5.4, §5.6): the logo, then members' search, signed-in non-members' way to
@@ -24,35 +26,35 @@ export async function SiteHeader() {
   return (
     <header className={styles.header}>
       <div className={`container ${styles.bar}`} data-testid="header-row">
-        <Link href="/" className={styles.brand} aria-label="Stock A Day: today's stock" data-testid="logo">
+        <PageLink href="/" className={styles.brand} aria-label="Stock A Day: today's stock" data-testid="logo">
           <Logo className={styles.logo} markClassName={styles.mark} nameClassName={styles.name} />
-        </Link>
+        </PageLink>
         {v.premium && <HeaderSearch />}
         <div className={styles.actions} data-testid="header-actions">
           {v.user && !v.premium && (
-            <Link href="/pricing" className={styles.upgrade} aria-label="Unlock every stock">
+            <PageLink href="/pricing" className={styles.upgrade} aria-label="Unlock every stock">
               <span className={styles.long}>Unlock every stock</span>
               <span className={styles.short} aria-hidden="true">Unlock all</span>
-            </Link>
+            </PageLink>
           )}
           {v.accounts && !v.user && (
             <span className={styles.auth} data-testid="auth-links">
-              <Link href="/auth/sign-up" className={styles.signUp}>Register</Link>
+              <Link href="/auth/sign-up" className={`btn ${styles.signUp}`}>Register</Link>
               <Link href="/auth/sign-in" className={styles.signIn}>Log in</Link>
             </span>
           )}
           <HeaderMenu>
             {v.accounts && (v.user ? (
-              <Link href="/account" data-testid="account-link">Account</Link>
+              <PageLink href="/account" data-testid="account-link">Account</PageLink>
             ) : (
               <>
                 <Link href="/auth/sign-in">Log in</Link>
                 <Link href="/auth/sign-up">Register</Link>
               </>
             ))}
-            {v.admin && <Link href="/admin">Admin</Link>}
-            {v.accounts && !v.premium && <Link href="/pricing">Membership</Link>}
-            <Link href="/about">About</Link>
+            {v.admin && <PageLink href="/admin">Admin</PageLink>}
+            {v.accounts && !v.premium && <PageLink href="/pricing">Membership</PageLink>}
+            <PageLink href="/about">About</PageLink>
           </HeaderMenu>
         </div>
       </div>
@@ -64,6 +66,7 @@ export async function SiteHeader() {
             : <>You were signed out on every device. <Link href="/auth/sign-in">Log in again</Link>.</>}
         </p>
       )}
+      <PageLoading />
     </header>
   );
 }

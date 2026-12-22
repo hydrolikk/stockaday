@@ -13,6 +13,7 @@
 .title { margin: 2px 0 !important; font-weight: 600; color: var(--text-primary); }
 .text { font-size: 0.88rem; color: var(--text-secondary); }
 .cta {
+  composes: btn from global;
   flex: none; padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px;
   color: var(--text-primary); text-decoration: none; font-size: 0.88rem; white-space: nowrap;
 }

@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type KeyboardEvent, useEffect, useId, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useState, useTransition } from "react";
 import type { SearchResult } from "@/lib/search";
+import { useLoadingPage } from "./pageLoad";
 import styles from "./SearchBox.module.css";
 
 type Status = "idle" | "loading" | "done" | "error";
@@ -26,6 +27,9 @@ export function SearchBox({ label = "Search stocks", autoFocus = false, placehol
   const [status, setStatus] = useState<Status>("idle");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [going, startGoing] = useTransition();
+  const [chosen, setChosen] = useState<string | null>(null);
+  useLoadingPage(going ? chosen : null);
 
   const query = q.trim();
   useEffect(() => {
@@ -57,7 +61,10 @@ export function SearchBox({ label = "Search stocks", autoFocus = false, placehol
     setQ("");
     setAnswer(null);
     if (onChoose) onChoose(r);
-    else router.push(r.href);
+    else {
+      setChosen(r.href);
+      startGoing(() => router.push(r.href));
+    }
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {

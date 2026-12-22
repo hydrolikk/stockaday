@@ -7,7 +7,9 @@ import { login, signInAs } from "./helpers";
 
 /** A documentation-range IP of its own for each run, so rate-limit tests never share a bucket. */
 function testIp(): string {
-  return `203.0.113.${Math.floor(Math.random() * 250) + 1}`;
+  // From the range kept for examples, wide enough that two tests never draw the same one.
+  const part = () => Math.floor(Math.random() * 0x10000).toString(16);
+  return `2001:db8::${part()}:${part()}:${part()}`;
 }
 
 /** Limits count per clock minute: start a test early in one, so its tries share a window. */

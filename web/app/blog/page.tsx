@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PageLink } from "@/components/PageLink";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { publishedPosts } from "@/lib/blog";
@@ -31,7 +31,7 @@ export default async function BlogIndex() {
             <ul className={styles.list} data-testid="blog-list">
               {posts.map((p) => (
                 <li key={p.id} className={`card ${styles.item}`}>
-                  <h2><Link href={`/blog/${p.slug}`}>{p.title}</Link></h2>
+                  <h2><PageLink href={`/blog/${p.slug}`}>{p.title}</PageLink></h2>
                   <p className={styles.meta}>{postMeta(p.publishedAt, p.body)}</p>
                   {p.summary && <p className={styles.summary}>{p.summary}</p>}
                 </li>

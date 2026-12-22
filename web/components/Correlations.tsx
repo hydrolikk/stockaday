@@ -4,6 +4,7 @@ import { ABOUT } from "@/lib/analytics";
 import { formatRho, leastNote } from "@/lib/correlation";
 import { formatDate } from "@/lib/format";
 import { companyName } from "@/lib/names";
+import { PageLink } from "./PageLink";
 import styles from "./Correlations.module.css";
 
 type Names = Map<number, { name: string; sector: string | null }>;
@@ -23,9 +24,9 @@ function PeerList({ title, peers, names, testId, note }: {
             const info = names.get(id);
             return (
               <li key={id} className={styles.row} data-testid={`${testId}-row`}>
-                <Link href={`/stock/${encodeURIComponent(ticker)}`} className={styles.ticker}>
+                <PageLink href={`/stock/${encodeURIComponent(ticker)}`} className={styles.ticker}>
                   {ticker}
-                </Link>
+                </PageLink>
                 <span className={styles.name} title={info?.sector ?? undefined}>
                   {info ? companyName(info.name) : ""}
                 </span>

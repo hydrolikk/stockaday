@@ -20,7 +20,7 @@
 .colTicker { font-family: var(--font-mono); font-weight: 600; font-size: 1rem; }
 .colName { display: block; font-size: 0.8rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .colSector { display: block; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.takeOut { border: 1px solid var(--border); background: transparent; color: var(--text-secondary); border-radius: 999px; width: 22px; height: 22px; line-height: 1; padding: 0; cursor: pointer; font-size: 0.9rem; }
+.takeOut { composes: btn from global; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); border-radius: 999px; width: 22px; height: 22px; line-height: 1; padding: 0; cursor: pointer; font-size: 0.9rem; }
 .takeOut:hover { color: var(--text-primary); border-color: var(--text-muted); }
 .sectionRow th { text-align: left; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); padding-top: 18px; background: var(--surface-1); }
 .sectionLabel { position: sticky; left: 10px; display: inline-block; max-width: min(560px, calc(100vw - 96px)); white-space: normal; }
@@ -48,14 +48,26 @@
 .toggle label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--text-secondary); cursor: pointer; }
 .toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
 .toggle .error, .actions .error { display: block; white-space: normal; font-size: 0.8rem; }
-.remove { border: 1px solid var(--border); background: transparent; color: var(--text-secondary); border-radius: 6px; padding: 3px 10px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.remove { composes: btn from global; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); border-radius: 6px; padding: 3px 10px; font: inherit; font-size: 0.85rem; cursor: pointer; }
 .remove:hover { color: var(--loss); border-color: var(--loss); }
 
 /* The button on a stock page */
 .watch { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-.watchBtn, .watching { border: 1px solid var(--border); background: transparent; color: var(--text-primary); border-radius: 999px; padding: 5px 14px; font: inherit; font-size: 0.85rem; cursor: pointer; }
-.watching { border-color: var(--accent); color: var(--accent); }
-.watchBtn:hover { border-color: var(--text-muted); }
+.watchBtn {
+  composes: btn from global;
+  display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); background: transparent;
+  color: var(--text-primary); border-radius: 999px; padding: 5px 14px; font: inherit; font-size: 0.85rem; cursor: pointer;
+}
+.watchBtn[aria-pressed="true"] { border-color: color-mix(in srgb, var(--logo-yellow) 55%, var(--border)); }
+/* The star fills with yellow as soon as the button is clicked, with a small pop. */
+.star {
+  flex: none; width: 16px; height: 16px; fill: transparent; stroke: var(--text-secondary); stroke-width: 1.8; stroke-linejoin: round;
+  transition: fill 200ms ease, stroke 200ms ease;
+}
+[aria-pressed="true"] > .star { fill: var(--logo-yellow); stroke: color-mix(in srgb, var(--logo-yellow) 75%, var(--text-primary)); }
+[aria-pressed="true"] > .pop { animation: star 320ms ease-out; }
+@keyframes star { 40% { transform: scale(1.35) rotate(12deg); } }
+@media (prefers-reduced-motion: reduce) { [aria-pressed="true"] > .pop { animation: none; } }
 .watchMsg { font-size: 0.85rem; }
 
 @media (max-width: 640px) {

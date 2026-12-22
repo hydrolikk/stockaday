@@ -14,6 +14,8 @@ export function HeaderMenu({ children }: { children: ReactNode }) {
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === path;
   const setOpen = (o: boolean) => setOpenAt(o ? path : null);
+  // After a link, the panel stays in the page unseen: the link says when its page has loaded.
+  const [leaving, setLeaving] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -37,7 +39,9 @@ export function HeaderMenu({ children }: { children: ReactNode }) {
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- setOpen only clears
 
   const onPanelClick = (e: MouseEvent) => {
-    if ((e.target as HTMLElement).closest("a")) setOpen(false);
+    if (!(e.target as HTMLElement).closest("a")) return;
+    setLeaving(true);
+    setOpen(false);
   };
 
   return (
@@ -51,8 +55,8 @@ export function HeaderMenu({ children }: { children: ReactNode }) {
           {open ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
         </svg>
       </button>
-      {open && (
-        <div id="site-menu" className={styles.panel} data-testid="site-menu" onClick={onPanelClick}>
+      {(open || leaving) && (
+        <div hidden={!open} id="site-menu" className={styles.panel} data-testid="site-menu" onClick={onPanelClick}>
           {children}
           <p className={styles.panelLabel}>Theme</p>
           <ThemeChoices />

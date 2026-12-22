@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import { PageLink } from "@/components/PageLink";
 import { Paywall } from "@/components/Paywall";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -74,9 +74,9 @@ export default async function WatchlistPage() {
                     {data.map((d) => (
                       <th key={d.stock.id} scope="col" className={styles.col} data-testid="compare-col">
                         <span className={styles.colHead}>
-                          <Link href={`/stock/${encodeURIComponent(d.stock.ticker)}`} className={`num ${styles.colTicker}`}>
+                          <PageLink href={`/stock/${encodeURIComponent(d.stock.ticker)}`} className={`num ${styles.colTicker}`}>
                             {d.stock.ticker}
-                          </Link>
+                          </PageLink>
                           <TakeOut id={d.stock.id} ticker={d.stock.ticker} />
                         </span>
                         <span className={styles.colName}>{companyName(d.stock.securityName)}</span>
@@ -113,7 +113,7 @@ export default async function WatchlistPage() {
                 {rows.map((r) => (
                   <tr key={r.id} data-testid="watch-row" data-ticker={r.ticker}>
                     <td>
-                      <Link href={`/stock/${encodeURIComponent(r.ticker)}`} className={`num ${styles.ticker}`}>{r.ticker}</Link>
+                      <PageLink href={`/stock/${encodeURIComponent(r.ticker)}`} className={`num ${styles.ticker}`}>{r.ticker}</PageLink>
                       <span className={styles.name}>{companyName(r.name)}</span>
                       {!r.active && <span className={styles.badge}>Delisted</span>}
                     </td>

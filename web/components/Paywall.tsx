@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Viewer } from "@/lib/viewer";
+import { PageLink } from "./PageLink";
 import styles from "./Paywall.module.css";
 
 // What a free visitor sees in place of a members-only page (SPEC §5.6).
@@ -17,9 +18,9 @@ export function Paywall({ viewer, title, children }: {
         stays free for everyone.
       </p>
       <p className={styles.actions}>
-        <Link href="/pricing" className={styles.primary}>See membership</Link>
+        <PageLink href="/pricing" className={styles.primary}>See membership</PageLink>
         {!viewer.user && <Link href="/auth/sign-in">Log in</Link>}
-        <Link href="/">Today’s free stock</Link>
+        <PageLink href="/">Today’s free stock</PageLink>
       </p>
     </section>
   );
