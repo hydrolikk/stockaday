@@ -101,6 +101,7 @@
 /* Visitors: Register and Log in. */
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .button {
+  composes: btn from global;
   font: inherit; font-weight: 700; min-height: 44px; padding: 8px 18px; border-radius: var(--radius-control);
   border: 1px solid var(--border); background: var(--surface-0); color: var(--text-primary);
   cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;

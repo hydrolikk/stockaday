@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PageLink } from "@/components/PageLink";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Paywall } from "@/components/Paywall";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -58,9 +58,9 @@ export default async function PastPicks() {
                         {p.date === today && <span className={styles.today}>Today</span>}
                       </td>
                       <td>
-                        <Link href={`/stock/${encodeURIComponent(p.ticker)}`} className={styles.ticker}>
+                        <PageLink href={`/stock/${encodeURIComponent(p.ticker)}`} className={styles.ticker}>
                           {p.ticker}
-                        </Link>
+                        </PageLink>
                         <span className={styles.name}>{companyName(p.securityName)}</span>
                         {!p.active && (
                           <span className={styles.badge} title={p.delistedOn ? `Delisted on ${formatDate(p.delistedOn)}` : "Delisted"}>

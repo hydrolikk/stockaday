@@ -1,13 +1,13 @@
-import Link from "next/link";
+import { PageLink } from "./PageLink";
 
 // A player's name on a board (SPEC §5.11): your own goes to your account page, anyone else's to
 // their public profile. A robot player's name carries a robot icon.
 export function PlayerLink({ name, playerNo, own, bot = false }: { name: string; playerNo: number; own: boolean; bot?: boolean }) {
   return (
     <>
-      <Link href={own ? "/account" : `/player/${playerNo}`} data-testid="player-name" className="player-link">
+      <PageLink href={own ? "/account" : `/player/${playerNo}`} data-testid="player-name" className="player-link">
         {name}
-      </Link>
+      </PageLink>
       {bot && <BotIcon />}
     </>
   );

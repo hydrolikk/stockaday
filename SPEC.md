@@ -503,6 +503,19 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   uses `--surface-0`; tooltips and menus keep the raised `--surface-1`.
 - **Corner radii:** 8 px for buttons, inputs and other controls (`--radius-control`), 12 px for
   boxes (`--radius`), pills only for statuses and filters.
+- **Buttons** (`.btn` in `globals.css`, which the modules compose): every button, and every link that
+  looks like one, takes a light tint of its own text colour under the mouse, so it shows on filled
+  and outlined buttons in every theme, and shrinks to 97% while pressed. Ordinary transitions take
+  120 to 260 ms; longer animations are kept for a vote, an achievement and a new level. Reduced
+  motion turns the movement off and keeps the colours.
+- **Loading placeholder** (`PageLink.tsx`, `PageLoading.tsx`, shapes in `web/lib/placeholder.ts`):
+  after a click on a tab, a stock, a player, an article, a menu link or a search result, the tab's
+  underline moves at once, and if the page takes more than 120 ms, grey shapes of it (a stock page, a
+  table, cards or text) show under the header until it arrives. They lie over the old page, which
+  keeps its height and scroll position, so Back returns to the same place. It is not Next's
+  `loading.tsx`: that answers 200 before the page has run, and a missing stock must answer 404 and a
+  signed-out visitor's watchlist must redirect. A first visit shows no placeholder. The leaderboard's
+  own tabs keep their fade.
 - Readable at a 360 px width.
 - Numbers use tabular figures (all digits equal width), in Manrope rather than a monospace font
   (a monospace decimal point reads as a gap), and compact formatting ($312.4B, 12.3M).
@@ -915,6 +928,8 @@ Registered users call the stock of the day twice: will it close higher or lower 
 - **Members only.** `/watchlist` (noindex) sends a visitor to log in and shows a free account the
   paywall. The header has a Watchlist tab, and every stock
   page, the homepage included, has an "Add to watchlist" / "On your watchlist" button, for members.
+  Its star fills with yellow at the click, before the save ends; if the save fails it goes back to
+  what is stored, with a message.
 - **Watchlist.** Up to 50 stocks (`MAX_WATCH`), oldest first: ticker, name, sector, last close,
   1-day change, a Compare box and Remove. A search box adds a stock (choosing a result adds it, it
   does not open the page). Delisted stocks can stay, flagged.

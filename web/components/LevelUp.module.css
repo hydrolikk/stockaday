@@ -16,10 +16,11 @@
 .head { margin: 0; font-weight: 700; }
 .text { margin: 0; color: var(--text-secondary); font-size: 0.9rem; }
 .close {
+  composes: btn from global;
   flex: none; font: inherit; font-size: 1.3rem; line-height: 1; width: 32px; height: 32px; border-radius: 8px;
   border: 0; background: transparent; color: var(--text-secondary); cursor: pointer;
 }
-.close:hover { color: var(--text-primary); background: var(--surface-0); }
+.close:hover { color: var(--text-primary); }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes spin { from { transform: rotate(-180deg) scale(0.5); } to { transform: rotate(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .toast, .star, .badge { animation: none; } }

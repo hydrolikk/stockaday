@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { type Route, expect, test } from "@playwright/test";
 import { login, withDb } from "./helpers";
 
 // The watchlist and its comparator (SPEC §5.12), members only. The two projects run at the same
@@ -74,9 +74,10 @@ test.describe("watchlist", () => {
     await setList(email, []);
     await login(page, "/stock/BRK.A", { as: email });
     const button = page.getByTestId("watch-button");
-    await expect(button).toHaveText("☆ Add to watchlist");
+    await expect(button).toHaveText("Add to watchlist");
     await button.click();
-    await expect(button).toHaveText("★ On your watchlist");
+    await expect(button).toHaveText("On your watchlist");
+    await expect(page.getByText("Added BRK.A.")).toBeVisible(); // saved: the button itself doesn't wait
     await page.reload();
     await expect(button).toHaveAttribute("aria-pressed", "true");
     await page.locator('section[aria-labelledby="stock-title"]')
@@ -86,7 +87,56 @@ test.describe("watchlist", () => {
     await expect(page.locator('[data-testid="watch-row"][data-ticker="BRK.A"]')).toHaveCount(1);
     await page.goto("/stock/BRK.A");
     await page.getByTestId("watch-button").click();
-    await expect(page.getByTestId("watch-button")).toHaveText("☆ Add to watchlist");
+    await expect(page.getByTestId("watch-button")).toHaveText("Add to watchlist");
+  });
+
+  test("the star fills at once, and empties again when saving fails", async ({ page }) => {
+    const email = who(test.info().project.name);
+    await setList(email, []);
+    await login(page, "/stock/BRK.A", { as: email });
+    const button = page.getByTestId("watch-button");
+    const fill = () => button.locator("svg").evaluate((el) => getComputedStyle(el).fill);
+    expect(await fill()).toBe("rgba(0, 0, 0, 0)");
+
+    // Hold the save back: the star doesn't wait for it.
+    let release = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    const save = async (route: Route) => {
+      if (route.request().method() === "POST") await gate;
+      await route.continue();
+    };
+    await page.route("**/stock/BRK.A", save);
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(button).toHaveText("On your watchlist");
+    await expect.poll(fill).toBe("rgb(255, 212, 0)");
+    await withDb(async (db) => {
+      expect(await db`SELECT 1 FROM watchlist WHERE user_id = ${`fake:${email}`}`).toHaveLength(0);
+    });
+    release();
+    await expect(page.getByText("Added BRK.A.")).toBeVisible();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await page.unroute("**/stock/BRK.A", save);
+
+    // The connection drops: the star goes back to what is stored, with a message, not an error page.
+    await page.route("**/stock/BRK.A", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+    await button.click();
+    await expect(page.getByText("That didn’t save. Try again.")).toBeVisible();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(fill).toBe("rgb(255, 212, 0)");
+  });
+
+  test("the homepage's star stays on once saved", async ({ page }) => {
+    const email = who(test.info().project.name);
+    await setList(email, []);
+    await login(page, "/", { as: email });
+    const button = page.getByTestId("watch-button");
+    await button.click();
+    await expect(page.getByText(/^Added /)).toBeVisible();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await page.reload();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await setList(email, []);
   });
 
   test("free accounts see the paywall; visitors are sent to log in", async ({ page }) => {

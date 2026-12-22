@@ -5,12 +5,12 @@
 .rows dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; align-items: center; }
 .primary, .secondary {
+  composes: btn from global;
   font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 8px; cursor: pointer;
   min-height: 44px; text-decoration: none; display: inline-flex; align-items: center;
 }
 .primary { border: 0; background: var(--text-primary); color: var(--surface-1); }
 .secondary { border: 1px solid var(--border); background: var(--surface-0); color: var(--text-primary); }
-.primary:disabled, .secondary:disabled { opacity: 0.6; }
 .notice { border-left: 3px solid var(--text-primary); padding: 8px 12px; margin: 0 0 16px; background: var(--surface-0); }
 .price { font-size: 2rem; font-weight: 700; margin: 8px 0 4px; }
 .features { margin: 16px 0; padding-left: 20px; display: grid; gap: 6px; }
@@ -44,6 +44,7 @@ details.boardForm > summary { cursor: pointer; }
 .boardRow > div:first-child { min-width: 0; overflow-wrap: anywhere; }
 .rowActions { display: flex; gap: 8px; }
 .danger {
+  composes: btn from global;
   font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 8px; cursor: pointer; min-height: 44px;
   border: 1px solid var(--loss); background: transparent; color: var(--loss);
 }

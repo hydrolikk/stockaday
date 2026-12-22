@@ -18,13 +18,13 @@
 /* At least 12px between the text and the button, which sits at the bottom of the card. */
 .item > :nth-last-child(2) { margin-bottom: 6px; }
 .button {
+  composes: btn from global;
   /* Pushed to the bottom of the card, so buttons line up whatever the title or note. */
   align-self: flex-start; margin-top: auto; display: inline-flex; align-items: center; gap: 2px; min-height: 40px;
   padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 0.9rem; text-decoration: none; white-space: nowrap;
   position: relative; max-width: 100%;
   background: var(--text-primary); color: var(--surface-1);
 }
-.button:hover { opacity: 0.9; }
 
 /* Books and vests: five a row on desktop, fewer as the screen narrows, one on phones. */
 .shelf { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(5, minmax(0, 1fr)); }

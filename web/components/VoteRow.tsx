@@ -1,5 +1,5 @@
-import Link from "next/link";
 import styles from "@/app/leaderboard/leaderboard.module.css";
+import { PageLink } from "@/components/PageLink";
 import { formatDate } from "@/lib/format";
 import { HORIZON_LABEL } from "@/lib/voteDates";
 import type { MyVote } from "@/lib/votes";
@@ -15,7 +15,7 @@ export function VoteRow({ v, premium }: { v: MyVote; premium: boolean }) {
   return (
     <tr>
       <td>{formatDate(v.pickDate)}</td>
-      <td className="ticker-symbol">{v.ticker && (premium ? <Link href={`/stock/${encodeURIComponent(v.ticker)}`}>{v.ticker}</Link> : v.ticker)}</td>
+      <td className="ticker-symbol">{v.ticker && (premium ? <PageLink href={`/stock/${encodeURIComponent(v.ticker)}`}>{v.ticker}</PageLink> : v.ticker)}</td>
       <td className={styles.nowrap}>{HORIZON_LABEL[v.horizon]}</td>
       <td className={styles.nowrap}>{v.direction === "up" ? "▲ Up" : "▼ Down"}</td>
       <td className={tone}>{result}</td>

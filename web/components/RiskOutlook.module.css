@@ -44,6 +44,7 @@
 .teaser li { padding: 2px 0; break-inside: avoid; }
 .unlock { margin: 0; }
 .primary {
+  composes: btn from global;
   font-weight: 600; padding: 10px 16px; border-radius: 8px; text-decoration: none;
   background: var(--text-primary); color: var(--surface-1); min-height: 44px;
   display: inline-flex; align-items: center;

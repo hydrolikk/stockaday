@@ -7,6 +7,7 @@
 .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .input { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-0); color: var(--text-primary); min-width: 0; flex: 1 1 220px; }
 .button {
+  composes: btn from global;
   text-decoration: none; display: inline-flex; align-items: center;
   font: inherit; font-size: 0.9rem; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer;
   border: 1px solid var(--border); background: var(--surface-0); color: var(--text-primary); min-height: 36px;

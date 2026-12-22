@@ -13,6 +13,7 @@
 .stats dd { margin: 0; font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .cta { display: flex; gap: 10px; flex-wrap: wrap; }
 .primary, .secondary {
+  composes: btn from global;
   font-weight: 600; min-height: 44px; padding: 8px 18px; border-radius: 8px; text-decoration: none;
   display: inline-flex; align-items: center;
 }
