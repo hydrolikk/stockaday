@@ -6,8 +6,11 @@ from datetime import date, timedelta
 from typing import Any
 
 import psycopg
+import pytest
 
 from jobs.sessions import SessionCalendar
+from jobs.votes import xp
+from jobs.votes.__main__ import score
 from jobs.votes.service import VOID_AFTER_DAYS, outcome, run, window
 
 
@@ -187,3 +190,48 @@ def test_run_scores_each_horizon_on_its_own(conn: psycopg.Connection[Any]) -> No
         closes[date(2026, 4, 6)],
         "down",
     )
+
+
+def test_a_scored_call_and_its_xp_appear_together(
+    conn: psycopg.Connection[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The website reveals a call once it is scored (SPEC §5.11), so its XP must be there too."""
+    sessions = weekdays(date(2026, 11, 2), date(2026, 12, 11))
+    _seed(conn, sessions, {1: {d: 10.0 + i for i, d in enumerate(sessions)}})
+    conn.execute("INSERT INTO app_users (user_id, email) VALUES ('a', 'a@example.com')")
+    conn.execute("INSERT INTO stock_of_the_day VALUES ('2026-11-25', 1, 'random')")
+    conn.execute(
+        "INSERT INTO pick_votes (user_id, pick_date, horizon_days, direction)"
+        " VALUES ('a', '2026-11-25', 7, 'up')"
+    )
+
+    # When the XP step fails, the score is not kept either: the next run does both.
+    def fail(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("no XP")
+
+    with monkeypatch.context() as m:
+        m.setattr(xp, "run", fail)
+        with pytest.raises(RuntimeError):
+            score(conn, date(2026, 12, 2))
+    assert _results(conn) == {}
+
+    result, awards = score(conn, date(2026, 12, 2))
+    assert result.scored == {"7d up": 1} and awards.awarded == {"right": 1}
+    times = conn.execute("SELECT resolved_at FROM pick_results").fetchall()
+    assert times == conn.execute("SELECT created_at FROM xp_events").fetchall()
+
+
+def test_new_accounts_have_seen_every_result_so_far(conn: psycopg.Connection[Any]) -> None:
+    conn.execute(
+        "INSERT INTO securities (security_id, ticker, name, first_listed_seen)"
+        " VALUES (1, 'T1', 'Test 1', '2020-01-01')"
+    )
+    conn.execute("INSERT INTO stock_of_the_day VALUES ('2026-11-25', 1, 'random')")
+    conn.execute(
+        "INSERT INTO pick_results (pick_date, security_id, outcome) VALUES ('2026-11-25', 1, 'up')"
+    )
+    conn.execute("INSERT INTO app_users (user_id, email) VALUES ('a', 'a@example.com')")
+    unseen = conn.execute(
+        "SELECT count(*) FROM app_users u JOIN pick_results r ON r.resolved_at > u.results_seen_at"
+    ).fetchone()
+    assert unseen == (0,)

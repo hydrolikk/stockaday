@@ -39,7 +39,8 @@ export default function Privacy() {
           account. How the crowd voted is shown only as totals. Your public player page, linked from
           your name, shows your past calls with their results, your rankings, streaks and accuracy
           by season, sector and direction, the achievements you have earned, and the month you joined; a call shows only once its
-          pick day is over.</li>
+          pick day is over. We also keep up to when you have seen the results of your calls, so the
+          homepage shows each result to you once.</li>
         <li><strong>Private leaderboards:</strong> the name of a private leaderboard you create, its
           join link, who you invited and who is a member, and the private leaderboards you joined.
           Members of a private leaderboard see its members&rsquo; leaderboard names and scores, and

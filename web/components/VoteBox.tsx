@@ -70,8 +70,9 @@ function CrowdBar({ vote }: { vote: HorizonVote }) {
   );
 }
 
-export function VoteBox({ ticker, initial, signedIn, reference }: {
+export function VoteBox({ ticker, initial, signedIn, reference, announced }: {
   ticker: string; initial: VoteState; signedIn: boolean; reference: { date: string; close: number } | null;
+  announced?: number; // the level the results reveal above it already announces
 }) {
   const [state, setState] = useState(initial);
   const [phase, setPhase] = useState<Record<number, Phase>>(() =>
@@ -223,7 +224,7 @@ export function VoteBox({ ticker, initial, signedIn, reference }: {
         </p>
       )}
       {error && <p className={styles.error} role="alert">{error}</p>}
-      {signedIn && state.xp !== null && <LevelUp xp={state.xp} />}
+      {signedIn && state.xp !== null && <LevelUp xp={state.xp} announced={announced} />}
     </section>
   );
 }

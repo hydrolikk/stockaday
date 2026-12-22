@@ -497,7 +497,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - **Open layout, few boxes.** The stock page is a run of open sections (`.open-section`): no box,
   a hairline and space above each, a 1.25rem bold title. Inside Analytics and Risk and outlook the
   blocks are open too, in two columns on wide screens, each under a fainter hairline. Boxes
-  (`.card`) are kept for what must stand out: the vote, the members' paywall and the sponsored
+  (`.card`) are kept for what must stand out: the vote and its results, the members' paywall and the sponsored
   card (other pages keep their cards for now). Inside an open section anything that must match
   the background (the canvas chart, rings around chart dots, the ratio table's pinned column)
   uses `--surface-0`; tooltips and menus keep the raised `--surface-1`.
@@ -506,7 +506,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - **Buttons** (`.btn` in `globals.css`, which the modules compose): every button, and every link that
   looks like one, takes a light tint of its own text colour under the mouse, so it shows on filled
   and outlined buttons in every theme, and shrinks to 97% while pressed. Ordinary transitions take
-  120 to 260 ms; longer animations are kept for a vote, an achievement and a new level. Reduced
+  120 to 260 ms; longer animations are kept for a vote, its result, an achievement and a new level. Reduced
   motion turns the movement off and keeps the colours.
 - **Loading placeholder** (`PageLink.tsx`, `PageLoading.tsx`, shapes in `web/lib/placeholder.ts`):
   after a click on a tab, a stock, a player, an article, a menu link or a search result, the tab's
@@ -734,8 +734,28 @@ Registered users call the stock of the day twice: will it close higher or lower 
   when equal. Scored once the calendar holds the end session and the stock has a close after
   start, and not while the stock waits for a full re-download (a new split). Still missing prices
   30 days after the end session: `void`. Flat and void count for nobody. One `pick_results` row
-  per pick and horizon, never changed. The website shows the end date from weekdays less the
+  per pick and horizon, never changed. The scores and their XP are one transaction, so a scored
+  call always has its XP. The website shows the end date from weekdays less the
   regular NYSE holidays (`web/lib/voteDates.ts`).
+- **Results reveal** (`web/components/ResultsReveal.tsx`; data `web/lib/reveal.ts`, rules
+  `web/lib/revealRules.ts`). A signed-in player's calls scored since the last ones they were shown
+  open the homepage, above the day's stock: "Your results are in". The latest three calls (by the
+  close that decided them) each show the stock, the pick day, the call, the closes from the one
+  before the pick to the deciding one as a line (a dashed line marks where it started), the change
+  and both closes, "Right", "Wrong", "Flat: not counted" or "No prices: not counted", and the XP it
+  earned, with what came from going against the crowd or from a run of right calls; any others are
+  counted in a sentence. Under them: the XP of all of them, how many were right, the level bar
+  filling from the XP before them to the XP now ("Level up!" when they reached a new one; the
+  separate notice then stays quiet), and the place on the lifetime XP board, with "Up N places
+  since <day>" when it is better than before the day of the first deciding close (from the dated
+  `xp_ledger`, both times ranked the same way). A place lost is not pointed out, only the place now
+  is given. When nothing was earned: "No extra XP this time." It plays once in order (each line
+  drawn, then its verdict, then the XP), about three seconds in CSS alone; reduced motion shows it
+  all at once. Three seconds on a visible page, or "Got it", counts as seen
+  (`app_users.results_seen_at`, migration 0030, so on every device), but the card stays until the
+  player leaves or closes it, even when the page refreshes under it. Existing players started from the day of
+  the migration and new accounts start from the day they join. "See all your calls" leads to the
+  list on `/leaderboard`. The card reports past closes only: no forecast, no advice.
 - **Leaderboard** (`/leaderboard`, public, in the header and the sitemap): a 1 week / 90 days
   switch (`?h=90`); each horizon has two top-50 tables, most right guesses (ties: better accuracy)
   and best accuracy (right / (right + wrong), at least `LEADERBOARD_MIN_VOTES` (default 10) scored
@@ -916,10 +936,10 @@ Registered users call the stock of the day twice: will it close higher or lower 
   limited to members, with every member's whole voting record counted, and a header with the
   board's name, owner and member count. Anyone else gets 404 for `?b=`. Private boards are
   noindex.
-- **Data** (migrations 0015 to 0019): `pick_votes (user_id, pick_date, horizon_days, direction,
+- **Data** (migrations 0015 to 0019, and 0030): `pick_votes (user_id, pick_date, horizon_days, direction,
   created_at)`, written by `web_app`; `pick_results (pick_date, horizon_days, ...)`, `xp_events
   (user_id, kind, pick_date, horizon_days, xp)` and `player_stats`, written by the jobs and read by
-  `web_app`; the `player_xp` and `xp_ledger` views; `app_users.nickname` and `player_no`; `private_boards (owner_id unique, name, join_code)`,
+  `web_app`; the `player_xp` and `xp_ledger` views; `app_users.nickname`, `player_no` and `results_seen_at`; `private_boards (owner_id unique, name, join_code)`,
   `private_board_members` and `private_board_invites`, written by `web_app`. `/privacy` and
   `/terms` describe the votes, the public names, private leaderboards and the rules.
 
