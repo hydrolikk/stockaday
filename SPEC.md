@@ -80,7 +80,7 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
   - Backfill: within the run's time budget (`--max-minutes`, default 120, nightly part included), walk back one 31-day window at a time towards one year before today. Featured stocks (today's or a later pick) first, then the least backfilled.
   - De-duplication is per stock and session day: the same URL, or the same normalized headline (case, accents, punctuation and spacing ignored), is stored once. The cap keeps the 5 **earliest-published** articles of each session day.
   - Articles placed provisionally after the latest stored session are placed again once that session's prices arrive (as for filings).
-  - A volume spike (§6.3 metric 5) is explained by a filing or a headline on t or t−1.
+  - A volume spike (§6.3 metric 5) counts as having nearby news with a filing or a headline on t or t−1.
 - **Alternatives considered:**
 
 | Source | History | Free limits | Verdict |
@@ -290,6 +290,7 @@ stock_of_the_day (
 stock_summaries (                              -- M10, §6.5
   security_id integer REFERENCES securities, written_on date,   -- UTC date; PK (both)
   as_of_session date,                           -- the last price session it knew
+  tagline text,                                 -- one short line; null before migration 0031
   business text, recent text,                   -- the two paragraphs
   model text, inputs jsonb,                     -- what it was written from (headline ids, 10-K)
   input_tokens integer, output_tokens integer, created_at timestamptz
@@ -446,6 +447,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
    - Name, ticker, sector, last close and 1-day change.
    - A "Delisted on …" banner when the stock is inactive.
    - An "as of" session date.
+   - Under them, above the vote, one line on what the company does (`web/lib/intro.ts`): the summary's `tagline` (§6.5) or, for a summary without one, the start of its `business`, at most 110 characters. "Read more" jumps to "At a glance" and a small label says "AI-written" ("Demo text" on the demo). No summary, no line.
+   - **`SectionMenu`**, under the header and the vote: Chart, Analytics, Financials, Risk, Peers, Insiders, News (without the sections the stock lacks), a thin row that stays at the top of the screen while the page scrolls and underlines the section being read. It scrolls sideways on phones like the header's tabs (`useStrip.ts`). The links are plain anchors. Where the page has the vote box, a button at the row's end appears once the box has scrolled away: "Back to vote", or "Your calls" when both are cast.
 3. **`PriceChart`:**
    - A line chart of split-adjusted close.
    - Ranges: 1M, 3M, 6M, YTD, 1Y, 5Y (daily) and Max (weekly: `weekly_prices` plus daily data rolled up to weeks in SQL). On wide screens they sit above the chart; on phones they form one full-width row under it, and the legend says "Spike" for "Volume spike".
@@ -478,6 +481,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 7. **`Correlations`** ("Stocks that move alike", metric 7, §6.3), below the analytics section: two rows, "All daily moves" and "With the market taken out", each with "Moves most like <ticker>" and "Moves most against <ticker>" side by side (stacked on phones). Each list has up to 10 stocks: ticker linking to its page, company name, a bar for |ρ| and ρ. When every stock in an "against" list has ρ ≥ 0, a line says so ("No stock moved against KO: these are the least related").
 8. **`InsiderTrades`** ("Insider trades", §6.8), for every reader: one sentence on the last 12 months' open-market purchases and sales by insiders, then a table (date, insider and role, Bought/Sold with "Planned" and "After option exercise" tags, shares, price, value, a link to the Form 4 on EDGAR), 8 rows then "Show more (N)". Foreign filers and stocks without a CIK get one line instead.
 9. **`EventLinks`:** every event that can appear on the chart, newest first.
+   - Filings and headlines about the company come first. Finnhub also lists headlines about rivals, market reports and round-ups for a ticker: those that do not name the company, or are a list or a market report naming it among others (`aboutCompany` in `web/lib/relevance.ts`), are folded under a last row, "Related coverage (N)". No filters. The chart's red dots still show every headline.
    - Events are grouped by calendar year, each under a header with its count that folds and unfolds it. The newest year is open; the years after it open too while fewer than 15 rows show (early January). Older years start folded.
    - A year shows its first 15 rows, then a "Show more (N)" link that reveals the rest of that year.
    - Each row shows date, type (News or the form name), title, source and link.
@@ -722,18 +726,22 @@ Registered users call the stock of the day twice: will it close higher or lower 
   ("Will KO close above or below $94.18, its close on 11 Dec 2026?", the stock's last close before
   the pick date) and a status pill with the time left to vote ("Closes in 5 h 12 min", counting
   down to midnight UTC from the server's clock; "Voting closed" after it). Under them a panel per
-  horizon ("In 1 week", "In 90 days"), two equal columns on wide screens and one above the other
-  on phones, each with its scoring date ("…, in 6 days"), the XP on offer ("+10 XP · +25 if right")
-  and big Up / Down buttons. A vote goes through the server action
+  horizon ("1-week call", "90-day call"), two equal columns on wide screens and one above the other
+  on phones, each with the two closes it compares ("From the close on 21 Dec 2026 to the close on
+  28 Dec 2026."), "Why this date?", which opens one sentence on how the date is found (the 7 or 90
+  days run from the last close before the pick day; a weekend or holiday takes the close before
+  it), the XP on offer ("+10 XP · +25 if right") and big Up / Down buttons. A vote goes through the server action
   `voteOnToday(pickDate, horizon, direction)` (`web/app/voteActions.ts`), which checks the viewer,
   the rate limit, the horizon and today's date again, and refuses a pick date that is not today's:
   a page left open past midnight says voting has closed rather than vote on a pick it never showed
   (its buttons turn off when the countdown ends). After a vote its panel shows a check mark (about
   one second), then the call ("You said Up"), the XP earned (+10), the crowd's split for that
   horizon as a green and red bar with the percentages, the number of votes (robots included) and a
-  "You" marker on the player's side (shown only after voting), when it is scored and the XP a right
-  call adds. With both votes cast the box is "Your calls on KO", the two panels and a Leaderboard
-  link, also on load. Reduced motion: no animation.
+  "You" marker on the player's side (shown only after voting), the two closes and the XP a right
+  call adds. With both votes cast the box is "Your calls on KO", the two panels and "View my calls"
+  (the list on `/leaderboard`), also on load. A signed-in player's level is one thin line at the
+  foot: "Lv n", the title (not on phones), a progress bar, the XP to the next level and the current
+  streak of days, linked to `/account`. Reduced motion: no animation.
 - **Scoring** (`python -m jobs.votes`, nightly after `pick`), per pick and horizon H: start = the
   last session before the pick date (the latest close when voting opens); end = the last session
   on or before start + H days. Outcome `up` or `down` from the two split-adjusted closes; `flat`
@@ -746,7 +754,7 @@ Registered users call the stock of the day twice: will it close higher or lower 
 - **Results reveal** (`web/components/ResultsReveal.tsx`; data `web/lib/reveal.ts`, rules
   `web/lib/revealRules.ts`). A signed-in player's calls scored since the last ones they were shown
   open the homepage, above the day's stock: "Your results are in". The latest three calls (by the
-  close that decided them) each show the stock, the pick day, the call, the closes from the one
+  close that decided them) each show the stock, the pick day, the call ("Your 1-week call: Up"), the closes from the one
   before the pick to the deciding one as a line (a dashed line marks where it started), the change
   and both closes, "Right", "Wrong", "Flat: not counted" or "No prices: not counted", and the XP it
   earned, with what came from going against the crowd or from a run of right calls; any others are
@@ -1085,6 +1093,7 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
 - Beta, using the last 252 sessions where both the stock and the index have returns:
   - `β = cov(r, r^M) / var(r^M)`
   - Also show correlation `ρ` and `R² = ρ²`: the share of the stock's daily moves explained by the market.
+- The two are said apart, as a stock can have a low beta and still swing more than the market. Volatility: "this stock's price swung more than the S&P 500: its volatility was 2.5× the index's" (0.9 to 1.1× is "about as much"). Beta is only sensitivity: "It was less sensitive than average to market moves: when the S&P 500 moved 1%, it tended to move about 0.53% the same way" (below 0.8 less, 0.8 to 1.2 about as, above 1.2 more; under 0.05 either way "barely reacted"; negative "tended to move against the market"). Never "moved less than the market" from beta.
 - Note on `/about`: daily-return beta, 1 year, against the price index. Published betas from other providers often use 5 years of monthly returns, so values differ.
 
 **3. Year-to-date return vs sector**
@@ -1116,10 +1125,10 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
   - Requires at least 40 prior sessions.
   - Log volume is used because volume is heavily skewed.
 - A **spike** is a session with `z_t ≥ 3`.
-- A spike is **explained** if a news or filing event is placed on session t or t−1.
+- A spike has **nearby news or filings** if an event is placed on session t or t−1 (`explained` in the stored data). Being close in time does not make it the cause, so the page never says a spike is explained.
 - Shown:
   - Number of spikes
-  - Share explained
+  - "Spikes with nearby news or filings", as a count ("6 of 6"), with the time window under it
   - A list of spike days with their events: the most telling one, the others behind "See more (n)"
 
   `web/lib/relevance.ts` ranks a spike's events by fixed rules on their titles, when the page
@@ -1277,7 +1286,7 @@ The table gives each item's main tags. `jobs/financials/concepts.py` is the auth
 **Leverage comparison**
 - Return without debt = `(net_income + interest_expense × (1 − τ)) / (equity + debt)`, with the tax rate `τ = income_tax / pretax_income`.
 - If `pretax_income ≤ 0`, or `τ` falls outside [0, 1], τ is the 21% US federal statutory rate, flagged in the tooltip.
-- Shown per fiscal year beside ROE. When ROE is the higher of the two, debt raised the return to shareholders that year; when it is lower, debt reduced it.
+- Shown per fiscal year beside ROE, as an estimate for that year: "Actual ROE" and "Estimated ROE without debt". It assumes shareholders' money in place of the debt and the interest saved after tax, all else equal; the card says so. When ROE is the higher of the two, borrowing raised the return to shareholders that year; when it is lower, it reduced it.
 
 **Status of each value,** applied in order:
 1. Foreign filer → the whole subsection "n/a".
@@ -1309,7 +1318,7 @@ The table gives each item's main tags. `jobs/financials/concepts.py` is the auth
   - Money: compact (`$312.4B`).
 - **Help:** each ratio name has a tooltip with its formula and links to `/about#ratios`.
 - **DuPont card:** per year, the three factors and ROE, as a small chart.
-- **Leverage card:** ROE and return without debt as paired bars per year.
+- **Leverage card:** "Actual ROE" and "Estimated ROE without debt" as paired bars per year, with one sentence on the latest year and the assumptions under the chart.
 - **"Show the numbers":** an expandable statement table with each concept for each period. Each value links to its filing on sec.gov and names its XBRL tag, so anyone can check a ratio against the 10-K.
 - **Phones:** the table scrolls sideways, with the ratio-name column fixed. It opens on the most recent columns.
 
@@ -1325,7 +1334,7 @@ The table gives each item's main tags. `jobs/financials/concepts.py` is the auth
 
 ### 6.5 Company summary (M10)
 
-Two short paragraphs on the stock page (§5.3), written by Claude for the stock of the day by the `summary` step (§4). One request per pick, about $0.06 with Claude Opus 5.5 (about $2 a month).
+One line and two short paragraphs on the stock page (§5.3), written by Claude for the stock of the day by the `summary` step (§4). One request per pick, about $0.06 with Claude Opus 5.5 (about $2 a month).
 
 **Inputs** (all from our database, plus one SEC document; `jobs/summary/inputs.py`):
 - Name, ticker, sector and the SEC's SIC description; the foreign-filer flag.
@@ -1334,8 +1343,9 @@ Two short paragraphs on the stock page (§5.3), written by Claude for the stock 
 - SEC filings of the last 120 days (titles, no amendments, at most 20) and headlines of the last 90 days (date, source, headline; at most 60). Headlines only: never article text (§1).
 - The business section of the latest annual report: "Item 1. Business" of a 10-K, or "Item 4. Information on the Company" of a 20-F. It is fetched from sec.gov through the shared SEC client, converted to text (hidden inline-XBRL text dropped), and cut to 12,000 characters at a line end. The table of contents also names the item, so the longest stretch from the item's heading to the next item's heading is taken. A 40-F, or a document where the section is not found, gives no business text; the summary is still written, from the name and industry.
 
-**Request** (`jobs/summary/service.py`): model `claude-opus-5-5`, effort `medium`, a JSON schema with two strings (`business`, `recent`), and the server-side fallback for policy declines. The system prompt asks for:
+**Request** (`jobs/summary/service.py`): model `claude-opus-5-5`, effort `medium`, a JSON schema with three fields (`tagline`, `business`, `recent`), and the server-side fallback for policy declines. The system prompt asks for:
 - Brevity first: many readers are on a phone.
+- `tagline`: what the company does in one line of at most 12 words, starting with a verb and without its name, a judgement or a number. Over 110 characters, or empty, it is stored as null and the page shows the start of `business`; it is never an error.
 - `business`: one or two sentences, at most 40 words, on products or services and customers or markets.
 - `recent`: an array of two or three points, most important first, each one sentence of at most 30 words. The first compares the stock with its sector and the S&P 500 over the most telling period; the others name the main drivers from the filings and headlines given, with when they happened. Stored one point per line; extra points are dropped, and an empty field is an error.
 - Rules: use only the facts given; attribute what headlines say and claim nothing beyond them; say so when the data does not explain a move; at most two numbers per point, none beyond those given; no advice, recommendations, targets or forecasts; plain text.
@@ -1364,7 +1374,7 @@ A section on the stock page, after the analytics, for members only. Free visitor
   - **Earnings quality:** Beneish M (1999), eight indices; DEPI, SGAI and GMI are 1 when not reported. Flagged above −1.78, shown as "worth a closer look", never as a finding.
   - **Bad days:** over the last 756 sessions (at least 250): historical VaR and CVaR at 95%, the worst day, downside deviation, and the regime (σ of the last 63 sessions over σ of the last 252: calm below 0.8, stressed above 1.25).
   - **Today's volatility** (`jobs/scores/dynamics.py`): GARCH(1,1) (Bollerslev 1986) on the demeaned daily log returns of the last 756 sessions (at least 500), variance targeting, α and β by maximum likelihood on a grid refined three times. Shown in the Bad days card: √(252 h) for the next day against the long-run level, and the half-life ln 0.5 / ln(α + β).
-  - **Market sensitivity over time:** a Kalman filter on r = α + βₜ rᴹ + ε with βₜ a random walk; α and var(ε) from the 3-year regression, β₀ from the first 126 sessions, the random walk's variance by maximum likelihood over 21 log-spaced values. Filtered (no look-ahead), one point every 5 sessions with its standard deviation; the 3-year regression beta and the past year's range beside it.
+  - **Market sensitivity over time:** a Kalman filter on r = α + βₜ rᴹ + ε with βₜ a random walk; α and var(ε) from the 3-year regression, β₀ from the first 126 sessions, the random walk's variance by maximum likelihood over 21 log-spaced values. Filtered (no look-ahead), one point every 5 sessions with its standard deviation; the 3-year regression beta and the past year's range beside it. Said as sensitivity, like metric 2 ("when the S&P 500 moved 1%, the stock tended to move about 0.20% the same way"), and the likely range may go below 0.
   - **Daily moves:** bins of a round width (0.1%, 0.2%, 0.25%, 0.5%, 1%, …: the one nearest a fifth of a standard deviation) that meet at 0, out to 4 SD each way (the end bins take the rest), the normal curve's expected count per bin, skew, excess kurtosis, days beyond 3 SD against the normal's 0.27%, and the 3 worst and best days.
   - **Factor profile:** percentiles among the stocks with data. Value: earnings, sales, book and FCF over market cap. Quality: gross profit / assets (not for financials), ROA, (CFO − net income) / assets, lower debt / assets. Momentum: total return from 252 to 21 sessions ago. Low volatility: lower 1-year σ. A factor is the mean of its parts' percentiles (at least 2), ranked again.
   - **Reverse DCF:** the yearly FCF growth over 10 years, then 2.5% forever, that makes the DCF equal the enterprise value. FCF = CFO − capex (TTM, else FY0); EV = market cap + debt − cash − short-term investments; discount rate 4.3% + β × 5% (β held in [0.5, 2], 1 if unknown). Solved by bisection in [−50%, +100%]. Not for financials, nor when FCF or EV is not positive.

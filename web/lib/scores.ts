@@ -327,11 +327,14 @@ export function garchSentence(g: GarchFit | undefined): string | null {
 
 export function betaSentence(b: BetaPath): string | null {
   if (b.status !== "ok") return null;
-  const lo = Math.max(0, b.now - 1.96 * b.now_sd), hi = b.now + 1.96 * b.now_sd;
-  return `Lately the stock has moved about ${b.now.toFixed(2)}× as much as the S&P 500 (likely `
-    + `between ${lo.toFixed(2)} and ${hi.toFixed(2)}). Over the past year this beta ranged from `
-    + `${b.low_1y.toFixed(2)} to ${b.high_1y.toFixed(2)}; one regression over the 3 years gives `
-    + `${b.ols.toFixed(2)}.`;
+  const beta = (v: number) => v.toFixed(2).replace("-", "−");
+  const lo = b.now - 1.96 * b.now_sd, hi = b.now + 1.96 * b.now_sd;
+  const with1 = Math.abs(b.now) < 0.05 ? "the stock barely reacted"
+    : `the stock tended to move about ${Math.abs(b.now).toFixed(2)}% the ${b.now < 0 ? "other" : "same"} way`;
+  return `Lately, when the S&P 500 moved 1%, ${with1} (a beta of ${beta(b.now)}, likely `
+    + `between ${beta(lo)} and ${beta(hi)}). Over the past year its beta ranged from `
+    + `${beta(b.low_1y)} to ${beta(b.high_1y)}; one regression over the 3 years gives `
+    + `${beta(b.ols)}.`;
 }
 
 export function movesSentence(m: Moves): string | null {

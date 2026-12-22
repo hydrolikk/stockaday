@@ -63,7 +63,7 @@ function lastSessionBefore(d: string): string {
 export const HORIZONS = [7, 90] as const;
 export type Horizon = (typeof HORIZONS)[number];
 export const HORIZON_LABEL: Record<Horizon, string> = { 7: "1 week", 90: "90 days" };
-export const HORIZON_ADJECTIVE: Record<Horizon, string> = { 7: "1-week", 90: "90-day" };
+export const HORIZON_ADJECTIVE: Record<Horizon, string> = { 7: "1-week", 90: "90-day" }; // "1-week call"
 
 export function isHorizon(v: unknown): v is Horizon {
   return HORIZONS.includes(v as Horizon);
@@ -92,10 +92,17 @@ export function formatTimeLeft(ms: number): string | null {
   return h ? `${h} h ${min % 60} min` : `${min} min`;
 }
 
-/** When a vote cast on `pickDate` is scored, said from that day: "today", "tomorrow", "in 6 days". */
-export function scoredIn(pickDate: string, scoredAfter: string): string {
-  const days = Math.round((Date.parse(scoredAfter) - Date.parse(pickDate)) / 86_400_000);
-  return days <= 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+/**
+ * Why a call is scored on `end`, for the vote box's "Why this date?": the days run from the starting
+ * close, not from the vote, and a day without trading falls back to the close before it.
+ */
+export function whyScoredOn(start: string, end: string, days: Horizon, format: (d: string) => string): string {
+  const lead = `The ${days} days run from the last close before the pick day, ${format(start)}`;
+  const target = addDays(start, days);
+  if (target === end) return `${lead}, so they end on ${format(end)}.`;
+  const day = new Date(`${target}T00:00:00Z`).getUTCDay();
+  const what = day === 6 ? "a Saturday" : day === 0 ? "a Sunday" : "a day the market is closed";
+  return `${lead}, and end on ${format(target)}, ${what}. The last close before it counts: ${format(end)}.`;
 }
 
 /** The crowd's split for the bar: whole percentages that add up to 100 (null with no votes). */

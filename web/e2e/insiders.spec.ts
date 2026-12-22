@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { NO_SECTION_MENU, login } from "./helpers";
 
 // Insider trades (SPEC §6.8): outside the members-only section, so visitors see it on the
 // pick. KO's Form 4 rows and names are fake (seed.sql).
@@ -27,7 +27,7 @@ test.describe("insider trades", () => {
     await expect(section.getByRole("link", { name: "How is this compiled?" }))
       .toHaveAttribute("href", "/about#insiders");
     await section.scrollIntoViewIfNeeded();
-    await section.screenshot({ path: `e2e/screenshots/insiders-${info.project.name}.png` });
+    await section.screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/insiders-${info.project.name}.png` });
   });
 
   test("a company with no reported trades says so; a foreign filer explains why", async ({ page }) => {

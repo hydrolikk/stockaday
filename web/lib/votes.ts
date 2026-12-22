@@ -29,6 +29,7 @@ export interface HorizonVote {
   myVote: Direction | null;
   up: number;
   down: number;
+  startsFrom: string;         // the session whose close it is compared with
   scoredAfter: string;        // the session whose close decides it
 }
 
@@ -38,6 +39,7 @@ export interface VoteState {
   asOf: number;               // the server's clock when read (ms), where the box's countdown starts
   votes: HorizonVote[];       // in HORIZONS order
   xp: number | null;          // the viewer's total XP (null for visitors)
+  streak: number | null;      // days in a row with a vote, today's included (null for visitors)
 }
 
 export async function voteState(userId: string | null, pickDate: string): Promise<VoteState> {
@@ -52,16 +54,20 @@ export async function voteState(userId: string | null, pickDate: string): Promis
         SELECT horizon_days, direction FROM pick_votes
         WHERE user_id = ${userId} AND pick_date = ${pickDate}`
     : [];
-  const xp = userId ? await playerXp(userId) : null;
+  const [xp, streaks] = userId
+    ? await Promise.all([playerXp(userId), playerStreaks(userId, pickDate)]) : [null, null];
   const count = (h: Horizon, d: Direction) =>
     counts.find((c) => c.horizon_days === h && c.direction === d)?.n ?? 0;
   return {
     pickDate, open: pick.open, asOf: Date.now(),
-    votes: HORIZONS.map((h) => ({
-      horizon: h, myVote: mine.find((m) => m.horizon_days === h)?.direction ?? null,
-      up: count(h, "up"), down: count(h, "down"), scoredAfter: voteWindow(pickDate, null, h).end,
-    })),
-    xp,
+    votes: HORIZONS.map((h) => {
+      const { start, end } = voteWindow(pickDate, null, h);
+      return {
+        horizon: h, myVote: mine.find((m) => m.horizon_days === h)?.direction ?? null,
+        up: count(h, "up"), down: count(h, "down"), startsFrom: start, scoredAfter: end,
+      };
+    }),
+    xp, streak: streaks?.daily ?? null,
   };
 }
 

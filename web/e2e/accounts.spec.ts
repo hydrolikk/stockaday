@@ -1,16 +1,9 @@
 import { type Page, expect, test } from "@playwright/test";
 import { ADMIN_EMAIL, PLAN_PRICE_LABEL } from "./env";
-import { login, signInAs } from "./helpers";
+import { login, openTodaysStock, signInAs } from "./helpers";
 
 // M13: accounts and paid access (SPEC §5.6), on the fake sign-in and fake Stripe. Each project
 // uses its own new accounts, so the desktop and phone runs never share one.
-
-async function todaysTicker(page: Page): Promise<string> {
-  await page.goto("/");
-  const t = await page.getByTestId("pick-banner").getAttribute("data-ticker");
-  expect(t).toBeTruthy();
-  return t!;
-}
 
 /** The header's links sit on the logo's line and nothing spills sideways, down to a 320 px phone. */
 async function headerFitsOneLine(page: Page) {
@@ -52,13 +45,12 @@ test.describe("M13: free visitors", () => {
     await expect(header.getByRole("link", { name: "Archive" })).toHaveCount(0);
     await expect(page.getByRole("combobox")).toHaveCount(0);
 
-    const today = await todaysTicker(page);
-    await page.goto(`/stock/${today}`);
+    await openTodaysStock(page);
     await expect(page.getByTestId("paywall")).toHaveCount(0);
     await expect(page.getByTestId("price-chart")).toBeVisible();
 
-    const other = today === "KO" ? "BRK.B" : "KO";
-    await page.goto(`/stock/${other}`);
+    // Never today's in the tests: featured in the last year, and none of them picks it.
+    await page.goto("/stock/BRK.B");
     await expect(page.getByTestId("paywall")).toBeVisible();
     await expect(page.getByTestId("price-chart")).toHaveCount(0);
     await expect(page.getByText(`${PLAN_PRICE_LABEL}, cancel any time.`)).toBeVisible();

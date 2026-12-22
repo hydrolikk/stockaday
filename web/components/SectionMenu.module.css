@@ -1,0 +1,30 @@
+/* The stock page's section menu (SPEC §5.3). It fills the screen's width with the page's own colour,
+   without widening the page: the shadow paints the sides, and the clip keeps it to the menu's height. */
+.menu {
+  position: sticky; top: 0; z-index: 15; display: flex; align-items: center; gap: 12px; margin: 20px 0 0;
+  background: var(--surface-0); box-shadow: 0 0 0 100vmax var(--surface-0); clip-path: inset(0 -100vmax);
+  border-bottom: 1px solid var(--border);
+}
+/* The line above the chart's title is the menu's own. */
+.menu + :global(.open-section) { margin-top: 0; border-top: 0; }
+.sections { composes: strip from "./strip.module.css"; flex: 1 1 auto; min-width: 0; gap: 22px; }
+.link {
+  position: relative; flex: none; padding: 11px 1px 12px; font-size: 0.9rem; font-weight: 600; white-space: nowrap;
+  color: var(--text-secondary); text-decoration: none;
+}
+.link:hover { color: var(--text-primary); text-decoration: none; }
+.link[data-marked] { color: var(--text-primary); }
+.link[data-marked]::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--text-primary);
+}
+.link:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 4px; }
+.vote {
+  composes: btn from global;
+  flex: none; padding: 5px 12px; border-radius: var(--radius-control); border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-primary); font-size: 0.85rem; font-weight: 700;
+  white-space: nowrap; text-decoration: none; animation: in 180ms ease-out;
+}
+.vote:focus-visible { outline-offset: -2px; }
+@keyframes in { from { opacity: 0; transform: translateX(8px); } }
+@media (max-width: 640px) { .sections { gap: 20px; } }
+@media (prefers-reduced-motion: reduce) { .vote { animation: none; } }

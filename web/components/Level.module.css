@@ -6,6 +6,17 @@
 }
 .badgeTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* The vote box's one line: level, progress and streak. */
+.line {
+  display: flex; align-items: center; gap: 6px 10px; min-height: 32px; margin: -2px 0 -8px; padding-top: 10px;
+  border-top: 1px solid var(--border); font-size: 0.82rem; color: var(--text-secondary); text-decoration: none;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.line:hover .lineTitle, .line:hover .lineText { text-decoration: underline; }
+.lineTitle { font-weight: 700; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; }
+.lineBar { flex: 1 1 40px; min-width: 32px; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.lineBar span { display: block; height: 100%; border-radius: inherit; background: var(--series-1); transition: width 600ms ease; }
+@media (max-width: 640px) { .lineTitle { display: none; } .line { gap: 6px 8px; font-size: 0.8rem; } }
 
 /* The player's level card. */
 .card { display: grid; gap: 10px; }

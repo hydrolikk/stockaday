@@ -217,13 +217,14 @@ INSERT INTO financial_statements (cik, period_kind, period_start, period_end, fi
 -- (before the close: plotted that day). 16 Sep 2026 has 5 (the daily cap). The 24 Nov one was
 -- published at 4:00 PM ET on 23 Nov (at the close: plotted the next session), just before the
 -- 8-K 5.02 filed at 4:35 PM: red and yellow on one day. None on 27/29 Oct (the M4 popover tests) or
--- around 15 Jun (the unexplained volume spike).
+-- around 15 Jun (the volume spike without news). The 4 more on 16 Sep don't name the company: they
+-- are "Related coverage" in the list.
 INSERT INTO news_articles (security_id, provider, provider_id, published_at, headline,
                            headline_key, source, url, session_date)
 SELECT 1, 'finnhub', 'e2e-' || n,
        CASE WHEN n = 11 THEN timestamptz '2026-11-23 21:00+00' ELSE d + time '14:00' AT TIME ZONE 'UTC' END,
-       format('Example headline %s about the beverage maker', n),
-       format('example headline %s about the beverage maker', n),
+       format('Example headline %s about the beverage maker Coca-Cola', n),
+       format('example headline %s about the beverage maker coca cola', n),
        (ARRAY['Example Wire', 'Daily Ledger', 'Market Notes'])[1 + n % 3],
        format('https://news.example.com/ko/%s', n), d
 FROM unnest(ARRAY['2025-12-15', '2026-01-20', '2026-02-18', '2026-03-18', '2026-04-20',
@@ -246,9 +247,10 @@ INSERT INTO stock_of_the_day (pick_date, security_id, method) VALUES
   ('2025-06-02', 3, 'random');
 
 -- A fake AI summary for KO (SPEC §6.5): made-up text, like the prices.
-INSERT INTO stock_summaries (security_id, written_on, as_of_session, business, recent, model,
+INSERT INTO stock_summaries (security_id, written_on, as_of_session, tagline, business, recent, model,
                              inputs, input_tokens, output_tokens) VALUES
   (1, '2026-12-11', '2026-12-10',
+   'Example line for the test site: sells drinks concentrates to bottlers worldwide.',
    'Example text for the test site. The company sells drinks concentrates to bottlers around'
    || ' the world, who sell the finished drinks to shops and restaurants.',
    'Example text for the test site. The stock rose 8% over the past month, more than its sector.'

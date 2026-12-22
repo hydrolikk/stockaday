@@ -130,8 +130,13 @@ export default function About() {
           <F>β = cov(r, rᴹ) / var(rᴹ),&nbsp;&nbsp; ρ = corr(r, rᴹ),&nbsp;&nbsp; R² = ρ²</F>
           <p>
             R² is the share of the stock&apos;s daily moves that the market explains. A beta of 1
-            means the stock moved, on average, as much as the index; below 1, less; below 0,
-            against it.
+            means the stock tended to move 1% when the index moved 1%; below 1, less than that; below
+            0, against it.
+          </p>
+          <p>
+            The two answer different questions. Volatility is how much the price swings, whatever
+            the reason; beta is only the part of those swings that goes with the market. A stock can
+            be far more volatile than the index and still have a low beta.
           </p>
           <p className={styles.note}>
             This is a daily-return beta over 1 year, against the price index. Published betas
@@ -185,8 +190,9 @@ export default function About() {
           <ul>
             <li>At least 40 earlier sessions with volume are needed.</li>
             <li>A <b>spike</b> is a session with zₜ ≥ 3.</li>
-            <li>A spike is <b>explained</b> when an SEC filing or a news headline is placed on
-              session t or t − 1.</li>
+            <li>A spike has <b>nearby news or filings</b> when an SEC filing or a news headline is
+              placed on session t or t − 1. That is a matter of dates only: it does not show that
+              the news caused the spike.</li>
           </ul>
           <p>Spikes stand out among the volume bars of the price chart, and are listed on the stock page
             with their filings and headlines. The one that says most about the move shows first, the
@@ -239,13 +245,14 @@ export default function About() {
           <F>ROE = net margin × asset turnover × financial leverage = (NI / Revenue) × (Revenue / Assets) × (Assets / Equity)</F>
           <p>With ending balances the product equals ROE exactly.</p>
           <h3>Leverage</h3>
-          <p>What the return on equity would be if the company had no debt, its interest paid to
-            shareholders instead:</p>
-          <F>return without debt = (NI + interest × (1 − τ)) / (equity + interest-bearing debt)</F>
+          <p>An estimate of what the same year&apos;s return on equity would have been if
+            shareholders had put up the money instead of lenders, so no interest was paid:</p>
+          <F>estimated ROE without debt = (NI + interest × (1 − τ)) / (equity + interest-bearing debt)</F>
           <p>
             τ is the effective tax rate, income tax / income before taxes, when that is between 0
-            and 100%; otherwise the 21% US federal rate. When ROE is above the return without
-            debt, borrowing raised the return to shareholders.
+            and 100%; otherwise the 21% US federal rate. When the actual ROE is above the
+            estimate, borrowing raised the return to shareholders. The estimate leaves everything
+            else as it was: the same business, the same profit before interest.
           </p>
           <h3>n/a and n/m</h3>
           <ul>

@@ -51,7 +51,7 @@ export function Correlations({ ticker, metrics, names }: {
 }) {
   if (!metrics) return null;
   return (
-    <section className="open-section" aria-labelledby="correlation-title" data-testid="correlations">
+    <section id="peers" className="open-section" aria-labelledby="correlation-title" data-testid="correlations">
       <h2 id="correlation-title" className="section-title">Stocks that move alike</h2>
       {metrics.status !== "ok" || !metrics.raw ? (
         <p className="muted" style={{ margin: 0 }} data-testid="correlations-na">

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { NO_SECTION_MENU, login } from "./helpers";
 
 // Metric 7: stocks that move alike, from the real analytics job on the seeded (fake) prices.
 test.describe("Metric 7: correlations", () => {
@@ -19,7 +19,7 @@ test.describe("Metric 7: correlations", () => {
     await expect(section.getByRole("link", { name: "How is this calculated?" }))
       .toHaveAttribute("href", "/about#correlation");
     await section.scrollIntoViewIfNeeded();
-    await section.screenshot({ path: `e2e/screenshots/m11-correlations-${info.project.name}.png` });
+    await section.screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/m11-correlations-${info.project.name}.png` });
   });
 
   test("share classes of one company are not compared", async ({ page }) => {

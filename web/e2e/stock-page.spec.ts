@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { MEMBER_EMAIL, SITE_PASSWORD } from "./env";
-import { dots, login, openDot, selectRange, signInAs } from "./helpers";
+import { NO_SECTION_MENU, dots, login, openDot, selectRange, signInAs } from "./helpers";
 
 test.describe("password gate", () => {
   for (const p of ["/", "/stock/KO", "/stock/NOPE", "/anything"]) {
@@ -228,7 +228,7 @@ test.describe("M4: filings and fundamentals", () => {
     await expect(more).toHaveText(`Show more (${total - 15})`);
 
     await y2026.scrollIntoViewIfNeeded();
-    await list.screenshot({ path: `e2e/screenshots/event-years-${info.project.name}.png`, animations: "disabled" });
+    await list.screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/event-years-${info.project.name}.png`, animations: "disabled" });
 
     await more.click();
     await expect(more).toHaveCount(0);

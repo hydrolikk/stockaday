@@ -16,7 +16,7 @@ export function InsiderTrades({ trades, cik, foreign }: {
   trades: InsiderTrade[]; cik: number | null; foreign: boolean;
 }) {
   return (
-    <section className="open-section" aria-labelledby="insiders-title" data-testid="insiders">
+    <section id="insiders" className="open-section" aria-labelledby="insiders-title" data-testid="insiders">
       <h2 id="insiders-title" className="section-title">Insider trades</h2>
       {cik == null || (foreign && trades.length === 0) ? (
         <p className="muted" style={{ margin: 0 }} data-testid="insiders-none">

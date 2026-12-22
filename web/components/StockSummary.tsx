@@ -9,7 +9,7 @@ import styles from "./StockSummary.module.css";
 export function StockSummary({ summary }: { summary: Summary }) {
   const points = summary.recent.split("\n").map((p) => p.trim()).filter(Boolean);
   return (
-    <section className="open-section" aria-labelledby="summary-title" data-testid="stock-summary">
+    <section id="at-a-glance" className="open-section" aria-labelledby="summary-title" data-testid="stock-summary">
       <h2 id="summary-title" className="section-title">At a glance</h2>
       <div className={styles.columns}>
         <div>

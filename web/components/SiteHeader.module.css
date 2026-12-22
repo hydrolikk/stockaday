@@ -50,16 +50,7 @@
 
 /* The tab strip: one row that scrolls sideways when it doesn't fit, without a scroll bar. */
 .tabs { border-top: 1px solid var(--border); }
-.scroller {
-  display: flex; gap: 28px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-.scroller::-webkit-scrollbar { display: none; }
-.scroller[data-fade="right"] { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
-.scroller[data-fade="left"] { mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
-.scroller[data-fade="both"] {
-  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
-}
+.scroller { composes: strip from "./strip.module.css"; gap: 28px; }
 .tab {
   position: relative; flex: none; padding: 12px 2px 13px; white-space: nowrap; font-size: 1rem;
   color: var(--text-secondary); text-decoration: none;

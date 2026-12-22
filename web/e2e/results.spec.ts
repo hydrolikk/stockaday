@@ -39,7 +39,7 @@ test.describe("results reveal", () => {
       await expect(call).toHaveCount(1);
       await expect(call).toHaveAttribute("data-verdict", "right");
       await expect(call).toContainText("BRK.B");
-      await expect(call).toContainText("You said Up in 1 week");
+      await expect(call).toContainText("Your 1-week call: Up");
       await expect(call).toContainText("+2.36%");
       await expect(call).toContainText(/\$[\d.,]+ to \$[\d.,]+/);
       await expect(call).not.toContainText("XP"); // said once, in the total under it
@@ -85,7 +85,7 @@ test.describe("results reveal", () => {
       await expect(calls.nth(1)).toContainText("META");
       await expect(calls.nth(1)).toContainText("−3.12%");
       await expect(calls.nth(1)).not.toContainText("XP");
-      await expect(calls.nth(2)).toContainText("in 90 days");
+      await expect(calls.nth(2)).toContainText("Your 90-day call");
       await expect(box.getByTestId("results-rest")).toHaveText("And one more: it was right.");
       await expect(box.getByTestId("results-xp")).toHaveText("+50 XP");
       await expect(box).toContainText("2 of 4 right");

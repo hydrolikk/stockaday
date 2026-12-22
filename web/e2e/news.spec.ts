@@ -53,6 +53,14 @@ test.describe("M7: news", () => {
     await expect(row).toContainText("News");
     await expect(row).toContainText("Daily Ledger");
     await expect(row.getByRole("link")).toHaveAttribute("target", "_blank");
+    // Headlines that don't name the company are folded under Related coverage, the last row.
+    const related = list.getByTestId("related-news");
+    await expect(related.locator("summary")).toHaveText("Related coverage (4)");
+    await expect(list.getByTestId("event-year").first()).not.toContainText("Analysts weigh in");
+    await expect(related.getByTestId("event-row").first()).toBeHidden();
+    await related.locator("summary").click();
+    await expect(related.getByTestId("event-row")).toHaveCount(4);
+    await expect(related.getByTestId("event-row").first()).toContainText("Analysts weigh in on the bottler, part 4");
     // Still newest first: the 8-K filed after the close on 23 Nov (placed 24 Nov) leads.
     await expect(list.getByTestId("event-row").first()).toContainText("Directors or officers change");
   });

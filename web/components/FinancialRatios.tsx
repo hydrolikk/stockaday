@@ -16,7 +16,7 @@ function Shell({ id, title, wide, children }: {
   id: string; title: string; wide?: boolean; children: React.ReactNode;
 }) {
   return (
-    <article className={`${base.card} ${wide ? base.wide : ""}`} aria-labelledby={`a-${id}`}
+    <article id={id} className={`${base.card} ${wide ? base.wide : ""}`} aria-labelledby={`a-${id}`}
       data-testid={`card-${id}`}>
       <h3 id={`a-${id}`} className={base.cardTitle}>{title}</h3>
       {children}
@@ -191,28 +191,27 @@ function Leverage({ rows }: { rows: RatiosSeries["leverage"] }) {
   let lead: string | null = null;
   if (last && last[2][1] === "ok" && last[3][1] === "ok") {
     const [roe, rwd] = [last[2][0]!, last[3][0]!];
-    const a = formatRatioValue(rwd, "pct");
-    const b = formatRatioValue(roe, "pct");
+    const actual = `In FY${last[1]} the return on equity (ROE) was ${formatRatioValue(roe, "pct")}.`;
     lead = Math.abs(roe - rwd) < 0.0005
-      ? `In FY${last[1]}, debt made almost no difference to the return on equity (${b}).`
-      : roe > rwd
-        ? `In FY${last[1]}, debt raised the return on equity from ${a} to ${b}.`
-        : `In FY${last[1]}, debt lowered the return on equity from ${a} to ${b}.`;
+      ? `${actual} We estimate it would have been about the same without debt.`
+      : `${actual} Without debt, we estimate it would have been ${formatRatioValue(rwd, "pct")}: `
+        + `borrowing ${roe > rwd ? "raised" : "lowered"} it.`;
   }
   const statutory = rows.some((r) => r[5]);
   return (
-    <Shell id="leverage" title="Leverage: return with and without debt">
+    <Shell id="leverage" title="Leverage: return on equity with and without debt">
       {lead && <p className={base.lead} data-testid="leverage-sentence">{lead}</p>}
       <LeverageChart rows={rows} />
       <p className={base.fine}>
-        Without debt = (net income + interest × (1 − tax rate)) / (equity + interest-bearing
-        debt). Tax rate = income tax / income before taxes
+        The estimate is for the same year. It assumes shareholders&rsquo; money in place of the debt, and
+        adds back the interest saved, after tax: (net income + interest × (1 − tax rate)) / (equity +
+        interest-bearing debt). Tax rate = income tax / income before taxes
         {statutory ? "; 21% (US federal) in years where that is not usable" : ""}.
       </p>
       <details className={base.table}>
         <summary>Data table</summary>
         <table className="num">
-          <thead><tr><th scope="col">Year</th><th scope="col">ROE</th><th scope="col">Without debt</th><th scope="col">Tax rate</th></tr></thead>
+          <thead><tr><th scope="col">Year</th><th scope="col">Actual ROE</th><th scope="col">Estimated without debt</th><th scope="col">Tax rate</th></tr></thead>
           <tbody>
             {[...rows].reverse().map((r) => (
               <tr key={r[0]}>

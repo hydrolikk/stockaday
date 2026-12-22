@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { namesCompany, rankEvents } from "@/lib/relevance";
+import { aboutCompany, namesCompany, rankEvents } from "@/lib/relevance";
 
 // Invented companies and headlines, in the shapes the news feed uses.
 const DAY = "2026-11-05";
@@ -80,5 +80,27 @@ describe("naming the company", () => {
     expect(names("Bank of America Corporation Common Stock", "BAC", "Bank of Japan holds rates")).toBe(false);
     expect(names("Visa Inc.", "V", "New visa rules worry airlines")).toBe(false);
     expect(names("Visa Inc.", "V", "Visa Wins A Court Case")).toBe(true);
+  });
+});
+
+describe("headlines about the company, apart from related coverage", () => {
+  const about = aboutCompany(ACME.securityName, ACME.ticker);
+
+  it("keeps the company's own news, comment on it included", () => {
+    for (const t of [
+      "Acme Animal Faces New Antitrust Fine", "Should You Buy Acme Animal Before Earnings?",
+      "Example Bank Downgrades Acme Animal to Neutral", "What Is Acme Animal (ACMX) Signaling With Its New Launch?",
+    ]) expect(about(t), t).toBe(true);
+  });
+
+  it("sets aside rivals, market reports and round-ups, even those that list it", () => {
+    for (const t of [
+      "Rivalco Unveils $600 Million Buyback",
+      "Veterinary Drugs Market Forecast to Grow from $32.5 Billion (2025) to $48.31 Billion by 2031, Profiling Rivalco, Acme Animal & 13 Other Key Players",
+      "Global Animal Antibiotics Market Report 2026 | Capitalize on $5.73 Billion with Acme Animal and Rivalco",
+      "The Example Analyst Blog Highlights Rivalco, Acme Animal and Thirdco",
+      "Rivalco, Acme Animal And Other Big Stocks Moving Lower On Thursday",
+      "Top 50 High-Quality Dividend Growth Stocks For December 2026",
+    ]) expect(about(t), t).toBe(false);
   });
 });

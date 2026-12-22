@@ -114,7 +114,7 @@ function Title() {
 /** What a visitor without a membership sees in place of the section (SPEC §6.7). */
 export function RiskOutlookLocked() {
   return (
-    <section className={`card section ${styles.locked}`} aria-labelledby="risk-title"
+    <section id="risk" className={`card section ${styles.locked}`} aria-labelledby="risk-title"
       data-testid="risk-locked">
       <Title />
       <ul className={styles.teaser}>
@@ -137,7 +137,7 @@ export function RiskOutlookLocked() {
 export function RiskOutlook({ scores, daily }: { scores: Scores | null; daily: Point[] }) {
   if (!scores) {
     return (
-      <section className="open-section" aria-labelledby="risk-title" data-testid="risk">
+      <section id="risk" className="open-section" aria-labelledby="risk-title" data-testid="risk">
         <Title />
         <p className="muted" style={{ margin: 0 }} data-testid="risk-missing">
           The risk and outlook scores are computed every Sunday and are not available for this
@@ -151,7 +151,7 @@ export function RiskOutlook({ scores, daily }: { scores: Scores | null; daily: P
   const g = s.garch, bp = s.beta_path, mv = s.moves;
   const cagr = t.status === "ok" ? t.cagr : null;
   return (
-    <section className="open-section" aria-labelledby="risk-title" data-testid="risk"
+    <section id="risk" className="open-section" aria-labelledby="risk-title" data-testid="risk"
       data-as-of={scores.asOf}>
       <Title />
       <p className={a.asOf}>
@@ -293,8 +293,9 @@ export function RiskOutlook({ scores, daily }: { scores: Scores | null; daily: P
               <p className={a.lead} data-testid="beta-path-sentence">{betaSentence(bp)}</p>
               <BetaChart b={bp} />
               <p className={a.fine}>
-                Beta 1 means the stock moved as much as the S&amp;P 500; 2, twice as much; 0.5,
-                half. Each point uses only the returns known on that date (a Kalman filter), so
+                Beta 1 means the stock tended to move 1% when the S&amp;P 500 did; 2, twice that; 0.5,
+                half. It says how closely the stock follows the market, not how much its price
+                swings: that is its volatility. Each point uses only the returns known on that date (a Kalman filter), so
                 the line shows how the stock&apos;s link to the market changed.
               </p>
             </>

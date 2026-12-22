@@ -1,22 +1,14 @@
-import { type Page, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { ADMIN_EMAIL } from "./env";
-import { fakeCovers, login } from "./helpers";
+import { fakeCovers, login, openTodaysStock } from "./helpers";
 
 // Sponsored cards (SPEC §5.13): fake tracking links from playwright.config.ts, never real ones.
-
-async function todaysTicker(page: Page): Promise<string> {
-  await page.goto("/");
-  const t = await page.getByTestId("pick-banner").getAttribute("data-ticker");
-  expect(t).toBeTruthy();
-  return t!;
-}
 
 test.describe("sponsored cards", () => {
   test("a visitor sees one card under the stock's news and one after an article", async ({ page }, info) => {
     await login(page, "/", { as: null });
     await expect(page.getByTestId("sponsor")).toHaveCount(1);
-    const ticker = await todaysTicker(page);
-    await page.goto(`/stock/${ticker}`);
+    const ticker = await openTodaysStock(page);
     const card = page.getByTestId("sponsor");
     await expect(card).toHaveCount(1);
     await expect(card).toHaveAttribute("data-sponsor", "seeking-alpha");

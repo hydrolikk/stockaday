@@ -119,7 +119,8 @@ describe("how the stock moves", () => {
   it("gives the beta with its likely range, never below 0", () => {
     const b = { status: "ok" as const, obs: 756, ols: 1.05, now: 0.2, now_sd: 0.15, low_1y: 0.1,
       high_1y: 0.9, points: [] };
-    expect(betaSentence(b)).toContain("about 0.20× as much as the S&P 500 (likely between 0.00 and 0.49)");
+    expect(betaSentence(b)).toContain("when the S&P 500 moved 1%, the stock tended to move about 0.20% the same way "
+      + "(a beta of 0.20, likely between −0.09 and 0.49)");
     expect(betaSentence(b)).toContain("one regression over the 3 years gives 1.05");
   });
   it("only calls tails fat when big days came at least twice as often", () => {

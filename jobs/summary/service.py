@@ -1,5 +1,5 @@
-"""The company summary (SPEC §6.5): two short paragraphs written by Claude for the stock of the
-day, "what the company does" and "what has moved the stock lately", from data we store.
+"""The company summary (SPEC §6.5), written by Claude for the stock of the day from data we store:
+one line on the company, "what it does" and "what has moved the stock lately".
 
 Runs after `analytics` in the nightly job, for tomorrow's pick (and today's, if the evening run
 missed it). One request per stock, so about one a day.
@@ -23,13 +23,18 @@ MODEL = "claude-opus-5-5"
 FRESH_DAYS = 3  # a summary written this recently is reused, not written again
 
 MAX_POINTS = 3
+MAX_TAGLINE = 110  # characters, about two rows on a phone; the website cuts at the same length
 
 SYSTEM = """\
 You write the short company summary on a stock-of-the-day website. It sits between the price \
 chart and the key statistics, and many readers are on a phone, so keep it brief. Readers are \
 curious individual investors; write plain English for them.
 
-Write two fields:
+Write three fields:
+- tagline: what the company does, in one line of at most 12 words, for a reader who has never \
+heard of it. It stands directly under the company's name, so leave the name out and start with \
+a verb, for example "Makes and sells soft drinks, juices and bottled water worldwide." No \
+judgement or slogan, no numbers.
 - business: one or two sentences, at most 40 words in all, on what the company does: its main \
 products or services and its customers or markets. Base it on the business section when one \
 is given; otherwise stay general and rely on the company name and industry.
@@ -52,10 +57,11 @@ say so plainly instead of guessing.
 SCHEMA = {
     "type": "object",
     "properties": {
+        "tagline": {"type": "string"},
         "business": {"type": "string"},
         "recent": {"type": "array", "items": {"type": "string"}},
     },
-    "required": ["business", "recent"],
+    "required": ["tagline", "business", "recent"],
     "additionalProperties": False,
 }
 
@@ -67,6 +73,7 @@ class Written:
     model: str
     input_tokens: int
     output_tokens: int
+    tagline: str | None = None  # None when the reply's was empty or too long for its place
 
 
 class Writer(Protocol):
@@ -225,12 +232,17 @@ class ClaudeWriter:
         recent = "\n".join(points[:MAX_POINTS])
         if not business or not recent:
             raise RuntimeError("the reply has an empty field")
+        # The page can do without the line (it shows the start of `business`): never an error.
+        tagline = " ".join(data["tagline"].split())
+        if len(tagline) > MAX_TAGLINE:
+            log.warning("tagline of %d characters left out", len(tagline))
         return Written(
             business=business,
             recent=recent,
             model=reply.model,
             input_tokens=reply.input_tokens,
             output_tokens=reply.output_tokens,
+            tagline=tagline if 0 < len(tagline) <= MAX_TAGLINE else None,
         )
 
 
@@ -303,11 +315,13 @@ def business_text(sec: TextSource, x: inputs.Inputs) -> str | None:
 def store(conn: psycopg.Connection[Any], x: inputs.Inputs, w: Written, today: date) -> None:
     conn.execute(
         "INSERT INTO stock_summaries (security_id, written_on, as_of_session, business, recent,"
-        " model, inputs, input_tokens, output_tokens) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
+        " model, inputs, input_tokens, output_tokens, tagline)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
         " ON CONFLICT (security_id, written_on) DO UPDATE SET as_of_session ="
         " EXCLUDED.as_of_session, business = EXCLUDED.business, recent = EXCLUDED.recent,"
         " model = EXCLUDED.model, inputs = EXCLUDED.inputs, input_tokens ="
-        " EXCLUDED.input_tokens, output_tokens = EXCLUDED.output_tokens, created_at = now()",
+        " EXCLUDED.input_tokens, output_tokens = EXCLUDED.output_tokens, tagline ="
+        " EXCLUDED.tagline, created_at = now()",
         (
             x.security_id,
             today,
@@ -318,6 +332,7 @@ def store(conn: psycopg.Connection[Any], x: inputs.Inputs, w: Written, today: da
             json.dumps(x.record()),
             w.input_tokens,
             w.output_tokens,
+            w.tagline,
         ),
     )
 

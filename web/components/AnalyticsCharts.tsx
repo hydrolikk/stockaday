@@ -404,7 +404,7 @@ export function SmallBars({ title, values, format, testId }: {
 
 const cellValue = (c: Cell): number | null => (c[1] === "ok" ? c[0] : null);
 
-/** ROE beside the return without debt, paired bars per fiscal year. */
+/** Actual ROE beside the estimate without debt, paired bars per fiscal year. */
 export function LeverageChart({ rows }: { rows: [string, number, Cell, Cell, number | null, boolean][] }) {
   const { ref, width } = useWidth();
   const [hover, setHover] = useState<number | null>(null);
@@ -426,7 +426,7 @@ export function LeverageChart({ rows }: { rows: [string, number, Cell, Cell, num
     <div ref={ref} className={styles.chartBox} data-testid="leverage-chart" data-bars={rows.length}>
       {width > 0 ? (
         <svg width={width} height={height} role="img"
-          aria-label="Return on equity beside the return the company would earn without debt, per fiscal year. Values are in the table below.">
+          aria-label="Actual return on equity beside our estimate of it without debt, per fiscal year. Values are in the table below.">
           <YAxis ticks={ticks} y={y} left={m.left} right={width - m.right} fmt={pct0} zero={0} />
           {rows.map((r, i) => {
             const roe = cellValue(r[2]);
@@ -446,13 +446,13 @@ export function LeverageChart({ rows }: { rows: [string, number, Cell, Cell, num
       {h && hover != null && (
         <Tooltip x={cx(hover)} y={m.top + 20} width={width}>
           <strong>FY{h[1]}</strong>
-          <span><i className={styles.keyBar} /> ROE <b className="num">{formatRatioValue(cellValue(h[2]), "pct")}</b></span>
-          <span><i className={styles.keyBar2} /> Without debt <b className="num">{formatRatioValue(cellValue(h[3]), "pct")}</b></span>
+          <span><i className={styles.keyBar} /> Actual ROE <b className="num">{formatRatioValue(cellValue(h[2]), "pct")}</b></span>
+          <span><i className={styles.keyBar2} /> Estimated without debt <b className="num">{formatRatioValue(cellValue(h[3]), "pct")}</b></span>
         </Tooltip>
       )}
       <p className={styles.legend}>
-        <span><i className={styles.keyBar} /> Return on equity</span>
-        <span><i className={styles.keyBar2} /> Return without debt</span>
+        <span><i className={styles.keyBar} /> Actual ROE</span>
+        <span><i className={styles.keyBar2} /> Estimated ROE without debt</span>
       </p>
     </div>
   );

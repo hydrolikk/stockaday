@@ -7,7 +7,7 @@ import {
   type Reveal, type RevealCall, SHOWN, VERDICT_TEXT, type Verdict, change, drawLine, levelChange, placesUp, tally,
   tallyText, tallyXp, verdict,
 } from "@/lib/revealRules";
-import { HORIZON_LABEL } from "@/lib/voteDates";
+import { HORIZON_ADJECTIVE } from "@/lib/voteDates";
 import { XP, formatXp } from "@/lib/xp";
 import { PageLink } from "./PageLink";
 import styles from "./ResultsReveal.module.css";
@@ -121,7 +121,7 @@ function Call({ c, i, premium, alone }: { c: RevealCall; i: number; premium: boo
           </span>{" "}
           <span className={styles.day}>{formatDate(c.pickDate)}</span>
         </p>
-        <p className={styles.said}>You said <strong>{word(c.direction)}</strong> in {HORIZON_LABEL[c.horizon]}</p>
+        <p className={styles.said}>Your {HORIZON_ADJECTIVE[c.horizon]} call: <strong>{word(c.direction)}</strong></p>
       </div>
       <Move path={c.path} />
       <div className={styles.move}>
