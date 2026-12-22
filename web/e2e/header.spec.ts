@@ -12,6 +12,7 @@ async function layout(page: Page) {
     return {
       // The header's own overflow: the page below may still be resizing its chart.
       overflow: header.scrollWidth - window.innerWidth,
+      bar: box(header.querySelector("[data-testid=header-row]")),
       logo: box(header.querySelector("[data-testid=logo]")),
       actions: box(header.querySelector("[data-testid=header-actions]")),
       strip: box(strip),
@@ -38,6 +39,10 @@ for (const who of [
       // The logo and the links share the bar; the tabs sit under it, inside the window.
       expect(Math.abs(middle(s.logo!) - middle(s.actions!)), `logo and links at ${width}px`).toBeLessThan(8);
       expect(s.actions!.x + s.actions!.width, `links inside at ${width}px`).toBeLessThanOrEqual(width);
+      expect(Math.abs(middle(s.logo!) - middle(s.bar!)), `logo centred at ${width}px`).toBeLessThanOrEqual(1);
+      // The logo fills the bar without making it taller, and stays on one line with the links.
+      expect(s.bar!.height, `the bar's height at ${width}px`).toBe(width > 640 ? 60 : 58);
+      expect(s.logo!.height, `the logo's height at ${width}px`).toBeGreaterThanOrEqual(width >= 384 ? 44 : 34);
       expect(s.strip!.y, `tabs under the bar at ${width}px`).toBeGreaterThanOrEqual(s.logo!.y + s.logo!.height);
       expect(s.strip!.x + s.strip!.width, `tabs inside at ${width}px`).toBeLessThanOrEqual(width);
       if ([1280, 760, 412, 360].includes(width)) {

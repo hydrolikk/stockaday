@@ -2,10 +2,12 @@
 
 /* The bar: the logo on the left; search, account links and the menu on the right. */
 .bar { display: flex; align-items: center; flex-wrap: wrap; min-height: 60px; gap: 8px 14px; }
-.brand { color: var(--text-primary); text-decoration: none; margin-right: auto; }
-.logo { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.mark { flex: none; width: 32px; height: 32px; filter: var(--logo-glow, none); }
-.name { font-size: 1.55rem; line-height: 1; padding-right: 0.08em; /* room for the italic dot */ }
+.brand { display: flex; /* no space for descenders under it, so it is centred */ color: var(--text-primary); text-decoration: none; margin-right: auto; }
+/* The logo fills most of the bar's height without making it taller. Under 384 px it shrinks with the
+   screen, so that a visitor's Register or "Unlock all" still fits beside it down to 320 px. */
+.logo { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.mark { flex: none; width: clamp(34px, 12.5vw - 4px, 44px); height: auto; aspect-ratio: 1; filter: var(--logo-glow, none); }
+.name { font-size: clamp(22px, 12.5vw - 18px, 30px); line-height: 1; padding-right: 0.08em; /* room for the italic dot */ }
 .actions { display: flex; align-items: center; gap: 4px 12px; white-space: nowrap; font-size: 0.95rem; }
 .actions a { color: var(--text-secondary); text-decoration: none; }
 .actions a:hover { color: var(--text-primary); text-decoration: underline; }
@@ -71,7 +73,6 @@
 }
 @media (max-width: 640px) {
   .bar { min-height: 58px; gap: 8px 10px; }
-  .name { font-size: 1.45rem; }
   .long { display: none; }
   .short { display: inline; }
   .tabs { font-size: 1.02rem; }
@@ -81,12 +82,9 @@
 @media (max-width: 480px) {
   .actions a.signIn { display: none; }
 }
-/* Narrow phones: a smaller wordmark, so the account links still fit beside it. */
+/* Narrow phones: tighter gaps, so the account links still fit beside the logo. */
 @media (max-width: 400px) {
   .bar { padding-left: 12px; padding-right: 12px; }
-  .mark { width: 28px; height: 28px; }
-  .logo { gap: 6px; }
-  .name { font-size: 1.25rem; }
   .actions { gap: 4px 8px; font-size: 0.9rem; }
   .auth { gap: 8px; }
   .actions a.signUp { padding: 6px 10px; }
