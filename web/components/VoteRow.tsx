@@ -15,7 +15,7 @@ export function VoteRow({ v, premium }: { v: MyVote; premium: boolean }) {
   return (
     <tr>
       <td>{formatDate(v.pickDate)}</td>
-      <td>{v.ticker && (premium ? <Link href={`/stock/${encodeURIComponent(v.ticker)}`}>{v.ticker}</Link> : v.ticker)}</td>
+      <td className="ticker-symbol">{v.ticker && (premium ? <Link href={`/stock/${encodeURIComponent(v.ticker)}`}>{v.ticker}</Link> : v.ticker)}</td>
       <td className={styles.nowrap}>{HORIZON_LABEL[v.horizon]}</td>
       <td className={styles.nowrap}>{v.direction === "up" ? "▲ Up" : "▼ Down"}</td>
       <td className={tone}>{result}</td>

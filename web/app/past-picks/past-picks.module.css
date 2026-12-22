@@ -9,7 +9,7 @@
 .right { text-align: right !important; }
 .date { white-space: nowrap; }
 .today { margin-left: 8px; font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; }
-.ticker { font-weight: 600; margin-right: 8px; }
+.ticker { font-family: var(--font-mono); font-weight: 600; margin-right: 8px; }
 .name { color: var(--text-secondary); }
 .badge { margin-left: 8px; font-size: 0.75rem; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; white-space: nowrap; }
 .since { display: block; font-size: 0.75rem; color: var(--text-muted); }

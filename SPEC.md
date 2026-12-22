@@ -487,8 +487,15 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - **Logo** ("candle sunrise"): red candlesticks rising toward a yellow sun on the horizon, next to the wordmark "stockaday." in heavy italic, the "a" between "stock" and "day" in the logo's red and the full stop in its yellow (`Logo` in `web/components/LogoMark.tsx`). It sits at the top left and links to today's stock (`/`). Page titles and text keep the name "Stock A Day". Its colours follow the theme (`--logo-red`, `--logo-yellow`; deeper on Light, with a soft glow on Miami). The browser-tab icon (`app/icon.svg`, `favicon.ico`) and the home-screen icon (`apple-icon.png`, on anthracite) use the same drawing.
 - **Header** (`web/components/SiteHeader.tsx`): a bar with the logo on the left and, on the right, the search box (members; on screens of 760 px or less a magnifier opens it on its own row under the bar), "Unlock every stock" (signed-in non-members; "Unlock all" on phones) or Register and Log in (visitors; at 480 px or less only Register, as Log in heads the menu), and a menu button. The menu opens a panel under the bar: Account, or Log in and Register; Admin (admins); Membership (non-members); About; and the colour themes. Escape, a click outside, a link or a new page closes it. Under the bar, the **tab strip** (`HeaderTabs.tsx`, rules in `web/lib/tabs.ts`): Today, Archive (`/past-picks`, members), Watchlist (members), Leaderboard (accounts on), Market, Blog and Lifestyle (not on the demo). It is one row that scrolls sideways when the tabs don't fit, never the page, fading at the edge that has more; the current page's tab is bold with a yellow bar under it and is scrolled into view. A tab is current on its page and the pages under it; player profiles are under Leaderboard; stock pages have none.
 - A clean, neutral layout with three colour themes, picked in the header's menu and kept in the browser (`localStorage`): **Dark** (the default for everyone), **Light**, and **Miami** (anthracite surfaces with neon red headings and price line and neon yellow links and accents, brighter cousins of midnight cherry #430107 and amber yellow #FECD00). Every text and chart colour keeps at least 4.5:1 contrast on its theme's surfaces.
+- **Fonts** (`web/app/layout.tsx`): Manrope for all text (body 500, headings 700, the company name
+  800) and Geist Mono 600 for ticker symbols shown as labels (stock header, search results, Archive,
+  Watchlist, correlations, a profile's votes); a ticker inside a sentence stays in Manrope. The
+  wordmark keeps the device's own heavy italic, as Manrope has no italic. Both fonts come from
+  `next/font`, which downloads them at build time and serves them from the site itself, so visitors
+  never contact Google; only the latin files are preloaded (about 48 KB in all).
 - Readable at a 360 px width.
-- Numbers use tabular figures (all digits equal width) and compact formatting ($312.4B, 12.3M).
+- Numbers use tabular figures (all digits equal width), in Manrope rather than a monospace font
+  (a monospace decimal point reads as a gap), and compact formatting ($312.4B, 12.3M).
 - Charts follow the `dataviz` skill conventions.
 
 ### 5.5 Public demo
