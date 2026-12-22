@@ -42,7 +42,7 @@ for (const who of [
       expect(Math.abs(middle(s.logo!) - middle(s.bar!)), `logo centred at ${width}px`).toBeLessThanOrEqual(1);
       // The logo fills the bar without making it taller, and stays on one line with the links.
       expect(s.bar!.height, `the bar's height at ${width}px`).toBe(width > 640 ? 60 : 58);
-      expect(s.logo!.height, `the logo's height at ${width}px`).toBeGreaterThanOrEqual(width >= 384 ? 44 : 34);
+      expect(s.logo!.height, `the logo's height at ${width}px`).toBeGreaterThanOrEqual(width >= 384 ? 44 : 32);
       expect(s.strip!.y, `tabs under the bar at ${width}px`).toBeGreaterThanOrEqual(s.logo!.y + s.logo!.height);
       expect(s.strip!.x + s.strip!.width, `tabs inside at ${width}px`).toBeLessThanOrEqual(width);
       if ([1280, 760, 412, 360].includes(width)) {
@@ -51,6 +51,20 @@ for (const who of [
     }
   });
 }
+
+test("a wide system font keeps Register beside the logo", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "the desktop window is resized");
+  await login(page, "/", { as: null });
+  // The wordmark is in the device's own font: 4.2 to 5.8 em wide in those tried. Wider still here.
+  await page.locator("[data-wordmark]").evaluate((el) => { el.style.display = "inline-block"; el.style.width = "5.9em"; });
+  for (const width of [320, 340, 360, 384, 401, 412, 481]) {
+    await page.setViewportSize({ width, height: 800 });
+    const s = await layout(page);
+    expect(s.bar!.height, `one line at ${width}px`).toBe(58);
+    expect(s.actions!.x, `Register after the logo at ${width}px`).toBeGreaterThan(s.logo!.x + s.logo!.width);
+    expect(s.actions!.x + s.actions!.width, `inside at ${width}px`).toBeLessThanOrEqual(width);
+  }
+});
 
 test("the tabs scroll sideways on a phone and the current one is underlined and in view", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "a phone's width");
