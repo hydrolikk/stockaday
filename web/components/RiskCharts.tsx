@@ -1,202 +1,234 @@
-// Small SVG charts for the members' risk and outlook section (SPEC §6.7). Identity is carried by
-// labels and the legend, not by color alone; each mark has a native tooltip.
+"use client";
 
+// The charts of the members' risk and outlook section (SPEC §6.7), in the price chart's style:
+// the reading above the chart follows the crosshair. Identity is carried by position, names and
+// the legend, not by colour alone.
+import { useMemo, useState } from "react";
 import { formatDate, formatPercent } from "@/lib/format";
-import type { BetaPath, Moves, PeHistory } from "@/lib/scores";
-import styles from "./RiskOutlook.module.css";
+import { placeLabels } from "@/lib/labels";
+import type { Point } from "@/lib/ranges";
+import { type BetaPath, type Moves, type PeHistory, type Portfolio, peLine, rate } from "@/lib/scores";
+import price from "./PriceChart.module.css";
+import type { BandRow } from "./chart/band";
+import { HistoryChart, type HistoryPoint } from "./chart/HistoryChart";
+import { Plot } from "./chart/Plot";
+import styles from "./chart/Plot.module.css";
 
-function niceStep(span: number, target = 5): number {
-  const raw = span / target;
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  return [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw) ?? 10 * pow;
+function Reading({ value, about, more, right }: {
+  value: string; about: string; more?: string; right?: string;
+}) {
+  return (
+    <>
+      <span className={`num ${price.value}`} data-testid="reading">{value}</span>
+      <span className={price.date}>{about}</span>
+      {more && <span className={`num ${price.date}`}>{more}</span>}
+      {right && <span className={`num ${price.rangeChange}`}>{right}</span>}
+    </>
+  );
 }
 
-function ticks(lo: number, hi: number, target = 5): number[] {
-  const step = niceStep(hi - lo, target);
-  const out: number[] = [];
-  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) {
-    out.push(Number(v.toFixed(6)));
-  }
-  return out;
+function Key({ mark, children }: { mark: string; children: string }) {
+  return (
+    <span className={price.legendItem}><span className={mark} aria-hidden="true" /> {children}</span>
+  );
 }
 
-/** The Kalman beta over time with its 95% band, the 3-year regression beta and the market's 1. */
+/** The Kalman beta over time with its 95% range, the 3-year regression beta and the market's 1. */
 export function BetaChart({ b }: { b: Extract<BetaPath, { points: unknown }> }) {
-  const W = 440, H = 200, L = 30, R = 8, T = 10, B = 24;
-  const pts = b.points;
-  const lows = pts.map(([, v, sd]) => v - 1.96 * sd);
-  const highs = pts.map(([, v, sd]) => v + 1.96 * sd);
-  let y0 = Math.min(0.8, b.ols, ...lows), y1 = Math.max(1.2, b.ols, ...highs);
-  const pad = (y1 - y0) * 0.06;
-  y0 -= pad; y1 += pad;
-  const n = pts.length;
-  const X = (i: number) => L + (i / Math.max(1, n - 1)) * (W - L - R);
-  const Y = (v: number) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
-  const line = pts.map(([, v], i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("");
-  const band = [
-    ...highs.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`),
-    ...lows.map((v, i) => `L${X(n - 1 - i).toFixed(1)},${Y(lows[n - 1 - i]).toFixed(1)}`),
-    "Z",
-  ].join("");
-  // A label at the first point of each new year.
-  const years: { i: number; y: string }[] = [];
-  pts.forEach(([d], i) => {
-    const y = d.slice(0, 4);
-    if (i > 0 && y !== pts[i - 1][0].slice(0, 4)) years.push({ i, y });
-  });
-  const step = (W - L - R) / Math.max(1, n - 1);
+  const { points, band, levels, range } = useMemo(() => {
+    const band = b.points.map(([d, v, sd]): BandRow => [d, v - 1.96 * sd, v + 1.96 * sd]);
+    return {
+      points: b.points.map(([d, v]): HistoryPoint => [d, v]), band,
+      levels: [{ value: 1, title: "Market = 1" }, { value: b.ols, title: "3-year regression" }],
+      range: [
+        Math.min(0.9, b.ols, ...band.map((r) => r[1])), Math.max(1.1, b.ols, ...band.map((r) => r[2])),
+      ] as [number, number],
+    };
+  }, [b]);
+  const n = points.length;
   return (
-    <figure className={styles.chart}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" data-testid="beta-chart"
-        aria-label={`Beta to the S&P 500 from ${formatDate(pts[0][0])} to ${formatDate(pts[n - 1][0])}: `
-          + `now ${b.now.toFixed(2)}, 3-year regression ${b.ols.toFixed(2)}.`}>
-        {ticks(y0, y1, 4).map((v) => (
-          <g key={v}>
-            <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className={styles.gridline} />
-            <text x={L - 6} y={Y(v) + 4} textAnchor="end" className={styles.tick}>{v.toFixed(1)}</text>
-          </g>
-        ))}
-        {years.map(({ i, y }) => (
-          <g key={y}>
-            <line x1={X(i)} x2={X(i)} y1={T} y2={H - B} className={styles.gridline} />
-            <text x={X(i) + 3} y={H - B + 15} className={styles.tick}>{y}</text>
-          </g>
-        ))}
-        <line x1={L} x2={W - R} y1={Y(1)} y2={Y(1)} className={styles.zero} />
-        <text x={W - R} y={Y(1) - 4} textAnchor="end" className={styles.tick}>Market = 1</text>
-        <path d={band} className={styles.band} />
-        <line x1={L} x2={W - R} y1={Y(b.ols)} y2={Y(b.ols)} className={styles.curve} />
-        <path d={line} className={styles.betaLine} />
-        <circle cx={X(n - 1)} cy={Y(b.now)} r={4} className={styles.betaDot} />
-        {pts.map(([d, v, sd], i) => (
-          <rect key={d} x={X(i) - step / 2} y={T} width={step} height={H - T - B}
-            className={styles.hit}>
-            <title>{`${formatDate(d)}: beta ${v.toFixed(2)} (${(v - 1.96 * sd).toFixed(2)} to ${(v + 1.96 * sd).toFixed(2)})`}</title>
-          </rect>
-        ))}
-      </svg>
-      <figcaption className={styles.legend}>
-        <span><i className={styles.keyLine} aria-hidden="true" /> Beta, day by day</span>
-        <span><i className={styles.keyBand} aria-hidden="true" /> Likely range (95%)</span>
-        <span><i className={styles.keyCurve} aria-hidden="true" /> 3-year regression</span>
-      </figcaption>
-    </figure>
+    <HistoryChart testId="beta-chart" points={points} band={band} levels={levels} range={range} digits={2}
+      label={`Beta to the S&P 500 from ${formatDate(points[0][0])} to ${formatDate(points[n - 1][0])}: `
+        + `now ${b.now.toFixed(2)}, 3-year regression ${b.ols.toFixed(2)}.`}
+      readout={(i) => (
+        <Reading value={b.points[i][1].toFixed(2)} about={formatDate(b.points[i][0])}
+          more={`likely ${band[i][1].toFixed(2)} to ${band[i][2].toFixed(2)}`}
+          right={`3-year regression ${b.ols.toFixed(2)}`} />
+      )}
+      legend={(
+        <>
+          <Key mark={styles.keyLine}>Beta</Key>
+          <Key mark={styles.keyBand}>Likely range (95%)</Key>
+        </>
+      )} />
   );
 }
 
-/** The daily returns as a histogram, with the normal curve of the same mean and spread. */
+/** The P/E of every session, its median and the range that held 8 months in 10. Very high values
+ *  leave the chart at the top; the reading above gives them. */
+export function PeChart({ p, daily, asOf }: { p: PeHistory; daily: Point[]; asOf: string }) {
+  const { median, p10, p90, now } = p;
+  const chart = useMemo(() => {
+    const points = peLine(p, daily, asOf);
+    if (points.length < 2 || median == null || p10 == null || p90 == null) return null;
+    const vals = points.flatMap(([, v]) => (v == null ? [] : [v]));
+    const top = Math.max(p90 * 1.4, (now ?? 0) * 1.1);
+    return {
+      points,
+      band: [[points[0][0], p10, p90], [points[points.length - 1][0], p10, p90]] as BandRow[],
+      levels: [{ value: median, title: "Median" }],
+      range: [Math.min(p10, ...vals), Math.min(Math.max(p90, ...vals), top)] as [number, number],
+    };
+  }, [p, daily, asOf, median, p10, p90, now]);
+  if (!chart || median == null || p10 == null || p90 == null) return null;
+  const { points } = chart;
+  return (
+    <HistoryChart testId="pe-chart" {...chart} digits={1}
+      label={`P/E since ${formatDate(points[0][0])}: median ${median.toFixed(1)}, `
+        + `8 months in 10 between ${p10.toFixed(1)} and ${p90.toFixed(1)}`
+        + `${now != null ? `, now ${now.toFixed(1)}` : ""}.`}
+      readout={(i) => {
+        const [day, v] = points[i];
+        return (
+          <Reading value={v == null ? "No P/E" : v.toFixed(1)} about={formatDate(day)}
+            more={v == null ? "no profit over the last 12 months" : undefined}
+            right={`Median ${median.toFixed(1)}`} />
+        );
+      }}
+      legend={(
+        <>
+          <Key mark={styles.keyLine}>P/E</Key>
+          <Key mark={styles.keyBand}>8 months in 10</Key>
+        </>
+      )} />
+  );
+}
+
+/** The daily returns as a histogram, down days and up days, with the normal curve of the same
+ *  mean and spread and the lines 3 standard deviations out. */
 export function MovesChart({ m }: { m: Extract<Moves, { counts: unknown }> }) {
-  const W = 440, H = 180, L = 30, R = 8, T = 8, B = 24;
-  const nb = m.counts.length;
+  const [at, setAt] = useState<number | null>(null);
+  const n = m.counts.length;
+  const lo = m.edges[0], hi = m.edges[n], width = (hi - lo) / n;
   const top = Math.max(...m.counts, ...m.normal) * 1.08;
-  const bw = (W - L - R) / nb;
-  const X = (i: number) => L + i * bw;
-  const Y = (c: number) => T + (1 - c / top) * (H - T - B);
-  const curve = m.normal.map((c, i) => `${i ? "L" : "M"}${(X(i) + bw / 2).toFixed(1)},${Y(c).toFixed(1)}`)
-    .join("");
-  const lo = m.edges[0], hi = m.edges[nb];
-  const xOf = (v: number) => L + ((v - lo) / (hi - lo)) * (W - L - R);
+  const digits = [0, 1, 2].find((d) => Math.abs(width * 100 * 10 ** d - Math.round(width * 100 * 10 ** d)) < 1e-6) ?? 1;
+  const pct = (v: number) => formatPercent(v, digits);
+  const days = (c: number) => `${c} ${c === 1 ? "day" : "days"}`;
+  const span = (i: number) => (i === 0 ? `${pct(m.edges[1])} or lower`
+    : i === n - 1 ? `${pct(m.edges[i])} or higher` : `${pct(m.edges[i])} to ${pct(m.edges[i + 1])}`);
+  // The same normal curve as the expected days per bar, drawn smooth.
+  const normal = (v: number) =>
+    (m.obs * width * Math.exp(-0.5 * ((v - m.mean) / m.sd) ** 2)) / (m.sd * Math.sqrt(2 * Math.PI));
   return (
-    <figure className={styles.chart}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" data-testid="moves-chart"
-        aria-label={`Daily returns over ${m.obs} sessions against a normal curve: skew `
-          + `${m.skew.toFixed(2)}, excess kurtosis ${m.kurtosis.toFixed(2)}.`}>
-        {ticks(0, top, 3).map((v) => (
-          <g key={v}>
-            <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className={styles.gridline} />
-            <text x={L - 6} y={Y(v) + 4} textAnchor="end" className={styles.tick}>{v}</text>
-          </g>
-        ))}
-        {m.counts.map((c, i) => (
-          <g key={i}>
-            <rect x={X(i) + 1} y={Y(c)} width={Math.max(1, bw - 2)} height={Math.max(0, H - B - Y(c))}
-              rx={2} className={styles.bar} />
-            <title>{`${formatPercent(m.edges[i], 1)} to ${formatPercent(m.edges[i + 1], 1)}`
-              + `${i === 0 ? " or lower" : i === nb - 1 ? " or higher" : ""}: ${c} days `
-              + `(normal curve: ${m.normal[i].toFixed(1)})`}</title>
-          </g>
-        ))}
-        <path d={curve} className={styles.curve} />
-        <line x1={L} x2={W - R} y1={H - B} y2={H - B} className={styles.zero} />
-        {ticks(lo + (hi - lo) * 0.06, hi - (hi - lo) * 0.06, 5).map((v) => (
-          <text key={v} x={xOf(v)} y={H - B + 15} textAnchor="middle" className={styles.tick}>
-            {formatPercent(v, Math.abs(v) < 0.01 && v !== 0 ? 1 : 0)}
-          </text>
-        ))}
-      </svg>
-      <figcaption className={styles.legend}>
-        <span><i className={styles.keyBar} aria-hidden="true" /> Days with a return in each range</span>
-        <span><i className={styles.keyCurve} aria-hidden="true" /> Normal curve, same mean and spread</span>
+    <figure className={styles.figure}>
+      <div className={price.readout}>
+        {at == null
+          ? <Reading value={`±${rate(m.sd, 2)}`} about="a typical day" right={`${m.obs} sessions`} />
+          : <Reading value={days(m.counts[at])} about={span(at)} right={`A normal curve expects ${m.normal[at].toFixed(1)}`} />}
+      </div>
+      <Plot testId="moves-chart" x={[lo, hi]} y={[0, top]} yTicks={4}
+        formatX={(v) => formatPercent(v, Number.isInteger(Number((v * 100).toFixed(6))) ? 0 : 1)} formatY={String}
+        label={`Daily returns over ${m.obs} sessions against a normal curve: skew ${m.skew.toFixed(2)}, `
+          + `excess kurtosis ${m.kurtosis.toFixed(2)}.`}
+        cursor={at == null ? null : {
+          x: (m.edges[at] + m.edges[at + 1]) / 2, y: m.counts[at], xText: span(at), yText: String(m.counts[at]),
+        }}
+        onPoint={(p) => setAt(p && Math.max(0, Math.min(n - 1, Math.floor((p.px / p.s.right) * n))))}>
+        {(s, cross) => {
+          const steps = Array.from({ length: 121 }, (_, i) => lo + ((hi - lo) * i) / 120);
+          return (
+            <>
+              {m.counts.map((c, i) => {
+                const x0 = Math.round(s.x(m.edges[i])), x1 = Math.round(s.x(m.edges[i + 1]));
+                return (
+                  <rect key={i} x={x0 + 0.5} width={Math.max(1, x1 - x0 - 1)} y={s.y(c)}
+                    height={Math.max(0, s.bottom - s.y(c))}
+                    className={`${m.edges[i] + m.edges[i + 1] < 0 ? styles.down : styles.up} ${at === i ? styles.on : ""}`}
+                    data-testid="moves-bar" />
+                );
+              })}
+              {cross}
+              <path className={styles.curve}
+                d={steps.map((v, i) => `${i ? "L" : "M"}${s.x(v).toFixed(1)},${s.y(normal(v)).toFixed(1)}`).join("")} />
+              {[-3, 3].map((k) => {
+                const x = s.x(m.mean + k * m.sd);
+                return (
+                  <g key={k} aria-hidden="true">
+                    <line x1={x} x2={x} y1={s.top} y2={s.bottom} className={styles.marker} />
+                    <text x={x + (k < 0 ? -6 : 6)} y={s.top + 10} textAnchor={k < 0 ? "end" : "start"}
+                      className={styles.note}>{k < 0 ? "−3 SD" : "+3 SD"}</text>
+                  </g>
+                );
+              })}
+            </>
+          );
+        }}
+      </Plot>
+      <figcaption className={price.legend}>
+        <Key mark={styles.keyDown}>Down days</Key>
+        <Key mark={styles.keyUp}>Up days</Key>
+        <Key mark={styles.keyCurve}>Normal curve, same mean and spread</Key>
       </figcaption>
     </figure>
   );
 }
 
-/** Month-end P/E with its 10th-90th percentile band, the median and today's P/E. Very high
- *  months are drawn at the top edge (their value is in the tooltip). */
-export function PeChart({ p }: { p: PeHistory }) {
-  const pts = p.points ?? [];
-  if (pts.length < 2 || p.p10 == null || p.p90 == null || p.median == null) return null;
-  const W = 440, H = 190, L = 30, R = 8, T = 10, B = 24;
-  const vals = pts.flatMap(([, v]) => (v == null ? [] : [v]));
-  const top = Math.max(p.p90 * 1.4, (p.now ?? 0) * 1.1);
-  let y0 = Math.max(0, Math.min(...vals, p.now ?? Infinity) * 0.9);
-  let y1 = Math.min(Math.max(...vals, p.now ?? 0) * 1.05, top);
-  if (y1 - y0 < 2) { y0 = Math.max(0, y0 - 1); y1 += 1; }
-  const n = pts.length + (p.now != null ? 1 : 0);
-  const X = (i: number) => L + (i / Math.max(1, n - 1)) * (W - L - R);
-  const Y = (v: number) => T + (1 - (Math.min(v, y1) - y0) / (y1 - y0)) * (H - T - B);
-  let d = "";
-  let pen = false;
-  pts.forEach(([, v], i) => {
-    if (v == null) { pen = false; return; }
-    d += `${pen ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`;
-    pen = true;
-  });
-  if (p.now != null && pen) d += `L${X(n - 1).toFixed(1)},${Y(p.now).toFixed(1)}`;
-  const years: { i: number; y: string }[] = [];
-  pts.forEach(([day], i) => {
-    if (i > 0 && day.slice(0, 4) !== pts[i - 1][0].slice(0, 4)) years.push({ i, y: day.slice(0, 4) });
-  });
-  const step = (W - L - R) / Math.max(1, n - 1);
+/** Past yearly volatility (across) against past yearly return (up): the five stocks, the mix and
+ *  the best mixes of the five. */
+export function FrontierChart({ p }: { p: Extract<Portfolio, { rows: unknown }> }) {
+  const [at, setAt] = useState<number | null>(null);
+  const pts = [
+    { text: "Mix", vol: p.mix.vol, ret: p.mix.ret, kind: styles.mix, r: 7 },
+    ...p.rows.map((r, i) => ({
+      text: r.ticker, vol: r.vol, ret: r.ret, kind: i === 0 ? styles.self : styles.partner, r: i === 0 ? 6 : 5,
+    })),
+  ];
+  const vols = [...pts.map((q) => q.vol), ...p.frontier.map((q) => q[0])];
+  const rets = [0, ...pts.map((q) => q.ret), ...p.frontier.map((q) => q[1])];
+  const pad = (v: number[], k: number): [number, number] => {
+    const lo = Math.min(...v), hi = Math.max(...v);
+    return [lo - (hi - lo) * k, hi + (hi - lo) * k];
+  };
+  const label = (v: number) => `${Math.round(v * 100)}%`.replace("-", "−");
+  const shown = pts[at ?? 0];
   return (
-    <figure className={styles.chart}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" data-testid="pe-chart"
-        aria-label={`P/E at each month end since ${formatDate(pts[0][0])}: median ${p.median.toFixed(1)}, `
-          + `8 months in 10 between ${p.p10.toFixed(1)} and ${p.p90.toFixed(1)}`
-          + `${p.now != null ? `, today ${p.now.toFixed(1)}` : ""}.`}>
-        {ticks(y0, y1, 4).map((v) => (
-          <g key={v}>
-            <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className={styles.gridline} />
-            <text x={L - 6} y={Y(v) + 4} textAnchor="end" className={styles.tick}>{v}</text>
-          </g>
-        ))}
-        {years.map(({ i, y }) => (
-          <g key={y}>
-            <line x1={X(i)} x2={X(i)} y1={T} y2={H - B} className={styles.gridline} />
-            <text x={X(i) + 3} y={H - B + 15} className={styles.tick}>{y}</text>
-          </g>
-        ))}
-        <rect x={L} width={W - L - R} y={Y(p.p90)} height={Math.max(0, Y(p.p10) - Y(p.p90))}
-          className={styles.band} />
-        <line x1={L} x2={W - R} y1={Y(p.median)} y2={Y(p.median)} className={styles.curve} />
-        <path d={d} className={styles.betaLine} />
-        {p.now != null && <circle cx={X(n - 1)} cy={Y(p.now)} r={4} className={styles.betaDot} />}
-        {pts.map(([day, v], i) => (
-          <rect key={day} x={X(i) - step / 2} y={T} width={step} height={H - T - B} className={styles.hit}>
-            <title>{`${formatDate(day)}: ${v == null ? "no P/E (loss over 12 months)" : `P/E ${v.toFixed(1)}`}`}</title>
-          </rect>
-        ))}
-        {p.now != null && (
-          <rect x={X(n - 1) - step / 2} y={T} width={step} height={H - T - B} className={styles.hit}>
-            <title>{`Today: P/E ${p.now.toFixed(1)}`}</title>
-          </rect>
-        )}
-      </svg>
-      <figcaption className={styles.legend}>
-        <span><i className={styles.keyLine} aria-hidden="true" /> P/E at month end</span>
-        <span><i className={styles.keyBand} aria-hidden="true" /> 8 months in 10</span>
-        <span><i className={styles.keyCurve} aria-hidden="true" /> Median</span>
+    <figure className={styles.figure}>
+      <div className={price.readout}>
+        <Reading value={shown.text} about={`return ${rate(shown.ret)} a year`} more={`volatility ${rate(shown.vol)}`} />
+      </div>
+      <Plot testId="frontier-chart" x={pad(vols, 0.1)} y={pad(rets, 0.08)} formatX={label} formatY={label}
+        names={{ x: "Volatility a year", y: "Return a year" }}
+        label={`Past yearly return against volatility: ${p.rows.map((r) =>
+          `${r.ticker} ${label(r.ret)} at ${label(r.vol)}`).join(", ")}; the mix `
+          + `${label(p.mix.ret)} at ${label(p.mix.vol)}.`}
+        cursor={at == null ? null : { x: shown.vol, y: shown.ret, xText: rate(shown.vol), yText: rate(shown.ret) }}
+        onPoint={(q) => {
+          if (!q) { setAt(null); return; }
+          const d = pts.map((t) => Math.hypot(q.s.x(t.vol) - q.px, q.s.y(t.ret) - q.py));
+          setAt(d.indexOf(Math.min(...d)));
+        }}>
+        {(s, cross) => {
+          const places = placeLabels(pts.map((q) => ({ x: s.x(q.vol), y: s.y(q.ret), text: q.text })), s);
+          return (
+            <>
+              {cross}
+              <path className={styles.edge}
+                d={p.frontier.map(([v, r], i) => `${i ? "L" : "M"}${s.x(v).toFixed(1)},${s.y(r).toFixed(1)}`).join("")} />
+              {pts.map((q, i) => (
+                <g key={q.text}>
+                  <circle cx={s.x(q.vol)} cy={s.y(q.ret)} r={q.r} className={`${styles.point} ${q.kind}`} />
+                  <text x={places[i].x} y={places[i].y} textAnchor={places[i].anchor} className={styles.name}>{q.text}</text>
+                </g>
+              ))}
+            </>
+          );
+        }}
+      </Plot>
+      <figcaption className={price.legend}>
+        <Key mark={styles.keyMix}>The mix</Key>
+        <Key mark={styles.keySelf}>{p.rows[0].ticker}</Key>
+        <Key mark={styles.keyPartner}>Partners</Key>
+        <Key mark={styles.keyEdge}>Best mixes of the five</Key>
       </figcaption>
     </figure>
   );

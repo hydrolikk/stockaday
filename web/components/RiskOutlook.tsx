@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatCompact, formatDate, formatPercent } from "@/lib/format";
+import type { Point } from "@/lib/ranges";
 import {
   BAND_LABEL, F_SIGNALS, FACTOR_PARTS, FACTORS, M_INDICES, REGIME_LABEL, SCORES_ABOUT, type Scores,
   ZONE_LABEL, altmanSentence, beneishSentence, dcfSentence, factorWords, formatFactorValue,
@@ -8,7 +9,7 @@ import {
 } from "@/lib/scores";
 import { PageLink } from "./PageLink";
 import a from "./AnalyticsSection.module.css";
-import { BetaChart, MovesChart, PeChart } from "./RiskCharts";
+import { BetaChart, FrontierChart, MovesChart, PeChart } from "./RiskCharts";
 import styles from "./RiskOutlook.module.css";
 
 function Card({ id, title, children, wide }: {
@@ -46,78 +47,6 @@ function Badge({ tone, children, testId }: {
   tone: "good" | "mid" | "bad"; children: ReactNode; testId?: string;
 }) {
   return <span className={`${styles.badge} ${styles[tone]}`} data-testid={testId}>{children}</span>;
-}
-
-/** Past yearly volatility (x) against past yearly return (y): the five stocks, the mix and the
- * best mixes of the five. Identity is in the labels, not the colors. */
-function FrontierChart({ p }: { p: Extract<Portfolio, { rows: unknown }> }) {
-  const W = 360, H = 230, L = 46, R = 14, T = 24, B = 34;
-  const pts = [
-    ...p.rows.map((r) => [r.vol, r.ret]), [p.mix.vol, p.mix.ret], ...p.frontier,
-  ];
-  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
-  const pad = (lo: number, hi: number) => [lo - (hi - lo) * 0.08, hi + (hi - lo) * 0.08];
-  const [x0, x1] = pad(0, Math.max(...xs));
-  const [y0, y1] = pad(Math.min(0, ...ys), Math.max(...ys));
-  const X = (v: number) => L + ((v - x0) / (x1 - x0)) * (W - L - R);
-  const Y = (v: number) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
-  const ticks = (lo: number, hi: number) => {
-    const step = [0.05, 0.1, 0.2, 0.25, 0.5].find((s) => (hi - lo) / s <= 5) ?? 1;
-    const out: number[] = [];
-    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(4));
-    return out;
-  };
-  const line = p.frontier.map(([v, r], i) => `${i ? "L" : "M"}${X(v).toFixed(1)},${Y(r).toFixed(1)}`)
-    .join("");
-  const label = (v: number) => `${Math.round(v * 100)}%`;
-  return (
-    <figure className={styles.frontier}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" data-testid="frontier-chart"
-        aria-label={`Past yearly return against volatility: ${p.rows.map((r) =>
-          `${r.ticker} ${label(r.ret)} at ${label(r.vol)}`).join(", ")}; the mix `
-          + `${label(p.mix.ret)} at ${label(p.mix.vol)}.`}>
-        {ticks(y0, y1).map((v) => (
-          <g key={`y${v}`}>
-            <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className={v === 0 ? styles.zero : styles.gridline} />
-            <text x={L - 6} y={Y(v) + 4} textAnchor="end" className={styles.tick}>{label(v)}</text>
-          </g>
-        ))}
-        {ticks(Math.max(x0, 0), x1).map((v) => (
-          <text key={`x${v}`} x={X(v)} y={H - B + 16} textAnchor="middle" className={styles.tick}>
-            {label(v)}
-          </text>
-        ))}
-        <text x={4} y={11} className={styles.axis}>Return (yearly)</text>
-        <text x={(L + W - R) / 2} y={H - 4} textAnchor="middle" className={styles.axis}>
-          Volatility (yearly)
-        </text>
-        <path d={line} className={styles.curve} />
-        {p.rows.map((r, i) => (
-          <g key={r.ticker} className={i === 0 ? styles.self : styles.partner}>
-            <title>{`${r.ticker}: return ${rate(r.ret)} a year, volatility ${rate(r.vol)}`}</title>
-            <circle cx={X(r.vol)} cy={Y(r.ret)} r={i === 0 ? 5.5 : 4.5} />
-            {X(r.vol) > W - R - 60
-              ? <text x={X(r.vol) - 8} y={Y(r.ret) + 4} textAnchor="end" className={styles.pointLabel}>{r.ticker}</text>
-              : <text x={X(r.vol) + 8} y={Y(r.ret) + 4} className={styles.pointLabel}>{r.ticker}</text>}
-          </g>
-        ))}
-        <g className={styles.mix}>
-          <title>{`The mix: return ${rate(p.mix.ret)} a year, volatility ${rate(p.mix.vol)}`}</title>
-          <rect x={X(p.mix.vol) - 6} y={Y(p.mix.ret) - 6} width={12} height={12} rx={2}
-            transform={`rotate(45 ${X(p.mix.vol)} ${Y(p.mix.ret)})`} />
-          <text x={X(p.mix.vol) - 10} y={Y(p.mix.ret) + 4} textAnchor="end" className={styles.pointLabel}>
-            Mix
-          </text>
-        </g>
-      </svg>
-      <figcaption className={styles.legend}>
-        <span><i className={styles.keyMix} aria-hidden="true" /> The mix</span>
-        <span><i className={styles.keySelf} aria-hidden="true" /> {p.rows[0].ticker}</span>
-        <span><i className={styles.keyPartner} aria-hidden="true" /> Partners</span>
-        <span><i className={styles.keyCurve} aria-hidden="true" /> Best mixes of the five</span>
-      </figcaption>
-    </figure>
-  );
 }
 
 function Balance({ p }: { p: Portfolio | undefined }) {
@@ -205,7 +134,7 @@ export function RiskOutlookLocked() {
   );
 }
 
-export function RiskOutlook({ scores }: { scores: Scores | null }) {
+export function RiskOutlook({ scores, daily }: { scores: Scores | null; daily: Point[] }) {
   if (!scores) {
     return (
       <section className="open-section" aria-labelledby="risk-title" data-testid="risk">
@@ -379,8 +308,8 @@ export function RiskOutlook({ scores }: { scores: Scores | null }) {
               <MovesChart m={mv} />
               <Figures items={[
                 { label: "Typical day (standard deviation)", value: rate(mv.sd, 2) },
-                { label: "Skew", value: mv.skew.toFixed(2), testId: "moves-skew" },
-                { label: "Excess kurtosis", value: mv.kurtosis.toFixed(2), testId: "moves-kurtosis" },
+                { label: "Skew", value: mv.skew.toFixed(2).replace("-", "−"), testId: "moves-skew" },
+                { label: "Excess kurtosis", value: mv.kurtosis.toFixed(2).replace("-", "−"), testId: "moves-kurtosis" },
                 { label: "Days beyond 3 SD", value: String(mv.big_days), testId: "moves-big" },
                 { label: "A normal curve expects", value: mv.big_expected.toFixed(1) },
               ]} />
@@ -425,7 +354,7 @@ export function RiskOutlook({ scores }: { scores: Scores | null }) {
           {peSentence(s.pe_history ?? { status: "missing" }) ? (
             <>
               <p className={a.lead} data-testid="pe-sentence">{peSentence(s.pe_history!)}</p>
-              <PeChart p={s.pe_history!} />
+              <PeChart p={s.pe_history!} daily={daily} asOf={scores.asOf} />
               <p className={a.fine}>
                 Price over the last four reported quarters of {s.pe_history!.basis ?? "diluted"} earnings
                 per share, each quarter counted from when it was reported. A P/E above its usual

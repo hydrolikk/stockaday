@@ -130,8 +130,37 @@ export type PeHistory = {
   basis?: "diluted" | "basic"; months?: number; negative_months?: number; min_months?: number;
   points?: [string, number | null][]; start?: string; median?: number; p10?: number;
   p90?: number; low?: number; high?: number; now?: number; eps_ttm?: number;
+  /** The trailing EPS with the first day of each value (missing in scores from before Dec 2026). */
+  eps?: [string, number | null][];
   percentile?: number; sector?: string; sector_median?: number;
 };
+
+/**
+ * The line of the P/E chart, up to the day of the scores: every session's close over the trailing
+ * EPS known that day, null while it is a loss. Falls back to the stored month ends and today's P/E
+ * when the EPS dates are missing, or no longer fit the closes (a split since the scores).
+ */
+export function peLine(
+  p: PeHistory, daily: readonly (readonly [string, number, ...unknown[]])[], asOf: string,
+): [string, number | null][] {
+  const months = p.points ?? [];
+  const steps = p.eps ?? [];
+  const line: [string, number | null][] = [];
+  let k = -1;
+  for (const [day, close] of daily) {
+    if (day > asOf) break;
+    while (k + 1 < steps.length && steps[k + 1][0] <= day) k++;
+    const eps = k >= 0 ? steps[k][1] : null;
+    line.push([day, eps != null && eps > 0 ? close / eps : null]);
+  }
+  const check = months.findLast(([, v]) => v != null);
+  const same = check && line.find(([day]) => day === check[0])?.[1];
+  const fits = same != null && Math.abs(same / check![1]! - 1) < 0.02;
+  const out = fits ? line
+    : p.now != null && months.at(-1)?.[0] !== asOf ? [...months, [asOf, p.now] as [string, number]] : months;
+  const first = out.findIndex(([, v]) => v != null);
+  return first < 0 ? [] : out.slice(first);
+}
 
 export type ScoresDoc = {
   as_of: string;

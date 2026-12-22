@@ -64,11 +64,14 @@ test.describe("market and price trend", () => {
     await login(page, "/stock/KO");
     const card = page.getByTestId("risk-pe_history");
     await expect(page.getByTestId("pe-sentence")).toHaveText(
-      "At 23.4 times the last 12 months' earnings, the P/E is lower than in 70% of the months "
-      + "since Dec 2021. Over that time it ranged from 20.5 to 28.6, with a median of 25.8; "
-      + "8 months in 10 were between 21.6 and 28.2. The median P/E in Consumer Staples today is 21.3.",
+      "At 23.4 times the last 12 months' earnings, the P/E is higher than in 52% of the months "
+      + "since Dec 2021. Over that time it ranged from 17.8 to 29.5, with a median of 23.0; "
+      + "8 months in 10 were between 19.9 and 27.5. The median P/E in Consumer Staples today is 21.3.",
     );
-    await expect(page.getByTestId("pe-chart")).toBeVisible();
+    // One P/E per session, from the closes and the dated earnings, not one per month.
+    const chart = page.getByTestId("pe-chart");
+    expect(Number(await chart.getAttribute("data-points"))).toBeGreaterThan(1000);
+    await expect(card.getByTestId("reading")).toHaveText("23.4");
     await card.scrollIntoViewIfNeeded();
     await card.screenshot({ path: `e2e/screenshots/risk-pe-${info.project.name}.png` });
   });
