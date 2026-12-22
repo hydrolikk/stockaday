@@ -41,7 +41,7 @@ describe("helpers", () => {
   it("safeNextPath allows only same-site paths", () => {
     expect(safeNextPath("/stock/KO")).toBe("/stock/KO");
     expect(safeNextPath("/stock/KO?x=1")).toBe("/stock/KO?x=1");
-    for (const bad of [null, undefined, "", "https://evil.example", "//evil.example", "/\\evil.example", "stock/KO"]) {
+    for (const bad of [null, undefined, "", "https://evil.example", "//evil.example", "/\\evil.example", "/\t/evil.example", "/\n/evil.example", "stock/KO"]) {
       expect(safeNextPath(bad)).toBe("/");
     }
   });

@@ -9,7 +9,8 @@ export const authClient = () => (client ??= createAuthClient());
 export type AuthFailure = { code?: string; message?: string } | null;
 
 const MESSAGES: Record<string, string> = {
-  USER_ALREADY_EXISTS: "An account with this email already exists. Sign in instead.",
+  USER_ALREADY_EXISTS: "An account with this email already exists. Log in instead.",
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "An account with this email already exists. Log in instead.",
   INVALID_EMAIL_OR_PASSWORD: "Wrong email or password.",
   PASSWORD_TOO_SHORT: "Use at least 8 characters for the password.",
   INVALID_OTP: "That code is not right. Check the email and try again.",

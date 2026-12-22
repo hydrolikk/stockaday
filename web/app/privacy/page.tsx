@@ -28,6 +28,12 @@ export default function Privacy() {
         <li><strong>Your account:</strong> email address, the name you give (optional), and your
           password, which is stored only as a secure hash by our login provider. We also keep when
           the account was created, when you last visited and whether your email is confirmed.</li>
+        <li><strong>Signing in with Google</strong>, if you choose it: Google tells us your name, email
+          address, whether it is confirmed, your profile photo&rsquo;s address and the ID of your Google
+          account. We ask for nothing else, never see your Google password, and cannot read your
+          mail, contacts or files. Our login provider keeps these, with the sign-in keys Google
+          issues for them, and we use them only to sign you in. We do not show your photo, and
+          other players never see your name or email address.</li>
         <li><strong>Your membership:</strong> plan, status and renewal date, and the customer and
           subscription IDs that Stripe gives us. Card details go straight to Stripe; we never see
           or store them.</li>
@@ -90,9 +96,10 @@ export default function Privacy() {
 
       <h2>Cookies</h2>
       <p>
-        We use only cookies the site needs: a sign-in cookie that keeps you logged in; while you link
-        a Twitch or Kick channel, a cookie that lasts at most 10 minutes and checks that the answer
-        from the platform is for you; and, while the site is in private testing, a cookie for the
+        We use only cookies the site needs: a sign-in cookie that keeps you logged in; while you
+        sign in with Google, a short-lived cookie that checks that the answer is for you; while you
+        link a Twitch or Kick channel, a cookie that lasts at most 10 minutes and checks that the
+        answer from the platform is for you; and, while the site is in private testing, a cookie for the
         access password. No advertising or
         tracking cookies, and no third-party trackers. Your display preferences (colour theme and
         chart type), the last level the site showed you and the achievements it has already
@@ -119,7 +126,9 @@ export default function Privacy() {
         <li><strong>Sentry</strong>: error reports.</li>
       </ul>
       <p>
-        When you link a channel, Twitch (Twitch Interactive) or Kick (Kick Streaming) signs you in
+        When you choose to sign in with Google, Google signs you in on its own page and learns that
+        you use this site; its own privacy policy applies to that sign-in. Nothing from Google loads
+        on our pages. When you link a channel, Twitch (Twitch Interactive) or Kick (Kick Streaming) signs you in
         and tells us your channel; their own privacy policies apply to that sign-in.
       </p>
       <p>

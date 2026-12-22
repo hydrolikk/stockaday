@@ -25,12 +25,36 @@ Legend: [ ] to do, [x] done, (Claude) = Claude can do it once you say so.
 - [x] Sign-up and sign-in with email on; verification by code, not required at sign-up.
 - [x] Trusted domain `https://stockaday.app`.
 - [ ] Application name: `Stockaday` (capital S).
-- [ ] Turn on "Revoke sessions on password reset".
+- [x] Turn on "Revoke sessions on password reset" (seen on, 2026-12-22).
 - [ ] Click "Acknowledge and dismiss" on the sign-up banner.
 - [x] Give your own sign-in the Neon Auth role `admin` (Users list, or ask Claude). The admin
       dashboard's suspend, sign-out-everywhere and delete buttons run through Neon Auth as you,
       and Neon Auth refuses them otherwise (the dashboard says so; nothing is deleted).
 - At launch: see section 7 (Resend SMTP, Allow Localhost off).
+
+## 2b. Google sign-in
+
+The code is in place and off. In this order:
+
+- [ ] Before the release that needs a confirmed email for admin rights: on `/account`, confirm your
+      own email with the emailed code. Until then `/admin` is closed to you.
+- [ ] Turn on 2-step verification for the Google account with your admin email: it will open `/admin`.
+- [ ] Google Cloud console → new project → Google Auth Platform: app name "Stock A Day", audience
+      External, home page `https://stockaday.app`, privacy policy `https://stockaday.app/privacy`,
+      terms `https://stockaday.app/terms`, authorised domain `stockaday.app`. Scopes: `openid`,
+      `email` and `profile` only. While the app is in Testing, add each tester's Google address.
+- [ ] Clients → Create client → Web application. Authorised redirect URI: the Auth URL from the Neon
+      console (`NEON_AUTH_BASE_URL`) followed by `/callback/google`.
+- [ ] Neon console → Settings → Auth → OAuth providers: remove Google (it uses Neon's shared keys,
+      which the console cannot replace in place), then Add OAuth provider → Google, with your client
+      ID and secret. Only there: not in the repo, not on Vercel, not in a chat.
+- [ ] Vercel: `GOOGLE_SIGN_IN=1`, then redeploy.
+- [ ] Try it with a test user: a new account; then an account whose email is not confirmed (it must be
+      refused); then after confirming it (it must sign in to the same account).
+- At launch: publish the app in the Google Auth Platform and ask for brand verification (the app's
+  name and logo on Google's page). Google needs the home page and privacy policy open to all, so only
+  after `PUBLIC_SITE=1`. It also wants proof that you own every domain used, and the redirect address
+  is Neon's: it may refuse. Google's page then names Neon's address instead of ours.
 
 ## 3. Public demo (demo.stockaday.app)
 
@@ -151,6 +175,5 @@ weekly articles where the card will go.
 
 - [x] Rename the site from "Ticker of the Day" to "Stock A Day", with the candle-sunrise logo
       (done 2026-12-17).
-- [ ] Admin rights only with a confirmed email (today any account whose email is in
-      `ADMIN_EMAILS` is admin, confirmed or not).
+- [x] Admin rights only with a confirmed email (2026-12-22).
 - [ ] Remaining SEO basics (offered earlier, not started).
