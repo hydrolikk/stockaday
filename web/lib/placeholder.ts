@@ -12,11 +12,10 @@ export function placeholderFor(path: string): Placeholder | null {
   const under = (base: string) => path === base || path.startsWith(`${base}/`);
   if (path === "/" || under("/stock")) return { kind: "stock" };
   if (under("/auth") || under("/login")) return null;
-  if (under("/lifestyle")) return { kind: "cards", width: 960 };
-  if (under("/market")) return { kind: "rows", width: 860 };
+  if (under("/lifestyle")) return { kind: "cards" };
   if (path === "/blog") return { kind: "rows", width: 720 };
   if (under("/blog")) return { kind: "text", width: 720 };
-  if (under("/account") || under("/pricing")) return { kind: "text", width: 640 };
-  if (["/leaderboard", "/watchlist", "/past-picks", "/player", "/admin"].some(under)) return { kind: "rows" };
+  if (under("/pricing")) return { kind: "text", width: 640 };
+  if (["/market", "/leaderboard", "/watchlist", "/past-picks", "/player", "/admin"].some(under)) return { kind: "rows" };
   return { kind: "text" };
 }

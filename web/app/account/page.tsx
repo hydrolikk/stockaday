@@ -50,8 +50,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     <>
       <SiteHeader />
       <main className="container">
-        <section className={`card section ${styles.page}`}>
-          <h1 className={styles.heading}>Your account</h1>
+        <div className={styles.page}>
+          <h1 className={`page-title ${styles.heading}`}>Your account</h1>
           {checkout === "success" && (
             <p className={styles.notice} role="status">
               {v.premium ? "Welcome aboard: every stock is now open to you." : "Thanks! Your payment is being confirmed; refresh in a moment."}
@@ -94,12 +94,12 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <Streaming
             links={streams} enabled={PLATFORMS.filter((p) => streamClient(p))} result={stream} name={player.name}
           />
-          <section className={styles.level} id="level" aria-labelledby="level-heading">
-            <h2 id="level-heading" className={styles.subheading}>Your level</h2>
+          <section className="open-section" id="level" aria-labelledby="level-heading">
+            <h2 id="level-heading" className="section-title">Your level</h2>
             <LevelCard xp={xp} streaks={streaks} rulesHref="/leaderboard?h=xp#levels" title={player.title} />
           </section>
-          <section className={styles.level} id="achievements" aria-labelledby="achievements-heading">
-            <h2 id="achievements-heading" className={styles.subheading}>Achievements</h2>
+          <section className="open-section" id="achievements" aria-labelledby="achievements-heading">
+            <h2 id="achievements-heading" className="section-title">Achievements</h2>
             <p className="muted" style={{ margin: "-4px 0 12px", fontSize: "0.9rem" }} data-testid="achievement-count">
               {earned.length} of {achievements.length} earned. Badge colours: white easy, yellow medium, pink
               hard, purple super hard. Each is worth XP once: 25, 75, 200 or 500 by difficulty. Other players see the ones you have earned on your profile.
@@ -109,7 +109,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <PrivateBoards boards={boards} origin={origin} />
           <LevelUp xp={xp} />
           <AchievementUnlocked earned={earned.map((x) => ({ code: x.achievement.code, name: x.achievement.name }))} />
-        </section>
+        </div>
       </main>
       <SiteFooter />
     </>

@@ -55,7 +55,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <SiteHeader />
       <main className="container">
         <div className={styles.titleRow}>
-          <h1 className={styles.heading}>Admin</h1>
+          <h1 className="page-title">Admin</h1>
           <div className={styles.actionsRow}>
             <Link href="/admin/lifestyle" className={styles.button}>Lifestyle</Link>
             <Link href="/admin/articles" className={styles.primary}>Articles{drafts ? ` (${drafts} draft${drafts > 1 ? "s" : ""})` : ""}</Link>
@@ -65,14 +65,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
         <div className={styles.tiles} data-testid="admin-counts">
           {tiles.map(([label, n]) => (
-            <div key={label} className={`card ${styles.tile}`}>
+            <div key={label} className={styles.tile}>
               <div className={styles.tileValue}>{n}</div>
               <div className={styles.tileLabel}>{label}</div>
             </div>
           ))}
         </div>
 
-        <section className="card section">
+        <section className="open-section">
           <h2 className="section-title">Sign-ups</h2>
           <div className={styles.row}>
             <p style={{ margin: 0 }} data-testid="signups-state">
@@ -87,7 +87,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </div>
         </section>
 
-        <section className="card section">
+        <section className="open-section">
           <h2 className="section-title">Invitations</h2>
           <p className="muted" style={{ marginTop: 0 }}>
             An invited email is approved when it signs up, or at once if it already has an account.
@@ -112,7 +112,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           )}
         </section>
 
-        <section className="card section">
+        <section className="open-section">
           <h2 className="section-title">Users</h2>
           {deleted && <p className={styles.flash} role="status">Deleted the account of {deleted}.</p>}
           <form className={styles.row} style={{ marginBottom: 12 }}>
@@ -159,7 +159,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </div>
         </section>
 
-        <section className="card section">
+        <section className="open-section">
           <h2 className="section-title">Data health</h2>
           <p className="muted" style={{ marginTop: 0 }}>
             Latest price session: <strong>{fresh.latestSession ? formatDate(fresh.latestSession) : "—"}</strong>

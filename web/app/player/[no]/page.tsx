@@ -105,10 +105,10 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
         <div className={lb.wrap}>
           <p className={styles.back}><Link href="/leaderboard">← Leaderboard</Link></p>
 
-          <section className={`card ${styles.head}`} data-testid="profile-head">
+          <section className={styles.head} data-testid="profile-head">
             <Avatar name={p.name} xp={xp} />
             <div className={styles.headText}>
-              <h1 className={styles.name}><span data-testid="profile-name">{p.name}</span>{p.bot && <BotIcon />}<StreamIcons links={streams.get(p.userId)} name={p.name} /></h1>
+              <h1 className={`page-title ${styles.name}`}><span data-testid="profile-name">{p.name}</span>{p.bot && <BotIcon />}<StreamIcons links={streams.get(p.userId)} name={p.name} /></h1>
               <p className={styles.sub}>Level {level.level} · {p.title || level.name}</p>
               {p.bot && <p className={styles.sub} data-testid="bot-label">Robot player: an automated account.</p>}
               <p className={styles.sub}>Player since {MONTH.format(new Date(`${p.memberSince}T00:00:00Z`))}</p>
@@ -120,8 +120,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
             )}
           </section>
 
-          <div className={styles.grid}>
-            <section className={`card ${lb.board}`} data-testid="profile-record">
+          <div className="open-grid">
+            <section className="open-section" data-testid="profile-record">
               <h2 className="section-title">Record</h2>
               <p className={lb.note}>Lifetime. Flat and void results count for nobody.</p>
               <table className={lb.table}>
@@ -144,7 +144,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
               </table>
             </section>
 
-            <section className={`card ${lb.board}`} data-testid="profile-ranks">
+            <section className="open-section" data-testid="profile-ranks">
               <h2 className="section-title">Rankings</h2>
               <p className={lb.note}>On the public boards. Right guesses rank by count, ties to the better accuracy.</p>
               <table className={lb.table}>
@@ -164,11 +164,11 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
             </section>
           </div>
 
-          <section className={`card ${lb.board}`} data-testid="profile-level">
+          <section className="open-section" data-testid="profile-level">
             <LevelCard xp={xp} streaks={streaks} rulesHref="/leaderboard?h=xp#levels" title={p.title} />
           </section>
 
-          <section className={`card ${lb.board}`} data-testid="profile-achievements">
+          <section className="open-section" data-testid="profile-achievements">
             <h2 className="section-title">Achievements</h2>
             <p className={lb.note} data-testid="achievement-count">
               {achievements.filter((x) => x.earned).length} of {achievements.length} earned.
@@ -181,7 +181,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
           </section>
 
           {h2h && (
-            <section className={`card ${lb.board}`} data-testid="head-to-head">
+            <section className="open-section" data-testid="head-to-head">
               <h2 className="section-title">You and {p.name}</h2>
               {h2h.together === 0 ? (
                 <p className="muted" style={{ margin: 0 }}>You have not voted on the same picks yet.</p>
@@ -196,8 +196,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
             </section>
           )}
 
-          <div className={styles.grid}>
-            <section className={`card ${lb.board}`} data-testid="profile-seasons">
+          <div className="open-grid">
+            <section className="open-section" data-testid="profile-seasons">
               <h2 className="section-title">Accuracy by season</h2>
               <p className={lb.note}>A call counts in the quarter of the close that decides it. The mark is 50%.</p>
               {p.seasons.length === 0 ? (
@@ -215,7 +215,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
               ))}
             </section>
 
-            <section className={`card ${lb.board}`} data-testid="profile-style">
+            <section className="open-section" data-testid="profile-style">
               <h2 className="section-title">Calls</h2>
               <p className={lb.note}>Both horizons, lifetime.</p>
               <dl className={lb.stats}>
@@ -239,7 +239,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
             </section>
           </div>
 
-          <section className={`card ${lb.board}`} data-testid="profile-calls">
+          <section className="open-section" data-testid="profile-calls">
             <h2 className="section-title">Recent calls</h2>
             <p className={lb.note}>Calls on today&rsquo;s pick show once the day is over.</p>
             <VoteTable votes={p.recent} premium={v.premium} />

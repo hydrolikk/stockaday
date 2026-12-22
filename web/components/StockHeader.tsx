@@ -16,7 +16,7 @@ export function StockHeader({ stock, stats, action }: { stock: Stock; stats: Key
       )}
       <div className={styles.row}>
         <div>
-          <h1 id="stock-title" className={styles.title}>
+          <h1 id="stock-title" className={`page-title ${styles.title}`}>
             {companyName(stock.securityName)}
           </h1>
           <p className={styles.meta}>

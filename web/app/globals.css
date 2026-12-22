@@ -81,19 +81,16 @@
   --segment-active: var(--text-primary);
   --segment-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.05);
 }
-/* Miami: anthracite surfaces with neon red (headings, price line) and neon yellow (links,
-   accents, filing dots): brighter cousins of midnight cherry #430107 and amber yellow #FECD00.
-   Every text colour is at least 4.5:1 on both surfaces; news dots are pink so they stay
+/* Miami: the dark theme's own page, header, hairlines and toggle tracks (not set here, so they are
+   inherited from :root and stay the same) with neon red (headings, price line) and neon yellow
+   (links, accents, filing dots): brighter cousins of midnight cherry #430107 and amber yellow
+   #FECD00. Every text colour is at least 4.5:1 on both surfaces; news dots are pink so they stay
    distinct from the red price line. */
 [data-theme="miami"] {
   color-scheme: dark;
-  --surface-0: #1a1918;
-  --surface-1: #262624;
-  --border: #3a3835;
-  /* Outline of the main section boxes only: periwinkle #7678ED at 45%, no glow.
+  /* Outline of the boxes only: periwinkle #7678ED at 45%, no glow.
      Inner boxes keep --border. */
   --card-border: rgba(118, 120, 237, 0.45);
-  --grid: #302e2c;
   --text-primary: #f4efe6;
   --text-secondary: #c9c2b6;
   --text-muted: #a39c92;
@@ -118,10 +115,7 @@
   --logo-red: #ff4d66;
   --logo-yellow: #ffd400;
   --logo-glow: drop-shadow(0 0 5px rgba(255, 77, 102, 0.55));
-  --segment-track: #161514;
-  --segment-thumb: #3a3733;
   --segment-active: var(--accent);
-  --segment-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
 
 * { box-sizing: border-box; }
@@ -163,8 +157,8 @@ button, input, select, textarea { font-family: inherit; }
 .player-link:hover { color: var(--accent); text-decoration: underline; }
 .bot-icon { display: inline-flex; margin-left: 5px; vertical-align: -2px; color: var(--text-secondary); }
 .bot-icon svg { width: 15px; height: 15px; fill: currentColor; }
-.bot-icon .bot-eye { fill: var(--surface-1); }
-.bot-icon .bot-mouth { stroke: var(--surface-1); stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.bot-icon .bot-eye { fill: var(--surface-0); }
+.bot-icon .bot-mouth { stroke: var(--surface-0); stroke-width: 1.6; stroke-linecap: round; fill: none; }
 .stream-icons { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: -3px; }
 .stream-icon { display: inline-flex; width: 16px; height: 16px; border-radius: 4px; }
 .stream-icon svg { width: 16px; height: 16px; }
@@ -185,11 +179,18 @@ button, input, select, textarea { font-family: inherit; }
   .card { padding: 14px; }
 }
 .section { margin: 16px 0; }
-/* An open section (SPEC §5.4): no box. A hairline above sets it off from the one before; the
-   stock page is built from these, keeping boxes for the vote, the members' paywall and the
-   sponsored card, so those stand out. Inside, "the background" is --surface-0. */
+/* Every page's title and the sentence under it, as on the stock page. */
+.page-title { font-size: clamp(1.4rem, 3.5vw, 2rem); font-weight: 800; line-height: 1.2; letter-spacing: -0.015em; margin: 24px 0 4px; overflow-wrap: anywhere; }
+.page-intro { margin: 0 0 8px; color: var(--text-secondary); max-width: 70ch; }
+/* An open section (SPEC §5.4): no box. A hairline above sets it off from the one before. Every page
+   is built from these; boxes (.card) are kept for the vote and its results, the members' paywall,
+   the sponsored card and the leaderboard's invitation to register, so those stand out. Inside,
+   "the background" is --surface-0. */
 .open-section { margin: 40px 0 0; padding-top: 26px; border-top: 1px solid var(--border); }
 .open-section .section-title { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 14px; }
+/* Open sections side by side on wide screens. */
+.open-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+@media (max-width: 860px) { .open-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) {
   .open-section { margin-top: 32px; padding-top: 22px; }
 }

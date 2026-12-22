@@ -52,7 +52,8 @@ test("a link low on a page keeps its place for Back", async ({ page }, info) => 
   const release = await hold(page, href);
   await link.scrollIntoViewIfNeeded();
   const scroll = () => page.evaluate(() => Math.round(window.scrollY));
-  const before = await scroll();
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+  const [before, full] = [await scroll(), await height()];
   expect(before).toBeGreaterThan(400);
 
   await link.click();
@@ -67,6 +68,9 @@ test("a link low on a page keeps its place for Back", async ({ page }, info) => 
   await expect.poll(scroll).toBeLessThan(50);
   await page.goBack();
   await page.waitForURL("**/stock/KO");
+  // Once the charts are drawn: they must not push the page down after its place is restored.
+  await expect(page.locator('[data-testid="earnings-chart"] svg')).toBeVisible();
+  await expect.poll(height).toBe(full);
   await expect.poll(async () => Math.abs(await scroll() - before)).toBeLessThan(60);
 });
 

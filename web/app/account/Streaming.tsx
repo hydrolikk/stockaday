@@ -16,8 +16,8 @@ export function Streaming({ links, enabled, result, name }: {
     : result === "unlinked" ? "The channel is unlinked." : null;
   const error = result ? LINK_ERRORS[result] : undefined;
   return (
-    <section className={styles.level} id="streaming" aria-labelledby="streaming-heading">
-      <h2 id="streaming-heading" className={styles.subheading}>
+    <section className="open-section" id="streaming" aria-labelledby="streaming-heading">
+      <h2 id="streaming-heading" className="section-title">
         Streaming <StreamIcons links={links} name={name} />
       </h2>
       <p className={styles.hint}>

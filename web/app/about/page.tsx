@@ -15,8 +15,8 @@ function F({ children }: { children: ReactNode }) {
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section className={`card section ${styles.body}`} aria-labelledby={id} data-testid={`about-${id}`}>
-      <h2 id={id}>{title}</h2>
+    <section className={`open-section ${styles.body}`} aria-labelledby={id} data-testid={`about-${id}`}>
+      <h2 id={id} className="section-title">{title}</h2>
       {children}
     </section>
   );
@@ -28,8 +28,8 @@ export default function About() {
     <>
       <SiteHeader />
       <main className="container">
-        <h1 className={styles.heading}>How the analytics are calculated</h1>
-        <p className={styles.intro}>
+        <h1 className="page-title">How the analytics are calculated</h1>
+        <p className="page-intro">
           Every number on a stock page is computed nightly (the members&apos; risk and outlook
           section weekly) from daily closing prices, dividends,
           the S&amp;P 500 index and SEC filings (including the financial statements companies

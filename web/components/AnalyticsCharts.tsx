@@ -12,6 +12,8 @@ import styles from "./AnalyticsSection.module.css";
 
 const FONT = 11;
 
+/** The width a chart may take: 0 until it is measured. Until then the chart leaves an empty box of its
+    own height, so the page is as long as it will be and Back finds the place it left. */
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -94,7 +96,7 @@ export function EarningsChart({ events, ticker }: { events: [string, number, num
   const h = hover == null ? null : events[hover];
   return (
     <div ref={ref} className={styles.chartBox} data-testid="earnings-chart" data-bars={events.length}>
-      {width > 0 && (
+      {width > 0 ? (
         <svg width={width} height={height} role="img"
           aria-label={`${ticker} return on each of the last ${events.length} earnings days, with the S&P 500 on the same day. Values are in the table below.`}>
           <YAxis ticks={ticks} y={y} left={m.left} right={width - m.right} fmt={pct0} zero={0} />
@@ -114,7 +116,7 @@ export function EarningsChart({ events, ticker }: { events: [string, number, num
             fill="transparent" onPointerMove={onMove} onPointerLeave={() => setHover(null)}
             data-testid="earnings-hover" />
         </svg>
-      )}
+      ) : <div style={{ height }} />}
       {h && hover != null && (
         <Tooltip x={cx(hover)} y={Math.min(y(h[1]), y(h[2]))} width={width}>
           <strong>{formatDate(h[0])}</strong>
@@ -189,7 +191,7 @@ export function YtdChart({ points, ticker, sector }: {
   const sectorName = sector ?? "Sector";
   return (
     <div ref={ref} className={styles.chartBox} data-testid="ytd-chart" data-points={points.length}>
-      {width > 0 && (
+      {width > 0 ? (
         <svg width={width} height={height} role="img"
           aria-label={`${ticker}${hasSector ? ` and the ${sectorName} sector index` : ""} since the start of the year, rebased to 100. Values are summarised above the chart.`}>
           <YAxis ticks={ticks} y={y} left={m.left} right={plotRight} fmt={(v) => String(v)} zero={100} />
@@ -214,7 +216,7 @@ export function YtdChart({ points, ticker, sector }: {
           <rect x={m.left} y={0} width={Math.max(0, plotRight - m.left)} height={height} fill="transparent"
             onPointerMove={onMove} onPointerLeave={() => setHover(null)} data-testid="ytd-hover" />
         </svg>
-      )}
+      ) : <div style={{ height }} />}
       {h && hover != null && (
         <Tooltip x={xs[hover]} y={y(h[1])} width={width}>
           <strong>{formatDate(h[0])}</strong>
@@ -256,7 +258,7 @@ export function DrawdownChart({ points, ticker }: { points: [string, number][]; 
   const h = hover == null ? null : points[hover];
   return (
     <div ref={ref} className={styles.chartBox} data-testid="drawdown-chart" data-points={points.length}>
-      {width > 0 && (
+      {width > 0 ? (
         <svg width={width} height={height} role="img"
           aria-label={`${ticker} drawdown from its running peak, weekly. Key values are listed above the chart.`}>
           <YAxis ticks={ticks} y={y} left={m.left} right={width - m.right} fmt={pct0} zero={0} />
@@ -276,7 +278,7 @@ export function DrawdownChart({ points, ticker }: { points: [string, number][]; 
           <rect x={m.left} y={0} width={Math.max(0, width - m.left - m.right)} height={height} fill="transparent"
             onPointerMove={onMove} onPointerLeave={() => setHover(null)} data-testid="drawdown-hover" />
         </svg>
-      )}
+      ) : <div style={{ height }} />}
       {h && hover != null && (
         <Tooltip x={xs[hover]} y={y(h[1])} width={width}>
           <strong>Week ending {formatDate(h[0])}</strong>
@@ -318,7 +320,7 @@ export function TrendChart({ points, ticker }: {
   const tick = (v: number) => `$${v.toFixed(tickDigits)}`;
   return (
     <div ref={ref} className={styles.chartBox} data-testid="trend-chart" data-points={points.length}>
-      {width > 0 && (
+      {width > 0 ? (
         <svg width={width} height={height} role="img"
           aria-label={`${ticker} over the last year, weekly, with its 50-day and 200-day averages. Key values are listed above the chart.`}>
           <YAxis ticks={ticks} y={y} left={m.left} right={width - m.right} fmt={tick} />
@@ -339,7 +341,7 @@ export function TrendChart({ points, ticker }: {
           <rect x={m.left} y={0} width={Math.max(0, width - m.left - m.right)} height={height} fill="transparent"
             onPointerMove={onMove} onPointerLeave={() => setHover(null)} data-testid="trend-hover" />
         </svg>
-      )}
+      ) : <div style={{ height }} />}
       {h && hover != null && (
         <Tooltip x={xs[hover]} y={y(h[1])} width={width}>
           <strong>Week ending {formatDate(h[0])}</strong>
@@ -379,7 +381,7 @@ export function SmallBars({ title, values, format, testId }: {
     <figure className={styles.small} data-testid={testId}>
       <figcaption>{title}</figcaption>
       <div ref={ref} className={styles.chartBox}>
-        {width > 0 && (
+        {width > 0 ? (
           <svg width={width} height={height} role="img"
             aria-label={`${title}: ${values.map(([l, v]) => `${l} ${v == null ? "n/a" : formatRatioValue(v, format)}`).join(", ")}`}>
             <line x1={m.left} x2={width - m.right} y1={y(0)} y2={y(0)} stroke="var(--text-muted)" strokeWidth={1} />
@@ -394,7 +396,7 @@ export function SmallBars({ title, values, format, testId }: {
               </g>
             ))}
           </svg>
-        )}
+        ) : <div style={{ height }} />}
       </div>
     </figure>
   );
@@ -422,7 +424,7 @@ export function LeverageChart({ rows }: { rows: [string, number, Cell, Cell, num
   const h = hover == null ? null : rows[hover];
   return (
     <div ref={ref} className={styles.chartBox} data-testid="leverage-chart" data-bars={rows.length}>
-      {width > 0 && (
+      {width > 0 ? (
         <svg width={width} height={height} role="img"
           aria-label="Return on equity beside the return the company would earn without debt, per fiscal year. Values are in the table below.">
           <YAxis ticks={ticks} y={y} left={m.left} right={width - m.right} fmt={pct0} zero={0} />
@@ -440,7 +442,7 @@ export function LeverageChart({ rows }: { rows: [string, number, Cell, Cell, num
           <rect x={m.left} y={0} width={Math.max(0, width - m.left - m.right)} height={height}
             fill="transparent" onPointerMove={onMove} onPointerLeave={() => setHover(null)} />
         </svg>
-      )}
+      ) : <div style={{ height }} />}
       {h && hover != null && (
         <Tooltip x={cx(hover)} y={m.top + 20} width={width}>
           <strong>FY{h[1]}</strong>

@@ -4,7 +4,7 @@ import { formatDate } from "@/lib/format";
 import { type BreadthRow, share } from "@/lib/market";
 import styles from "./Market.module.css";
 
-const W = 640, L = 36, R = 10, T = 10, B = 24;
+const W = 520, L = 36, R = 10, T = 10, B = 24;
 
 function monthLabels(rows: BreadthRow[]) {
   const out: { i: number; label: string }[] = [];
@@ -69,7 +69,7 @@ export function BreadthChart({ rows }: { rows: BreadthRow[] }) {
 
 /** New 52-week closing highs above the line, new lows below it, session by session. */
 export function HighsLowsChart({ rows }: { rows: BreadthRow[] }) {
-  const H = 170;
+  const H = 220;
   const n = rows.length;
   const top = Math.max(1, ...rows.map((r) => Math.max(r.newHighs, r.newLows)));
   const X = (i: number) => L + (i / Math.max(1, n - 1)) * (W - L - R);

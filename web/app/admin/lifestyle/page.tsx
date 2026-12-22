@@ -79,7 +79,7 @@ export default async function LifestyleAdmin({ searchParams }: { searchParams: P
       <main className="container">
         <p className={styles.crumbs}><Link href="/admin">Admin</Link> / Lifestyle</p>
         <div className={styles.titleRow}>
-          <h1 className={styles.heading}>Lifestyle</h1>
+          <h1 className="page-title">Lifestyle</h1>
           <Link href="/lifestyle" className={styles.button}>View the page</Link>
         </div>
         <p className={`muted ${styles.sub}`}>
@@ -93,8 +93,8 @@ export default async function LifestyleAdmin({ searchParams }: { searchParams: P
         {q.error && <p className={styles.flashError} role="alert" data-testid="flash">{ERRORS[q.error] ?? "Something went wrong."}</p>}
         {flash && <p className={styles.flash} role="status" data-testid="flash">{FLASH[flash]}</p>}
         {CATEGORIES.map((c) => (
-          <section key={c} className="card section" data-testid={`admin-${c}`}>
-            <h2 className={own.catTitle}>{CATEGORY_LABELS[c].title}</h2>
+          <section key={c} className="open-section" data-testid={`admin-${c}`}>
+            <h2 className="section-title">{CATEGORY_LABELS[c].title}</h2>
             {byCat(c).length === 0 && <p className="muted">Nothing here yet.</p>}
             <ul className={own.list}>
               {byCat(c).map((i) => (

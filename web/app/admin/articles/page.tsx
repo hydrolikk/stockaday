@@ -24,14 +24,14 @@ export default async function ArticlesAdmin({ searchParams }: { searchParams: Pr
       <main className="container">
         <p className={styles.crumbs}><Link href="/admin">Admin</Link> / Articles</p>
         <div className={styles.titleRow}>
-          <h1 className={styles.heading}>Articles</h1>
+          <h1 className="page-title">Articles</h1>
           <form action={createPost}><button type="submit" className={styles.primary}>New article</button></form>
         </div>
         <p className={`muted ${styles.sub}`}>
           A draft is written every Sunday from the week’s data. Read it, edit it, then publish it.
         </p>
         {deleted && <p className={styles.flash} role="status" data-testid="flash">Article deleted.</p>}
-        <section className="card section">
+        <section className="open-section">
           <div className={styles.scroll}>
             <table className={styles.table} data-testid="articles">
               <thead>

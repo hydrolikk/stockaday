@@ -11,7 +11,7 @@
 .level { font-weight: 500; font-size: 0.75rem; color: var(--text-secondary); }
 .desc { margin: 2px 0 0; font-size: 0.85rem; color: var(--text-secondary); }
 .progress { display: grid; gap: 3px; margin-top: 6px; }
-.track { display: block; height: 5px; border-radius: 999px; background: var(--grid); overflow: hidden; }
+.track { display: block; height: 5px; border-radius: 999px; background: var(--border); overflow: hidden; }
 .track span { display: block; height: 100%; background: var(--text-muted); border-radius: inherit; }
 .progressText { font-size: 0.78rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .summary { margin: -4px 0 12px; color: var(--text-secondary); font-size: 0.88rem; }

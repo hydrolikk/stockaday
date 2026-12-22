@@ -1,11 +1,11 @@
-/* One column that never grows past the window: the sector table scrolls inside its card. */
-.wrap { max-width: 860px; margin: 0 auto; padding: 24px 0 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.heading { margin: 0 0 4px; font-size: 1.8rem; letter-spacing: -0.01em; }
-.intro { margin: 0; color: var(--text-secondary); }
 .lead { margin: 0 0 12px; color: var(--text-secondary); }
 .fine { margin: 10px 0 0; font-size: 0.82rem; color: var(--text-muted); }
-.h3 { margin: 16px 0 6px; font-size: 1rem; }
+.h3 { margin: 24px 0 6px; font-size: 1rem; }
 
+/* The two charts side by side on wide screens. */
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+@media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+.charts .h3 { margin-top: 12px; }
 .chart { margin: 0 0 6px; }
 .chart svg { width: 100%; height: auto; display: block; }
 .grid { stroke: var(--grid); stroke-width: 1; }
@@ -32,12 +32,13 @@
 .heat th:first-child, .heat td:first-child { text-align: left; }
 .heat td { text-align: right; padding: 6px 8px; border-radius: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .heat td:first-child { white-space: normal; }
+.heat th:first-child, .heat td:first-child { padding-left: 0; }
 /* The sector names stay in place while the periods scroll past them. */
 .heat th:first-child, .heat td:first-child {
-  position: sticky; left: 0; z-index: 1; background: var(--surface-1); min-width: 7.5em;
-  border-radius: 0; box-shadow: 0 0 0 2px var(--surface-1);
+  position: sticky; left: 0; z-index: 1; background: var(--surface-0); min-width: 7.5em;
+  border-radius: 0; box-shadow: 0 0 0 2px var(--surface-0);
 }
-.heat .market td { font-weight: 600; border-bottom: 1px solid var(--grid); }
+.heat .market td { font-weight: 600; border-bottom: 1px solid var(--border); }
 .count { display: block; font-size: 0.75rem; color: var(--text-muted); }
 .h3p { background: color-mix(in srgb, var(--gain) 45%, transparent); }
 .h2p { background: color-mix(in srgb, var(--gain) 28%, transparent); }

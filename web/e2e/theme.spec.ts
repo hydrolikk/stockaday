@@ -6,11 +6,14 @@ import { login } from "./helpers";
 
 const bodyColor = (page: import("@playwright/test").Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+const headerColor = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => getComputedStyle(document.querySelector("header")!).backgroundColor);
 
 test("dark by default; Miami and light are picked in the menu and remembered", async ({ page }, info) => {
   await login(page, "/stock/KO");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await bodyColor(page)).toBe("rgb(17, 17, 17)");
+  expect(await headerColor(page)).toBe("rgb(25, 25, 25)");
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#191919");
 
   const button = page.getByTestId("menu-button");
@@ -21,10 +24,12 @@ test("dark by default; Miami and light are picked in the menu and remembered", a
   await menu.getByRole("button", { name: "Miami" }).click();
 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "miami");
-  expect(await bodyColor(page)).toBe("rgb(26, 25, 24)");
+  // The page and header colours are the dark theme's own.
+  expect(await bodyColor(page)).toBe("rgb(17, 17, 17)");
+  expect(await headerColor(page)).toBe("rgb(25, 25, 25)");
   // The menu stays open to compare themes; Escape closes it.
   await expect(menu.getByRole("button", { name: "Miami" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#262624");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#191919");
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(page.getByTestId("price-chart")).toBeVisible();
@@ -38,7 +43,7 @@ test("dark by default; Miami and light are picked in the menu and remembered", a
   // Remembered: the next page starts in Miami, with no dark flash (set before React loads).
   await page.goto("/about");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "miami");
-  expect(await bodyColor(page)).toBe("rgb(26, 25, 24)");
+  expect(await bodyColor(page)).toBe("rgb(17, 17, 17)");
 
   await page.getByTestId("menu-button").click();
   await page.getByRole("group", { name: "Color theme" }).getByRole("button", { name: "Light" }).click();

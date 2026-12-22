@@ -18,9 +18,9 @@ export default async function Page() {
   return (
     <>
       <SiteHeader />
-      <main className="container" style={{ display: "grid", placeItems: "center", padding: "32px 0" }}>
-        <div className={`card ${styles.box}`}>
-          <h1 className={styles.title}>Reset your password</h1>
+      <main className="container" style={{ display: "grid", placeItems: "center", padding: "32px 16px" }}>
+        <div className={styles.box}>
+          <h1 className={`page-title ${styles.title}`}>Reset your password</h1>
           <p className="muted" style={{ margin: 0 }}>We will email you a code to choose a new one.</p>
           <ResetForm fake={fakeAuth()} />
           <p className="muted" style={{ marginBottom: 0 }}>

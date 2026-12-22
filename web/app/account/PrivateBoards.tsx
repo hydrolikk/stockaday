@@ -89,7 +89,7 @@ function OwnedBoardCard({ board, origin }: { board: NonNullable<MyBoards["owned"
   const [inviteReply, invite, inviting] = useActionState(inviteAction, start);
   const url = `${origin}/leaderboard/join/${board.joinCode}`;
   return (
-    <div className={styles.boardCard} data-testid="owned-board">
+    <div data-testid="owned-board">
       <div className={styles.boardHead}>
         <div>
           <p className={styles.boardName}>{board.name}</p>
@@ -171,8 +171,8 @@ function OwnedBoardCard({ board, origin }: { board: NonNullable<MyBoards["owned"
 
 export function PrivateBoards({ boards, origin }: { boards: MyBoards; origin: string }) {
   return (
-    <section className={styles.level} id="private-leaderboards" aria-labelledby="boards-heading" data-testid="private-boards">
-      <h2 id="boards-heading" className={styles.subheading}>Private leaderboards</h2>
+    <section className="open-section" id="private-leaderboards" aria-labelledby="boards-heading" data-testid="private-boards">
+      <h2 id="boards-heading" className="section-title">Private leaderboards</h2>
 
       {boards.invites.length > 0 && (
         <div className={styles.boardForm} data-testid="invites">

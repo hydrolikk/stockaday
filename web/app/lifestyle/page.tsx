@@ -29,25 +29,25 @@ export default async function LifestylePage() {
       <SiteHeader />
       <main className="container">
         <div className={styles.wrap}>
-          <h1 className={styles.heading}>Lifestyle</h1>
-          <p className={styles.intro}>A few things picked for people who like markets: what to read, what to wear, where to go.</p>
+          <h1 className="page-title">Lifestyle</h1>
+          <p className="page-intro">A few things picked for people who like markets: what to read, what to wear, where to go.</p>
           <p className={styles.disclosure} data-testid="affiliate-disclosure">
             Some links on this page are affiliate links: if you buy through them, Stock A Day may earn a
             commission, at no extra cost to you. As an Amazon Associate I earn from qualifying purchases.
             Prices and availability are set by each shop.
           </p>
-          {items.length === 0 && <p className="card section muted">Picks are coming soon.</p>}
+          {items.length === 0 && <p className="open-section muted">Picks are coming soon.</p>}
           {CATEGORIES.map((c) => {
             const list = items.filter((i) => i.category === c);
             if (!list.length) return null;
             const label = CATEGORY_LABELS[c];
             return (
-              <section key={c} className="section" aria-labelledby={`lifestyle-${c}`} data-testid={`lifestyle-${c}`}>
-                <h2 id={`lifestyle-${c}`} className={styles.sectionTitle}>{label.title}</h2>
+              <section key={c} className="open-section" aria-labelledby={`lifestyle-${c}`} data-testid={`lifestyle-${c}`}>
+                <h2 id={`lifestyle-${c}`} className={`section-title ${styles.sectionTitle}`}>{label.title}</h2>
                 <p className={styles.sectionIntro}>{label.intro}</p>
                 <ul className={c === "flights" ? styles.grid : styles.shelf}>
                   {list.map((i) => (
-                    <li key={i.id} className={`card ${styles.item}`} data-testid="lifestyle-item">
+                    <li key={i.id} className={styles.item} data-testid="lifestyle-item">
                       {c !== "flights" && (
                         <ItemImage src={coverUrl(i)} title={i.title} author={i.subtitle}
                           kind={c === "books" ? "cover" : "photo"} />

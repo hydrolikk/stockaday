@@ -43,7 +43,7 @@ export default async function EditArticle({ params, searchParams }: Props) {
           <Link href="/admin">Admin</Link> / <Link href="/admin/articles">Articles</Link> / Edit
         </p>
         <div className={styles.titleRow}>
-          <h1 className={styles.heading}>Edit article</h1>
+          <h1 className="page-title">Edit article</h1>
           {live && <Link href={`/blog/${post.slug}`}>View on the site →</Link>}
         </div>
         <p className={`muted ${styles.sub}`} data-testid="article-status">
@@ -54,7 +54,7 @@ export default async function EditArticle({ params, searchParams }: Props) {
         {error && <p className={styles.flashError} role="alert" data-testid="flash">{error}</p>}
         {!error && notice && <p className={styles.flash} role="status" data-testid="flash">{NOTICES[notice]}</p>}
 
-        <section className="card section">
+        <section className="open-section">
           <form action={savePost}>
             <input type="hidden" name="id" value={post.id} />
             <div className={styles.field}>
@@ -97,10 +97,12 @@ export default async function EditArticle({ params, searchParams }: Props) {
           </form>
         </section>
 
-        <h2 className="section-title" style={{ marginTop: 24 }}>Preview (last saved version)</h2>
-        <div className={styles.preview} data-testid="article-preview">
-          <Article post={post} />
-        </div>
+        <section className="open-section">
+          <h2 className="section-title">Preview (last saved version)</h2>
+          <div className={styles.preview} data-testid="article-preview">
+            <Article post={post} />
+          </div>
+        </section>
       </main>
       <SiteFooter />
     </>

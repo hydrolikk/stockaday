@@ -82,7 +82,7 @@ export default async function Home() {
             )}
           />
         ) : (
-          <section className="card section">
+          <section className="open-section">
             <h1 className="section-title">No stock today</h1>
             <p className="muted" style={{ margin: 0 }}>
               No stock is eligible yet: a stock needs a year of prices first.

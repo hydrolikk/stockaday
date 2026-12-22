@@ -60,6 +60,8 @@ test.describe("watchlist", () => {
     await setList(email, [[1, true], [2, true], [3, true], [4, true], [5, true]]);
     await login(page, "/watchlist", { as: email });
     const scroll = page.getByTestId("compare-scroll");
+    // Only the comparator scrolls sideways, never the page.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     await scroll.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
     const box = (await scroll.boundingBox())!;
     for (const label of await page.getByTestId("compare-section").all()) {

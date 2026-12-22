@@ -1,11 +1,9 @@
-.heading { margin: 24px 0 4px; font-size: 1.5rem; }
 .sub { margin: 0 0 16px; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.tile { padding: 12px 14px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px 24px; margin: 20px 0 0; }
 .tileValue { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tileLabel { color: var(--text-secondary); font-size: 0.85rem; }
 .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
-.input { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-0); color: var(--text-primary); min-width: 0; flex: 1 1 220px; }
+.input { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); min-width: 0; flex: 1 1 220px; }
 .button {
   composes: btn from global;
   text-decoration: none; display: inline-flex; align-items: center;
@@ -24,17 +22,19 @@
 .error { white-space: normal; color: var(--text-secondary); font-size: 0.8rem; max-width: 360px; }
 .inline { display: inline; }
 .invites { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
+.invites form { flex: none; }
 .invites li { display: flex; justify-content: space-between; gap: 12px; align-items: center; overflow-wrap: anywhere; }
 .crumbs { margin: 20px 0 0; font-size: 0.85rem; color: var(--text-secondary); }
-.titleRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.titleRow .heading { margin-top: 4px; }
+.titleRow { margin: 24px 0 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.crumbs + .titleRow { margin-top: 4px; }
+.titleRow > h1 { margin: 0; }
 .badgeStrong { composes: badge; font-weight: 700; border-color: var(--text-primary); }
 .flash { border-left: 3px solid var(--text-primary); padding: 8px 12px; background: var(--surface-1); margin: 0 0 12px; }
 .flashError { composes: flash; font-weight: 600; }
 .field { display: grid; gap: 6px; margin-bottom: 14px; }
 .field label { font-weight: 600; font-size: 0.9rem; }
 .hint { font-size: 0.8rem; color: var(--text-secondary); }
-.textInput { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-0); color: var(--text-primary); width: 100%; box-sizing: border-box; }
+.textInput { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); width: 100%; box-sizing: border-box; }
 .bodyInput { composes: textInput; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; line-height: 1.55; min-height: 420px; resize: vertical; }
 .actionsRow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .spacer { flex: 1; }
@@ -46,8 +46,8 @@
 .facts div { min-width: 0; }
 .facts dt { font-size: 0.8rem; color: var(--text-secondary); }
 .facts dd { margin: 2px 0 0; overflow-wrap: anywhere; font-weight: 600; }
-.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-.tool h2 { font-size: 1rem; margin: 0 0 4px; }
+.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 40px; }
+.tools .tool > h2 { margin-bottom: 6px; }
 .tool > p { margin: 0 0 10px; font-size: 0.85rem; color: var(--text-secondary); }
 .userForm { margin: 0; }
 .userForm + .userForm { margin-top: 10px; }
@@ -55,6 +55,6 @@
 .select { composes: input; flex: 1 1 200px; }
 .replyOk { margin: 8px 0 0; font-size: 0.85rem; color: var(--text-secondary); }
 .replyError { margin: 8px 0 0; font-size: 0.85rem; color: var(--loss); font-weight: 600; }
-.dangerZone { border-color: var(--loss); }
+.tools > .dangerZone { border-top-color: var(--loss); }
 .dangerButton { composes: button; border-color: var(--loss); color: var(--loss); }
 .suspended { composes: badge; border-color: var(--loss); color: var(--loss); font-weight: 700; }

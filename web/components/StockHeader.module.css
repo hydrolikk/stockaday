@@ -1,7 +1,7 @@
 .header { margin: 24px 0 16px; }
 .banner { background: var(--surface-1); border: 1px solid var(--border); border-left: 4px solid var(--text-muted); border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; color: var(--text-secondary); }
 .row { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
-.title { font-size: clamp(1.4rem, 3.5vw, 2rem); font-weight: 800; line-height: 1.2; margin: 0; letter-spacing: -0.015em; }
+.title { margin: 0; }
 .meta { margin: 4px 0 0; color: var(--text-secondary); }
 .ticker { font-family: var(--font-mono); font-weight: 600; color: var(--text-primary); }
 .price { text-align: right; }

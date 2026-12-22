@@ -31,12 +31,12 @@ export default async function PastPicks() {
     <>
       <SiteHeader />
       <main className="container">
-        <h1 className={styles.heading}>Past picks</h1>
-        <p className={styles.intro}>
+        <h1 className="page-title">Past picks</h1>
+        <p className="page-intro">
           Every stock of the day, newest first. The return runs from the close before the pick
           date to the latest close, adjusted for splits but not dividends.
         </p>
-        <section className="card section">
+        <section className="open-section">
           {picks.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>No picks yet.</p>
           ) : (

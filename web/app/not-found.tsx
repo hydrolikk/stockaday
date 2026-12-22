@@ -10,7 +10,7 @@ export default async function NotFound() {
     <>
       <SiteHeader />
       <main className="container">
-        <h1>Stock not found</h1>
+        <h1 className="page-title">Stock not found</h1>
         <p>
           That ticker is not an NYSE common stock in our universe.
           {premium && " Search by ticker or name:"}

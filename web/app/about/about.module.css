@@ -1,15 +1,14 @@
-.heading { font-size: 1.5rem; margin: 24px 0 4px; }
-.intro { color: var(--text-secondary); margin: 0 0 8px; max-width: 70ch; }
-.toc { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-size: 0.9rem; }
-.body { max-width: 75ch; }
-.body h2 { font-size: 1.1rem; margin: 0 0 8px; scroll-margin-top: 16px; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 0.9rem; }
+/* The text keeps a readable width; the hairline above it runs across the page. */
+.body > * { max-width: 75ch; }
+.body h2 { scroll-margin-top: 16px; }
 .body h3 { font-size: 0.95rem; margin: 14px 0 4px; }
 .body p, .body li { color: var(--text-primary); }
 .body ul { padding-left: 20px; margin: 6px 0; }
 .formula {
   display: block; margin: 8px 0; padding: 8px 12px; white-space: normal; overflow-wrap: anywhere;
   line-height: 1.7;
-  background: var(--surface-0); border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface-1); border-radius: var(--radius-control);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88rem;
 }
 .note {

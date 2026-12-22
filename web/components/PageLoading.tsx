@@ -69,7 +69,7 @@ function Shape({ kind }: { kind: Placeholder["kind"] }) {
     <>
       <i className={styles.title} />
       <i className={styles.intro} />
-      {kind === "cards" && <div className={styles.cards}>{times(6).map((i) => <i key={i} className={styles.card} />)}</div>}
+      {kind === "cards" && <div className={styles.cards}>{times(5).map((i) => <i key={i} className={styles.card} />)}</div>}
       {kind === "rows" && <div className={styles.rows}>{times(9).map((i) => <i key={i} className={styles.row} />)}</div>}
       {kind === "text" && <div className={styles.text}>{times(8).map((i) => <i key={i} className={styles.words} />)}</div>}
     </>
