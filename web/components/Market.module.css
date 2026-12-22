@@ -50,10 +50,3 @@
 .scale span { padding: 2px 8px; border-radius: 4px; }
 .cycle { margin: 6px 0 0; padding-left: 20px; color: var(--text-secondary); font-size: 0.92rem; }
 .cycle li { margin: 3px 0; }
-
-.strip {
-  margin: 10px 0 16px; padding: 8px 12px; font-size: 0.85rem; color: var(--text-secondary);
-  border: 1px solid var(--border); border-radius: 8px;
-  display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline;
-}
-.strip strong { color: var(--text-primary); font-weight: 600; }

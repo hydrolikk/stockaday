@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  type BreadthRow, breadthLine, breadthSentence, cellTitle, heat, sectorTable,
+  type BreadthRow, breadthSentence, cellTitle, heat, sectorTable,
 } from "@/lib/market";
 import { phaseSentence, rangeSentence, sessionsWords, versus } from "@/lib/trend";
 import { type PeHistory, peSentence, peUnavailable } from "@/lib/scores";
@@ -22,9 +22,6 @@ describe("market breadth", () => {
       + "at a 52-week low; 1,234 rose and 987 fell.",
     );
     expect(breadthSentence([])).toBeNull();
-    expect(breadthLine(rows[rows.length - 1])).toBe(
-      "58% of stocks above their 200-day average · 42 new highs, 17 new lows · 1,234 up, 987 down",
-    );
   });
 });
 

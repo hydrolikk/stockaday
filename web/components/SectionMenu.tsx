@@ -6,8 +6,9 @@ import { useStrip } from "./useStrip";
 
 // The stock page's section menu (SPEC §5.3): a thin row that stays at the top of the screen while
 // the page scrolls under it, with the section being read underlined. Once the vote box has scrolled
-// away, a button at its end leads back to it. The links are plain anchors, so they work before the
-// page is interactive and the Back button returns to where the reader was.
+// away, a button at its end leads back to it, unless both calls are made. The links are plain
+// anchors, so they work before the page is interactive and the Back button returns to where the
+// reader was.
 
 export interface PageSection { id: string; label: string }
 
@@ -18,8 +19,7 @@ export function SectionMenu({ sections }: { sections: PageSection[] }) {
   const nav = useRef<HTMLElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState<string | null>(null);
-  // null while the vote box is in view (or the page has none).
-  const [vote, setVote] = useState<"open" | "voted" | null>(null);
+  const [backToVote, setBackToVote] = useState(false);
   const ids = sections.map((s) => s.id).join(" ");
   useStrip(strip, current);
 
@@ -35,8 +35,8 @@ export function SectionMenu({ sections }: { sections: PageSection[] }) {
       }
       setCurrent(reading);
       const box = document.getElementById("vote");
-      const gone = box !== null && box.getBoundingClientRect().bottom < height; // behind the menu at the top
-      setVote(!gone ? null : box.dataset.state === "voted" ? "voted" : "open");
+      setBackToVote(box !== null && box.dataset.state !== "voted"
+        && box.getBoundingClientRect().bottom < height); // behind the menu at the top
     };
     const soon = () => { frame ||= requestAnimationFrame(read); };
     soon();
@@ -61,9 +61,9 @@ export function SectionMenu({ sections }: { sections: PageSection[] }) {
           </a>
         ))}
       </div>
-      {vote && (
+      {backToVote && (
         <a href="#vote" className={styles.vote} data-testid="back-to-vote">
-          <span aria-hidden="true">↑</span> {vote === "voted" ? "Your calls" : "Back to vote"}
+          <span aria-hidden="true">↑</span> Back to vote
         </a>
       )}
     </nav>

@@ -57,13 +57,25 @@ test.describe("section menu", () => {
       await expect(box).toBeInViewport();
       await expect(back).toHaveCount(0);
 
-      // With both calls made, it names them instead.
-      for (const [id, side] of [["vote-7", "Up"], ["vote-90", "Up"]] as const) {
-        await page.getByTestId(id).getByRole("button", { name: side }).click();
+      // With one call made it still leads back to the other; with both made it is gone, also when the
+      // page is opened after voting. The marked link shows that the menu has read the new position.
+      const risk = page.getByTestId("section-menu").getByRole("link", { name: "Risk" });
+      const toRisk = async () => {
+        await risk.click();
+        await expect(risk).toHaveAttribute("aria-current", "location");
+        await expect(box).not.toBeInViewport();
+      };
+      for (const id of ["vote-7", "vote-90"]) {
+        await page.getByTestId(id).getByRole("button", { name: "Up" }).click();
         await expect(page.getByTestId(id)).toHaveAttribute("data-state", "voted");
+        await toRisk();
+        await expect(back).toHaveCount(id === "vote-7" ? 1 : 0);
       }
-      await page.getByTestId("section-menu").getByRole("link", { name: "News" }).click();
-      await expect(back).toHaveText("↑ Your calls");
+      await page.screenshot({ path: `e2e/screenshots/section-menu-voted-${info.project.name}.png`, animations: "disabled" });
+      await page.goto("/");
+      await expect(box).toHaveAttribute("data-state", "voted");
+      await toRisk();
+      await expect(back).toHaveCount(0);
     });
   });
 
