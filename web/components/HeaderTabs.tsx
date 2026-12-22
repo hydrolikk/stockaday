@@ -8,6 +8,9 @@ import { PageLink } from "./PageLink";
 import { useLoadingTarget } from "./pageLoad";
 import styles from "./SiteHeader.module.css";
 
+// The width of the fade at the strip's edges (SiteHeader.module.css): a tab under it is not in view.
+const FADE_PX = 40;
+
 // The header's tab strip (SPEC §5.4): one row that scrolls sideways when the tabs don't fit,
 // fading at the edge that has more, with the current page's tab underlined in yellow and
 // scrolled into view. Both happen as soon as a tab is clicked, before its page arrives.
@@ -27,7 +30,8 @@ export function HeaderTabs({ tabs }: { tabs: Tab[] }) {
       el.dataset.fade = left && right ? "both" : left ? "left" : right ? "right" : "";
     };
     const tab = el.querySelector<HTMLElement>("[data-marked]");
-    if (tab && (tab.offsetLeft < el.scrollLeft || tab.offsetLeft + tab.offsetWidth > el.scrollLeft + el.clientWidth)) {
+    if (tab && (tab.offsetLeft < el.scrollLeft + FADE_PX
+      || tab.offsetLeft + tab.offsetWidth > el.scrollLeft + el.clientWidth - FADE_PX)) {
       // Centred, by scrolling the strip only (scrollIntoView could move the page too).
       el.scrollLeft = tab.offsetLeft - (el.clientWidth - tab.offsetWidth) / 2;
     }

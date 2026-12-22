@@ -26,7 +26,11 @@ test("a tab moves at once and shows the shape of its page until it arrives", asy
 
   await page.getByTestId("market-link").click();
   await expect(marked(page)).toHaveText("Market");
-  await expect(marked(page)).toBeInViewport({ ratio: 0.99 }); // a phone's strip brings it into view
+  // A phone's strip brings it into view, clear of the 40 px fade at its edges.
+  const strip = (await page.getByTestId("header-tabs").boundingBox())!;
+  const tab = (await marked(page).boundingBox())!;
+  expect(tab.x).toBeGreaterThanOrEqual(strip.x + 40);
+  expect(tab.x + tab.width).toBeLessThanOrEqual(strip.x + strip.width - 40);
   await expect(loading(page)).toHaveAttribute("data-kind", "rows");
   await expect(loading(page).getByRole("status")).toHaveText("Loading…");
   // Over the old page, under the header.
