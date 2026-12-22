@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { dots, login, selectChartType, selectRange } from "./helpers";
 
-// Chart views (SPEC §5.3): line, gain/loss and candlesticks, picked with a button group.
+// Chart views (SPEC §5.3): line, gain/loss and candlesticks, picked with a segmented control.
 test.describe("chart types", () => {
   test.beforeEach(async ({ page }) => login(page, "/stock/KO"));
 
@@ -61,6 +61,31 @@ test.describe("chart types", () => {
     await selectChartType(page, "Line");
     await expect(chart).toHaveAttribute("data-chart-type", "line");
     await expect(page.getByTestId("readout-ohlc")).toHaveCount(0);
+  });
+
+  test("the segmented controls' thumb slides under the chosen option", async ({ page }, info) => {
+    const ranges = page.getByTestId("time-ranges");
+    await expect(ranges).toHaveAttribute("data-thumb", "");
+    // How far the thumb is from the button: 0 once it has slid under it.
+    const off = (group: typeof ranges, label: string) => async () => {
+      const t = (await group.locator("> span[aria-hidden]").boundingBox())!;
+      const b = (await group.getByRole("button", { name: label, exact: true }).boundingBox())!;
+      return Math.max(Math.abs(t.x - b.x), Math.abs(t.width - b.width));
+    };
+    for (const label of ["5Y", "1M", "Max"]) {
+      await ranges.getByRole("button", { name: label, exact: true }).click();
+      await expect.poll(off(ranges, label)).toBeLessThan(1.5);
+    }
+    if (info.project.name === "desktop") {
+      const types = page.getByTestId("chart-types");
+      await selectChartType(page, "Candles");
+      await expect.poll(off(types, "Candles")).toBeLessThan(1.5);
+      await page.mouse.move(0, 0);
+      const head = (await page.locator("section", { has: page.getByTestId("price-chart") }).boundingBox())!;
+      await page.screenshot({ path: `e2e/screenshots/chart-toggles-${info.project.name}.png`,
+        clip: { x: head.x, y: head.y, width: head.width, height: 130 } });
+      await selectChartType(page, "Line");
+    }
   });
 
   test("phones: time ranges in one row under the chart; wide screens: above it", async ({ page }, info) => {

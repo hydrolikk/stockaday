@@ -8,6 +8,7 @@ import {
 } from "lightweight-charts";
 import { EventDots, type DotColors } from "@/components/chart/eventDots";
 import { ChartTypePicker } from "@/components/ChartTypePicker";
+import { useSegmentThumb } from "@/components/segmentThumb";
 import { EventPopover, type PopoverState } from "@/components/EventPopover";
 import { spikeTimes } from "@/lib/analytics";
 import {
@@ -247,6 +248,7 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
   }, [slice, groups, ticks, publishDots, themeTick, chartType, range]);
 
   const shown = hover ?? slice.points[slice.points.length - 1] ?? null;
+  const rangeGroup = useSegmentThumb<HTMLDivElement>(range);
 
   return (
     <section className={`card section ${styles.card}`} aria-labelledby="chart-title">
@@ -258,7 +260,8 @@ export function PriceChart({ ticker, daily, weekly, events, spikes = [] }: {
           <ChartTypePicker value={chartType} onChange={setChartType} />
         </div>
         {/* On phones this row moves under the chart (CSS order), next to the thumb. */}
-        <div role="group" aria-label="Time range" className={`${styles.ranges} ${styles.timeRanges}`} data-testid="time-ranges">
+        <div ref={rangeGroup} role="group" aria-label="Time range" className={`${styles.ranges} ${styles.timeRanges}`} data-testid="time-ranges">
+          <span className={styles.thumb} aria-hidden="true" />
           {RANGES.map((r) => (
             <button
               key={r}
