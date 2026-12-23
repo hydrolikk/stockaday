@@ -61,6 +61,12 @@ test.describe("votes and leaderboard", () => {
       await expect(line).toContainText("50 XP to level 2");
       await expect(line).toHaveAttribute("href", "/account#level");
       await expect(line.getByTestId("level-line-streak")).toHaveCount(0);
+      // One box with nearly square corners; the panels in it are not boxes of their own.
+      await expect(box).toHaveCSS("border-radius", "4px");
+      for (const panel of [week, long]) {
+        await expect(panel).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        await expect(panel).toHaveCSS("border-right-width", "0px");
+      }
       // Two equal panels side by side on wide screens, one above the other on phones.
       const [a, b] = [(await week.boundingBox())!, (await long.boundingBox())!];
       if (info.project.name === "desktop") {

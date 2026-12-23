@@ -1,5 +1,6 @@
-/* The vote box (SPEC §5.11): one of the few boxes on the stock page, so it stands out. */
-.box { display: grid; gap: 16px; padding: 18px 20px 20px; margin: 16px 0; overflow: hidden; }
+/* The vote box (SPEC §5.11): one of the few boxes on the stock page, so it stands out. Its corners
+   are nearly square, and nothing inside it is a box of its own. */
+.box { display: grid; gap: 16px; padding: 18px 20px 20px; margin: 16px 0; border-radius: 4px; overflow: hidden; }
 .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; }
 .headText { flex: 1 1 300px; min-width: 0; }
 .title { margin: 0 0 4px; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.01em; }
@@ -28,13 +29,11 @@
 .clockEnded { background: var(--surface-0); color: var(--text-secondary); }
 .clockEnded::before { background: var(--text-muted); animation: none; }
 
-/* A panel per horizon: two equal columns, one on phones. */
-.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.panel {
-  min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px;
-  border-radius: var(--radius-control); background: var(--surface-0); border: 1px solid var(--border);
-}
-.voted { gap: 8px; padding: 12px 14px; }
+/* A panel per horizon, set apart by hairlines only: two equal columns, one on phones. */
+.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--border); }
+.panel { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 24px 4px 0; }
+.panel + .panel { padding: 14px 0 4px 24px; border-left: 1px solid var(--border); }
+.voted { gap: 8px; }
 .panelHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .horizon { margin: 0; font-size: 1.12rem; font-weight: 800; }
 .panelSub { margin: 0; color: var(--text-secondary); font-size: 0.85rem; }
@@ -138,8 +137,10 @@
 }
 
 @media (max-width: 640px) {
-  .box { padding: 14px 14px 16px; gap: 14px; }
+  .box { padding: 14px 14px 16px; gap: 12px; }
   .title { font-size: 1.2rem; }
   .panels { grid-template-columns: minmax(0, 1fr); }
+  .panel { padding: 14px 0; }
+  .panel + .panel { padding: 14px 0 4px; border-left: 0; border-top: 1px solid var(--border); }
   .actions .button { flex: 1 1 0; justify-content: center; }
 }
