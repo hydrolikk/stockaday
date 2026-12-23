@@ -1,59 +1,69 @@
-.wrap { margin-bottom: 24px; }
 .disclosure { margin: 0; font-size: 0.85rem; color: var(--text-muted); max-width: 90ch; }
-.wrap .sectionTitle { margin-bottom: 2px; }
+.sectionTitle.sectionTitle { margin-bottom: 2px; }
 .sectionIntro { margin: 0 0 18px; color: var(--text-secondary); font-size: 0.9rem; }
-.grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px 32px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-.item { display: flex; flex-direction: column; gap: 6px; }
+.all { margin-top: 26px; }
+
+/* Items: five a row on wide screens, then four, and two on phones. The main page shows one row, or
+   two by two on phones, where the fifth item is left out. */
+.shelf { list-style: none; margin: 0; padding: 0; display: grid; gap: 36px 24px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.item { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: break-word; }
 .subtitle {
   margin: 0; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
   color: var(--eyebrow, var(--text-muted)); text-shadow: var(--eyebrow-glow, none);
 }
-.title { margin: 0; font-size: 1.05rem; }
+.title { margin: 0; font-size: 0.98rem; }
 .note { margin: 0; font-size: 0.9rem; color: var(--text-secondary); }
 /* At least 12px between the text and the button, which sits at the bottom of the item. */
 .item > :nth-last-child(2) { margin-bottom: 6px; }
 .button {
   composes: btn from global;
   /* Pushed to the bottom of the item, so buttons line up whatever the title or note. */
-  align-self: flex-start; margin-top: auto; display: inline-flex; align-items: center; gap: 2px; min-height: 40px;
-  padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 0.9rem; text-decoration: none; white-space: nowrap;
-  position: relative; max-width: 100%;
+  margin-top: auto; display: flex; align-items: center; justify-content: center; min-height: 40px;
+  padding: 8px 10px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; text-align: center; text-decoration: none;
   background: var(--text-primary); color: var(--surface-1);
 }
+/* The whole item leads to the shop. The button must not be a positioned or scaled box, or its
+   ::after would only cover the button. */
+.button::after { content: ""; position: absolute; inset: 0; }
+.button:active:not(:disabled) { transform: none; }
+.button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* Books and vests: five a row on desktop, fewer as the screen narrows, one on phones. */
-.shelf { list-style: none; margin: 0; padding: 0; display: grid; gap: 36px 24px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.shelf .title { font-size: 0.98rem; }
-.shelf .button {
-  align-self: stretch; justify-content: center; text-align: center; white-space: normal;
-  padding: 8px 10px; font-size: 0.85rem;
-}
 .cover {
   aspect-ratio: 2 / 3; width: 100%; border-radius: 4px; overflow: hidden; margin-bottom: 4px;
   background: var(--surface-1); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
-.cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cover img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 200ms ease; }
 .coverFallback {
   height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 14px;
   text-align: center; background: linear-gradient(160deg, var(--surface-1), var(--surface-0));
   border: 1px solid var(--border); border-radius: 4px;
 }
-/* Vests: square product photos, usually on white. */
+/* Clothing and other products: square photos, usually on white. */
 .photo { aspect-ratio: 1 / 1; background: #fff; }
 .photo img { object-fit: contain; }
 .coverTitle { font-weight: 700; font-size: 1rem; line-height: 1.25; }
 .coverAuthor { font-size: 0.8rem; color: var(--text-secondary); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .item:hover .cover img { transform: scale(1.03); }
+}
+
+.browse {
+  composes: btn from global;
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; min-width: 260px; min-height: 44px;
+  margin: 28px auto 0; padding: 8px 20px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-1); color: var(--text-primary); font-size: 0.95rem; font-weight: 700; text-decoration: none;
+}
+.browse:hover { text-decoration: none; }
+.count {
+  padding: 1px 8px; border-radius: 999px; background: var(--surface-0); color: var(--text-secondary);
+  font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums;
+}
 
 @media (max-width: 900px) {
-  .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (max-width: 760px) {
-  .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 18px; }
+  .preview > :nth-child(n + 5) { display: none; }
 }
 @media (max-width: 640px) {
-  .grid, .shelf { grid-template-columns: 1fr; }
-  /* One product a row, narrower than the screen: centred, its text and button too. */
-  .shelf .item { align-items: center; text-align: center; }
-  .shelf .cover, .shelf .button { max-width: 240px; }
-  .shelf .button { align-self: center; width: 100%; padding: 8px 14px; }
+  .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 14px; }
+  .browse { width: 100%; margin-top: 24px; }
 }

@@ -1,71 +1,50 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PageLink } from "@/components/PageLink";
+import { SectionMenu } from "@/components/SectionMenu";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { affiliateIds, affiliateUrl, shopName } from "@/lib/affiliate";
-import { coverUrl } from "@/lib/covers";
 import { isDemo } from "@/lib/demo";
-import { CATEGORIES, CATEGORY_LABELS, type LifestyleItem, visibleItems } from "@/lib/lifestyle";
-import { ItemImage } from "./ItemImage";
+import { shelves } from "@/lib/lifestyle";
+import { PREVIEW_SMALL, nameInText } from "@/lib/lifestyleRules";
+import { ShelfList } from "./ShelfList";
+import { Top } from "./Top";
 import styles from "./lifestyle.module.css";
 
-// The Lifestyle page (SPEC §5.10): curated books, vests and flights with affiliate links. Open to
-// everyone, even while the rest of the site needs the password, because affiliate programs
-// review it (proxy.ts). Read at request time, so an edit in the admin shows at once.
+// The Lifestyle page (SPEC §5.10): a few items of each category, a menu to jump between them and a
+// button to each category's own page. Open to everyone, even while the rest of the site needs the
+// password, because affiliate programs review it (proxy.ts). Read at request time, so an edit in
+// the admin shows at once.
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Lifestyle",
-  description: "Books, vests and flights picked by Stock A Day.",
+  description: "Books, clothing and more, picked by Stock A Day for people who like markets.",
 };
 
 export default async function LifestylePage() {
   if (isDemo()) notFound();
-  const ids = affiliateIds();
-  const items = (await visibleItems())
-    .map((i) => ({ ...i, href: affiliateUrl(i.url, ids) }))
-    .filter((i): i is LifestyleItem & { href: string } => i.href !== null);
+  const list = await shelves();
   return (
     <>
       <SiteHeader />
       <main className="container">
-        <div className={styles.wrap}>
-          <h1 className="page-title">Lifestyle</h1>
-          <p className="page-intro">A few things picked for people who like markets: what to read, what to wear, where to go.</p>
-          <p className={styles.disclosure} data-testid="affiliate-disclosure">
-            Some links on this page are affiliate links: if you buy through them, Stock A Day may earn a
-            commission, at no extra cost to you. As an Amazon Associate I earn from qualifying purchases.
-            Prices and availability are set by each shop.
-          </p>
-          {items.length === 0 && <p className="open-section muted">Picks are coming soon.</p>}
-          {CATEGORIES.map((c) => {
-            const list = items.filter((i) => i.category === c);
-            if (!list.length) return null;
-            const label = CATEGORY_LABELS[c];
-            return (
-              <section key={c} className="open-section" aria-labelledby={`lifestyle-${c}`} data-testid={`lifestyle-${c}`}>
-                <h2 id={`lifestyle-${c}`} className={`section-title ${styles.sectionTitle}`}>{label.title}</h2>
-                <p className={styles.sectionIntro}>{label.intro}</p>
-                <ul className={c === "flights" ? styles.grid : styles.shelf}>
-                  {list.map((i) => (
-                    <li key={i.id} className={styles.item} data-testid="lifestyle-item">
-                      {c !== "flights" && (
-                        <ItemImage src={coverUrl(i)} title={i.title} author={i.subtitle}
-                          kind={c === "books" ? "cover" : "photo"} />
-                      )}
-                      {i.subtitle && <p className={styles.subtitle}>{i.subtitle}</p>}
-                      <h3 className={styles.title}>{i.title}</h3>
-                      {i.note && <p className={styles.note}>{i.note}</p>}
-                      <a className={styles.button} href={i.href} target="_blank" rel="sponsored noopener">
-                        {label.button} on {shopName(i.href)}<span aria-hidden="true"> ↗</span>
-                        <span className="visually-hidden"> (opens in a new tab)</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
+        <Top title="Lifestyle" intro="A few things picked for people who like markets." />
+        {list.length === 0 && <p className="open-section muted">Picks are coming soon.</p>}
+        {list.length > 1 && <SectionMenu sections={list.map((c) => ({ id: `shelf-${c.slug}`, label: c.name }))} />}
+        {list.map((c) => (
+          <section key={c.slug} id={`shelf-${c.slug}`} className="open-section" aria-labelledby={`title-${c.slug}`}
+            data-testid={`lifestyle-${c.slug}`}>
+            <h2 id={`title-${c.slug}`} className={`section-title ${styles.sectionTitle}`}>{c.name}</h2>
+            {c.intro && <p className={styles.sectionIntro}>{c.intro}</p>}
+            <ShelfList shelf={c} preview />
+            {c.items.length > PREVIEW_SMALL && (
+              <PageLink href={`/lifestyle/${c.slug}`} className={styles.browse} data-testid="browse">
+                Browse {nameInText(c.name)}
+                <span className={styles.count}>{c.items.length}<span className="visually-hidden"> items</span></span>
+              </PageLink>
+            )}
+          </section>
+        ))}
       </main>
       <SiteFooter />
     </>

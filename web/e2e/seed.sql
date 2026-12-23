@@ -408,8 +408,8 @@ INSERT INTO blog_posts (slug, title, summary, body, status, week_start, week_end
    'draft', '2026-12-07', '2026-12-11', '{BRK.B}', 'claude-e2e',
    '2026-12-13 03:10+00', '2026-12-13 03:10+00', NULL);
 
--- Lifestyle (SPEC §5.10): migration 0014 seeds the vests and hidden destinations; add a book and
--- show one destination so every group appears.
+-- Lifestyle (SPEC §5.10): migration 0014 seeds four vests and hidden destinations; add books, two
+-- more vests and show one destination so every category appears.
 INSERT INTO lifestyle_items (category, title, subtitle, note, url, position) VALUES
   ('books', 'The Intelligent Investor', 'Benjamin Graham', 'The classic on value investing.',
    'https://www.amazon.com/s?k=the+intelligent+investor', 1),
@@ -420,8 +420,11 @@ INSERT INTO lifestyle_items (category, title, subtitle, note, url, position) VAL
   ('books', 'Example Book Five', 'D. Writer', 'A cover from the link.', 'https://www.amazon.com/gp/product/0000000005', 5),
   ('books', 'Example Book Six', 'E. Writer', 'A cover from the link.', 'https://www.amazon.com/dp/0000000006', 6);
 UPDATE lifestyle_items SET visible = true, url = 'https://flights.booking.com/' WHERE category = 'flights' AND title = 'New York';
--- A vest with a product link (fake ASIN), for its photo.
-UPDATE lifestyle_items SET url = 'https://www.amazon.com/Arcteryx-Vest/dp/B00000000V/ref=sr_1_1' WHERE category = 'vests' AND title = 'Arc''teryx';
+-- A vest with a product link (fake ASIN), for its photo; then one Amazon has no photo of and one it has.
+UPDATE lifestyle_items SET url = 'https://www.amazon.com/Arcteryx-Vest/dp/B00000000V/ref=sr_1_1' WHERE category = 'clothing' AND title = 'Arc''teryx';
+INSERT INTO lifestyle_items (category, title, subtitle, note, url, position) VALUES
+  ('clothing', 'Example Vest Five', 'No photo', '', 'https://www.amazon.com/dp/B000000004?psc=1', 5),
+  ('clothing', 'Example Vest Six', 'With a photo', '', 'https://www.amazon.com/dp/B00000006V', 6);
 
 -- Robot players (SPEC §5.11): one robot with a vote on the pick whose week is still open, so it
 -- shows on the XP board (10 XP) but not on the scored boards. Its player number comes last.

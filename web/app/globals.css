@@ -188,7 +188,7 @@ button, input, select, textarea { font-family: inherit; }
    "the background" is --surface-0. */
 .open-section { margin: 40px 0 0; padding-top: 26px; border-top: 1px solid var(--border); }
 .open-section .section-title { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 14px; }
-/* A section or a focused link scrolled to stops under the stock page's section menu, not behind it: a
+/* A section or a focused link scrolled to stops under the section menu, not behind it: a
    little less than the menu's height, so a section's own top line is covered by the menu's. */
 html:has([data-section-menu]) { scroll-padding-top: 42px; }
 /* Open sections side by side on wide screens. */

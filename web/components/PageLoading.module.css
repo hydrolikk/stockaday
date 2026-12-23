@@ -32,10 +32,14 @@
 @keyframes appear { from { opacity: 0; } }
 @keyframes breathe { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .cover, .column { animation: none; } }
+@media (max-width: 900px) {
+  .cards { grid-template-columns: repeat(4, 1fr); gap: 32px 18px; }
+  .cards > :nth-child(n + 5) { display: none; }
+}
 @media (max-width: 640px) {
   .top { flex-direction: column; gap: 14px; }
   .top > div:last-child { justify-items: start; }
   .column .chart { height: 280px; }
   .tiles { grid-template-columns: repeat(2, 1fr); }
-  .cards { grid-template-columns: 1fr; }
+  .cards { grid-template-columns: repeat(2, 1fr); gap: 28px 14px; }
 }

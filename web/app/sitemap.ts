@@ -2,13 +2,14 @@ import type { MetadataRoute } from "next";
 import { publishedPosts } from "@/lib/blog";
 import { sql } from "@/lib/db";
 import { indexable, isDemo, siteUrl } from "@/lib/demo";
+import { shelves } from "@/lib/lifestyle";
 
 // Read at request time: the build never needs the database.
 export const dynamic = "force-dynamic";
 
 // /sitemap.xml (SPEC §5.5, §5.6). The private site lists nothing. The demo lists every stock
 // page. The public site lists what a visitor can read without paying: the home page, the blog,
-// pricing, the market page, Lifestyle, the leaderboard and the legal pages (stock pages are for members, so search engines would only see
+// pricing, the market page, Lifestyle and its categories, the leaderboard and the legal pages (stock pages are for members, so search engines would only see
 // the paywall).
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!indexable()) return [];
@@ -32,12 +33,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       })),
     ];
   }
-  const posts = await publishedPosts(1000);
+  const [posts, categories] = await Promise.all([publishedPosts(1000), shelves()]);
   return [
     ...pages,
     { url: `${base}/pricing`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/blog`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${base}/lifestyle`, changeFrequency: "weekly", priority: 0.5 },
+    ...categories.map((c) => ({ url: `${base}/lifestyle/${c.slug}`, changeFrequency: "weekly" as const, priority: 0.5 })),
     { url: `${base}/leaderboard`, changeFrequency: "daily", priority: 0.5 },
     ...posts.map((p) => ({
       url: `${base}/blog/${p.slug}`,

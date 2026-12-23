@@ -3,9 +3,12 @@
 .summary { cursor: pointer; overflow-wrap: anywhere; }
 .form { margin-top: 14px; }
 .delete { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
-.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: start; }
 .fields .wide { grid-column: 1 / -1; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; margin: 0 0 14px; align-self: end; min-height: 40px; }
+.category { margin: -4px 0 14px; }
+.category > summary { cursor: pointer; font-size: 0.9rem; color: var(--text-secondary); }
+.category[open] > summary { margin-bottom: 12px; }
 .add { margin-top: 14px; }
 .add summary { cursor: pointer; font-weight: 600; margin-bottom: 12px; }
 @media (max-width: 640px) {

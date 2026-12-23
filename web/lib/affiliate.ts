@@ -29,9 +29,10 @@ export function affiliateUrl(raw: string | null | undefined, ids: AffiliateIds):
   return u.toString();
 }
 
-/** "amazon.com", "booking.com": the shop's name for the button. */
+/** The shop's name for the button: "Amazon", "Booking.com", or its address ("patagonia.com"). */
 export function shopName(url: string): string {
   const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
-  if (isBooking(host)) return "booking.com";
+  if (isAmazon(host)) return "Amazon";
+  if (isBooking(host)) return "Booking.com";
   return host;
 }

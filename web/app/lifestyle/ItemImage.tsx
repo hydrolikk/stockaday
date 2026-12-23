@@ -1,41 +1,38 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import type { ShelfItem } from "@/lib/lifestyleRules";
 import styles from "./lifestyle.module.css";
 
 /**
- * A book's cover or a vest's photo, or a plain card with the title when there is no image.
+ * A book's cover or a product's photo, or a plain card with the title when there is none.
  * Amazon answers an unknown product with a 1×1 pixel instead of an error, so a tiny image
  * counts as missing too.
  */
-export function ItemImage({ src, title, author, kind }: {
-  src: string | null; title: string; author: string; kind: "cover" | "photo";
+export function ItemImage({ item, kind, missing, eager, onMissing }: {
+  item: ShelfItem; kind: "cover" | "photo"; missing: boolean; eager: boolean; onMissing: () => void;
 }) {
-  const [failed, setFailed] = useState(!src);
   const ref = useRef<HTMLImageElement>(null);
-  const check = (img: HTMLImageElement) => {
-    if (img.naturalWidth <= 2) setFailed(true);
+  const check = (img: HTMLImageElement | null) => {
+    if (img?.complete && img.naturalWidth <= 2) onMissing();
   };
   // The image can finish loading before React attaches onLoad.
-  useEffect(() => {
-    const img = ref.current;
-    if (img?.complete) check(img);
-  }, []);
+  useEffect(() => { check(ref.current); });
   return (
     <div className={`${styles.cover} ${kind === "photo" ? styles.photo : ""}`} data-testid="item-image"
-      data-cover={failed ? "fallback" : "image"}>
-      {failed ? (
+      data-cover={missing ? "fallback" : "image"}>
+      {missing || !item.image ? (
         <div className={styles.coverFallback} aria-hidden="true">
-          <span className={styles.coverTitle}>{title}</span>
-          {author && <span className={styles.coverAuthor}>{author}</span>}
+          <span className={styles.coverTitle}>{item.title}</span>
+          {item.subtitle && <span className={styles.coverAuthor}>{item.subtitle}</span>}
         </div>
       ) : (
         // Images come from the shop's image server, in many sizes; next/image would proxy them.
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          ref={ref} src={src!} alt={`${kind === "cover" ? "Cover" : "Photo"} of ${title}`} loading="lazy" decoding="async"
-          referrerPolicy="no-referrer" onLoad={(e) => check(e.currentTarget)}
-          onError={() => setFailed(true)}
+          ref={ref} src={item.image} alt={`${kind === "cover" ? "Cover" : "Photo"} of ${item.title}`}
+          loading={eager ? "eager" : "lazy"} decoding="async"
+          referrerPolicy="no-referrer" onLoad={(e) => check(e.currentTarget)} onError={onMissing}
         />
       )}
     </div>

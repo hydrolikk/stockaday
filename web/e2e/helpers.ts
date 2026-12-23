@@ -66,20 +66,23 @@ export async function selectRange(page: Page, label: string) {
   await expect(page.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
 }
 
-/**
- * Runs `fn` while holding a Postgres advisory lock on today's pick. The test that deletes
- * today's row and the vote tests (which need it) take it, so they never overlap across workers.
- */
-export async function withTodayPickLock<T>(fn: (db: postgres.Sql) => Promise<T>): Promise<T> {
+/** Runs `fn` while holding a Postgres advisory lock, so tests of several workers take turns. */
+async function withLock<T>(key: number, fn: (db: postgres.Sql) => Promise<T>): Promise<T> {
   const db = postgres(ownerUrl(), { max: 1, onnotice: () => {} });
   try {
-    await db`SELECT pg_advisory_lock(4242)`;
+    await db`SELECT pg_advisory_lock(${key})`;
     return await fn(db);
   } finally {
-    await db`SELECT pg_advisory_unlock(4242)`.catch(() => {});
+    await db`SELECT pg_advisory_unlock(${key})`.catch(() => {});
     await db.end();
   }
 }
+
+/** For the test that deletes today's pick and the vote tests, which need it. */
+export const withTodayPickLock = <T>(fn: (db: postgres.Sql) => Promise<T>) => withLock(4242, fn);
+
+/** For the tests that read or change the whole Lifestyle list. */
+export const withLifestyleLock = <T>(fn: (db: postgres.Sql) => Promise<T>) => withLock(4243, fn);
 
 /** Opens today's stock on its own page and says which it is. Locked: another test could change the
  * pick between reading it and opening the page. */
