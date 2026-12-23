@@ -1043,8 +1043,10 @@ and `sector_index` through `web_ro`. A Market tab in the header leads to it.
   year, sorted by the 3-month return. A cell is shaded by its difference from the S&P 500 over the
   same sessions: within 1 point is neutral, then 1–3, 3–7 and more than 7 points, green above and red
   below, with a native title giving both returns. A return is blank when the base session is missing.
-  On phones the table scrolls sideways inside its card, with the sector names fixed; the page itself
-  never scrolls sideways (no page does: `e2e/phone-fit.spec.ts` checks the main pages at 412 and 360 px).
+  On phones up to 640 px wide the five periods all fit, down to 320 px: short headers (1M, 3M, 6M, 1Y,
+  YTD), and "returns in %" once in the header instead of a % in every cell. With less room, such as
+  enlarged text, the table scrolls sideways in its own box, with the sector names fixed; the page
+  itself never scrolls sideways (no page does: `e2e/phone-fit.spec.ts` checks the main pages at 412 and 360 px).
 - **Rotation:** the textbook order of sector leadership through a cycle (Owen and Griffiths, *Mapping
   the Markets*, 2006), labelled as history, not a forecast.
 
