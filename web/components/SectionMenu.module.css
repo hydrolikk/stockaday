@@ -1,4 +1,4 @@
-/* The stock page's section menu (SPEC §5.3). It fills the screen's width with the page's own colour,
+/* The section menu of the stock page (SPEC §5.3) and the Lifestyle page (§5.10). It fills the screen's width with the page's own colour,
    without widening the page: the shadow paints the sides, and the clip keeps it to the menu's height. */
 .menu {
   position: sticky; top: 0; z-index: 15; display: flex; align-items: center; gap: 12px; margin: 20px 0 0;

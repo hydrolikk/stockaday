@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import styles from "./SectionMenu.module.css";
 import { useStrip } from "./useStrip";
 
-// The stock page's section menu (SPEC §5.3): a thin row that stays at the top of the screen while
-// the page scrolls under it, with the section being read underlined. Once the vote box has scrolled
-// away, a button at its end leads back to it, unless both calls are made. The links are plain
-// anchors, so they work before the page is interactive and the Back button returns to where the
-// reader was.
+// The section menu of the stock page (SPEC §5.3) and the Lifestyle page (§5.10): a thin row that
+// stays at the top of the screen while the page scrolls under it, with the section being read
+// underlined. Once the stock page's vote box has scrolled away, a button at its end leads back to
+// it, unless both calls are made. The links are plain anchors, so they work before the page is
+// interactive and the Back button returns to where the reader was.
 
 export interface PageSection { id: string; label: string }
 
@@ -18,6 +18,7 @@ const READING_PX = 80;
 export function SectionMenu({ sections }: { sections: PageSection[] }) {
   const nav = useRef<HTMLElement>(null);
   const strip = useRef<HTMLDivElement>(null);
+  const clicked = useRef<string | null>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [backToVote, setBackToVote] = useState(false);
   const ids = sections.map((s) => s.id).join(" ");
@@ -33,6 +34,11 @@ export function SectionMenu({ sections }: { sections: PageSection[] }) {
         const top = document.getElementById(id)?.getBoundingClientRect().top;
         if (top !== undefined && top <= line + READING_PX) reading = id;
       }
+      // At the bottom of the page the last sections can't reach the menu: the one clicked, else the last.
+      const atEnd = window.scrollY > 0
+        && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      if (atEnd) reading = clicked.current ?? ids.split(" ").at(-1)!;
+      else clicked.current = null;
       setCurrent(reading);
       const box = document.getElementById("vote");
       setBackToVote(box !== null && box.dataset.state !== "voted"
@@ -55,6 +61,7 @@ export function SectionMenu({ sections }: { sections: PageSection[] }) {
         {sections.map((s) => (
           <a
             key={s.id} href={`#${s.id}`} className={styles.link}
+            onClick={() => { clicked.current = s.id; setCurrent(s.id); }}
             aria-current={s.id === current ? "location" : undefined} data-marked={s.id === current || undefined}
           >
             {s.label}

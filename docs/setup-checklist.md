@@ -122,7 +122,7 @@ Each platform's "Link" button on `/account` shows only once its two keys are in 
 
 `/lifestyle` is open without the password, so the programs can review it. Links work as plain
 links until the IDs below are set; then they earn.
-- [ ] Fill the page first in `/admin/lifestyle` (a few books, the vests, flight links): Amazon
+- [ ] Fill the page first in `/admin/lifestyle` (a few books, clothing, flight links; you can add categories): Amazon
       reviews a site with real content.
 - [ ] Amazon Associates (affiliate-program.amazon.com, or your country's store): sign up with
       `https://stockaday.app/lifestyle` as the site. Three qualifying sales within 180 days are
@@ -134,8 +134,8 @@ links until the IDs below are set; then they earn.
       the network's tracking links straight into each destination (those are kept as they are).
       Destinations stay hidden until they have a link.
 - [ ] Redeploy after setting the variables; `/admin/lifestyle` shows "set" next to each ID.
-- Note: migration 0014 gives `web_app` its rights on `lifestyle_items` only if the role exists
-  when it runs. If `web_app` is recreated afterwards, Claude re-runs that grant (section 1).
+- Note: migrations 0014 and 0033 give `web_app` its rights on `lifestyle_items` and
+  `lifestyle_categories` only if the role exists when they run. If `web_app` is recreated afterwards, Claude re-runs that grant (section 1).
 
 ## 6c. Sponsored cards (stock pages and articles, SPEC §5.13)
 

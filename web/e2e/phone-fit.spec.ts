@@ -6,7 +6,7 @@ import { login } from "./helpers";
 // inside their own box. The width is polled, as the charts follow the window after the first paint.
 const PAGES = [
   "/", "/market", "/stock/KO", "/past-picks", "/watchlist", "/leaderboard", "/blog",
-  "/blog/staples-steady-as-banks-wobble-2026-12-04", "/lifestyle", "/about", "/pricing", "/account",
+  "/blog/staples-steady-as-banks-wobble-2026-12-04", "/lifestyle", "/lifestyle/books", "/about", "/pricing", "/account",
   "/admin", "/terms", "/privacy", "/disclaimer",
 ];
 

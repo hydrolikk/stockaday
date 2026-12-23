@@ -36,8 +36,10 @@ describe("affiliate links (SPEC §5.10)", () => {
   });
 
   it("names the shop", () => {
-    expect(shopName("https://www.amazon.com/s?k=x")).toBe("amazon.com");
-    expect(shopName("https://flights.booking.com/x")).toBe("booking.com");
+    expect(shopName("https://www.amazon.com/s?k=x")).toBe("Amazon");
+    expect(shopName("https://amazon.co.uk/dp/X")).toBe("Amazon");
+    expect(shopName("https://flights.booking.com/x")).toBe("Booking.com");
+    expect(shopName("https://amazon.com.evil.io/x")).toBe("amazon.com.evil.io");
     expect(shopName("https://www.patagonia.com/x")).toBe("patagonia.com");
   });
 });

@@ -454,7 +454,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | `/watchlist` | Members: the watchlist and the comparator (§5.12). |
 | `/market` | Everyone: market breadth and sector performance (§5.14). Linked from the header. |
 | `/about` | Methodology: data sources, how events are placed on the chart, and every analytics formula from §6, including the financial ratios (`/about#ratios`). Doubles as portfolio documentation. |
-| `/lifestyle` | Curated books, vests and flights with affiliate links (§5.10). Open without the password. |
+| `/lifestyle`, `/lifestyle/[category]` | Curated things to buy, by category, with affiliate links (§5.10). Open without the password. |
 | `/login` | Password form. |
 | `/api/search?q=` | Returns the top 8 matches: the exact ticker, then tickers starting with `q`, then company names containing words that start with `q`. Within each group, active stocks come first, then by average dollar volume. Delisted stocks are included and flagged. Cached for 1 hour. Requires the session cookie (401 otherwise). |
 
@@ -656,7 +656,7 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   not changed here. The Neon Auth calls run as the signed-in admin, whose Neon Auth role must be
   `admin`; under the e2e fake sign-in they are skipped.
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
-  invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items` (§5.10) and
+  invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items`, `lifestyle_categories` (§5.10) and
   `pick_votes`, `private_boards`, `private_board_members` and `private_board_invites` (§5.11)
   and `watchlist` (§5.12), `xp_adjustments`, `stream_links`, insert `achievement_awards` (§5.11), and delete `app_users` (an admin deleting an account),
   and read `pick_results`, `stock_of_the_day`, `xp_events`, `player_stats`,
@@ -716,7 +716,7 @@ Weekly articles for readers and search engines, built from this site's data and 
 - **Indexing:** `indexable()` (`web/lib/demo.ts`) is true on the demo and with `PUBLIC_SITE=1`.
   Then `robots.txt` allows crawling (not `/api/`, `/admin`, `/account`, `/auth/`, `/login`) and
   names `/sitemap.xml`, and the `noindex` header and meta tag go away. The sitemap lists `/`,
-  `/about`, the legal pages, and on the public site `/pricing`, `/blog`, `/lifestyle` and every published
+  `/about`, the legal pages, and on the public site `/pricing`, `/blog`, `/lifestyle` with its categories and every published
   article (with its last change); on the demo, `/past-picks` and every stock. Member-only stock
   pages are not listed on the public site. The private site's sitemap is empty.
 
@@ -729,28 +729,42 @@ the server), as in development and e2e. With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` a
 `SENTRY_PROJECT`, the build uploads source maps and deletes them from the output.
 
 ### 5.10 Lifestyle
-`/lifestyle` lists a few curated things to buy, in three groups: books (Amazon), sleeveless
-vests by brand (Amazon or the brand's shop) and flights to financial centres (Booking.com).
-- **Data:** `lifestyle_items` (migration 0014): category (`books`, `vests`, `flights`), title,
-  subtitle, note, `url` (https only, or empty), `cover_url` (migration 0026, books and vests, https or empty), position, visible. The page reads it through
-  `web_ro`; the admin edits it at `/admin/lifestyle` through `web_app`. Only visible items with a
-  link show; an empty group is left out. The migration seeds four vest brands (Amazon search
-  links) and twelve hidden destinations waiting for a Booking.com link.
+A page to shop from: a few curated things in categories, each linking to a shop. It starts with
+books (Amazon), clothing (sleeveless vests by brand: Amazon or the brand's shop) and flights to
+financial centres (Booking.com); the admin adds others.
+- **`/lifestyle`** shows the first items of each category: a row of five on wide screens, four at
+  900 px or less, two by two on phones (≤ 640 px). With more than four, a "Browse books" button with
+  their number leads to the category's page. Items with a picture come first; as only Amazon's
+  answer tells whether it has one, an item found without gives its place to the next. The stock
+  page's section menu (§5.3) jumps between the categories and stays in view, marking the one in
+  view with the yellow bar; at the bottom of the page it marks the one clicked, else the last.
+- **`/lifestyle/<category>`** shows all of one category in the admin's order, with the items'
+  notes (the main page leaves them out next to a picture). The same menu leads to the other
+  categories and back ("All"). An unknown or empty category is a 404.
+- **An item** is its picture, author or brand, title and a "Buy on Amazon" button at the bottom.
+  All of it leads to the shop, the picture too.
+- **Data:** `lifestyle_categories` (migration 0033): slug (the page's address, made from the first
+  name and never changed), name, introduction, the button's words, the kind of picture (2:3 cover,
+  square photo or none), position. `lifestyle_items` (migration 0014): category, title,
+  subtitle, note, `url` (https only, or empty), `cover_url` (migration 0026, https or empty),
+  position, visible. The pages read them through `web_ro`; the admin edits them at
+  `/admin/lifestyle` through `web_app`: items can move to another category, and only an empty
+  category can be deleted. Only visible items with a link show; an empty category is left out.
+  Before 0033 has run, the pages show the three first categories, which can't be edited yet.
 - **Affiliate IDs:** the stored link is the plain one. `web/lib/affiliate.ts` adds `tag=` from
   `AMAZON_ASSOCIATE_TAG` to Amazon links and `aid=` from `BOOKING_AFFILIATE_ID` to Booking.com
   links when the page renders, and leaves a link that already has one alone. Empty = plain links.
 - **Links** open in a new tab with `rel="sponsored noopener"`.
-- **Images:** each book shows its cover and each vest its photo, loaded by the visitor's browser
-  from Amazon's image server (`m.media-amazon.com/images/P/{ASIN}…`), the ASIN read from the
-  item's `/dp/` link (`web/lib/covers.ts`). `cover_url` replaces it. With neither, or when Amazon
-  answers with its 1×1 placeholder, a plain card with the title and subtitle shows. Covers are
-  2:3, vest photos square on white. Books and vests sit five a row on desktop, four and then
-  three as the screen narrows, and one a row on phones (≤ 640 px), centred, with the text and a
-  button as wide as the cover; the buy button sits at the bottom of each item. Flights stay text only.
-- **Disclosure** at the top: affiliate links may earn a commission, and "As an Amazon Associate
-  I earn from qualifying purchases." `/privacy` and `/terms` say the same.
-- **Access:** open without the shared password (affiliate programs review the page before
-  accepting a site), in the header and the public sitemap. Not in the demo (404).
+- **Images** are loaded by the visitor's browser from Amazon's image server
+  (`m.media-amazon.com/images/P/{ASIN}…`), the ASIN read from the item's `/dp/` link
+  (`web/lib/covers.ts`). `cover_url` replaces it. With neither, or when Amazon answers with its 1×1
+  placeholder, a plain card with the title and subtitle shows.
+- **No prices, stock levels or star ratings:** Amazon lets affiliates show prices only through its
+  own links or its API.
+- **Disclosure** at the top of every page: a purchase may earn a commission, and "As an Amazon
+  Associate I earn from qualifying purchases." `/privacy` and `/terms` say the same.
+- **Access:** open without the shared password, the categories' pages too (affiliate programs
+  review them before accepting a site), in the header and the public sitemap. Not in the demo (404).
 
 ### 5.11 Votes and leaderboard
 Registered users call the stock of the day twice: will it close higher or lower a week later, and

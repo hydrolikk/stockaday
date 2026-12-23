@@ -6,6 +6,7 @@ vi.mock("@/lib/blog", () => ({
     { slug: "a-week-of-dividends-2026-12-11", updatedAt: "2026-12-13T10:00:00.000Z", publishedAt: "2026-12-12T10:00:00.000Z" },
   ]),
 }));
+vi.mock("@/lib/lifestyle", () => ({ shelves: vi.fn(async () => [{ slug: "books" }, { slug: "clothing" }]) }));
 
 const { default: sitemap } = await import("@/app/sitemap");
 
@@ -29,7 +30,8 @@ describe("sitemap.xml", () => {
     expect(urls).toEqual([
       "https://stockaday.app/", "https://stockaday.app/about", "https://stockaday.app/market", "https://stockaday.app/disclaimer",
       "https://stockaday.app/terms", "https://stockaday.app/privacy", "https://stockaday.app/pricing",
-      "https://stockaday.app/blog", "https://stockaday.app/lifestyle", "https://stockaday.app/leaderboard",
+      "https://stockaday.app/blog", "https://stockaday.app/lifestyle", "https://stockaday.app/lifestyle/books",
+      "https://stockaday.app/lifestyle/clothing", "https://stockaday.app/leaderboard",
       "https://stockaday.app/blog/a-week-of-dividends-2026-12-11",
     ]);
     const post = (await sitemap()).at(-1)!;
