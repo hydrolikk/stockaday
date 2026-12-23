@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 import psycopg
 
 from jobs.prices.service import BENCHMARK
+from jobs.sessions import finished_trading_days
 
 COVERAGE_FAIL = 0.95
 COVERAGE_WARN = 0.99
@@ -55,7 +56,8 @@ class Health:
         }
 
 
-def check(conn: psycopg.Connection[Any]) -> Health:
+def check(conn: psycopg.Connection[Any], now: datetime | None = None) -> Health:
+    """With `now`, also tells when the S&P 500 itself lacks the last finished session."""
     row = conn.execute(
         "SELECT max(session_date) FROM benchmark_prices WHERE symbol = %s", (BENCHMARK,)
     ).fetchone()
@@ -63,6 +65,10 @@ def check(conn: psycopg.Connection[Any]) -> Health:
     if h.latest_session is None:
         h.failures.append("no benchmark data: cannot tell the last market session")
         return h
+    if now is not None and h.latest_session < (due := finished_trading_days(now, 1)[0]):
+        h.warnings.append(
+            f"no S&P 500 level for {due}: prices may be a session old (or the market was closed)"
+        )
 
     rows = conn.execute(
         "SELECT s.ticker, EXISTS (SELECT 1 FROM daily_prices d WHERE d.security_id = s.security_id"

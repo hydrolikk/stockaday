@@ -11,7 +11,7 @@ import json
 import math
 import time
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
@@ -24,6 +24,8 @@ from jobs.analytics import trend as tm
 from jobs.financials import metric as fm
 
 NO_SECTOR = {None, "", "Unclassified"}
+RECENT_SESSIONS = 60  # where thin sessions are looked for (well_covered)
+THIN_SHARE = 0.5  # a session with prices for fewer than this share of the usual stocks is thin
 
 
 @dataclass
@@ -33,6 +35,7 @@ class AnalyticsResult:
     without_prices: int = 0
     sectors: int = 0
     breadth_sessions: int = 0
+    thin_sessions: list[str] = field(default_factory=list)  # left out: too few prices
     exclusions: list[tuple[str, str, float]] = field(default_factory=list)
     status: dict[str, Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
     seconds: float = 0.0
@@ -44,6 +47,7 @@ class AnalyticsResult:
             "without_prices": self.without_prices,
             "sectors": self.sectors,
             "breadth_sessions": self.breadth_sessions,
+            "thin_sessions": self.thin_sessions,
             "exclusions": len(self.exclusions),
             "exclusion_sample": self.exclusions[:20],
             "status": {k: dict(v) for k, v in self.status.items()},
@@ -132,6 +136,27 @@ def load(conn: psycopg.Connection[Any]) -> Inputs:
         actions,
         filings,
         news,
+    )
+
+
+def well_covered(inp: Inputs) -> tuple[Inputs, list[date]]:
+    """Without the recent sessions for which most stocks have no price (SPEC §4.1: the provider
+    can be days late), and which sessions those are. Everything is then computed as if the
+    market had not opened that day; the job rewrites it all once the prices are there."""
+    recent = inp.calendar[-RECENT_SESSIONS:]
+    counts = inp.prices["d"].value_counts().reindex(recent, fill_value=0)
+    thin = recent[counts.to_numpy() < THIN_SHARE * float(counts.median())]
+    if len(thin) == 0:
+        return inp, []
+    calendar = inp.calendar.difference(thin)
+    return (
+        replace(
+            inp,
+            calendar=calendar,
+            market=inp.market.loc[calendar],
+            prices=inp.prices[~inp.prices["d"].isin(thin)],
+        ),
+        [pd.Timestamp(t).date() for t in thin],
     )
 
 
@@ -306,7 +331,8 @@ def _per_stock(
 def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
     started = time.monotonic()
     result = AnalyticsResult()
-    inp = load(conn)
+    inp, thin = well_covered(load(conn))
+    result.thin_sessions = [d.isoformat() for d in thin]
     if len(inp.calendar) < 2:
         raise RuntimeError("no S&P 500 sessions in benchmark_prices: run jobs.prices first")
     latest = inp.calendar[-1]

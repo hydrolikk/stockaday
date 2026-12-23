@@ -29,7 +29,7 @@ Jobs (each lands in the milestone that builds it; see SPEC §8):
 ```bash
 uv run --project jobs python -m jobs.universe            # NYSE and Nasdaq listings; --max-new 800 as nightly does
 uv run --project jobs python -m jobs.prices backfill     # resumable
-uv run --project jobs python -m jobs.prices nightly
+uv run --project jobs python -m jobs.prices nightly      # also rebuilds a session Yahoo left empty, from hourly prices
 uv run --project jobs python -m jobs.sec
 uv run --project jobs python -m jobs.sec --refetch-facts   # download every companyfacts again (--tickers to limit)
 uv run --project jobs python -m jobs.news

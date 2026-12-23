@@ -3,6 +3,9 @@
 backfill: full history for every active stock that needs it (new, or flagged after a split).
 nightly:  recent days for every active stock, plus full history for up to
           MAX_FULL_PER_NIGHT flagged ones; a newly seen split triggers a full re-download.
+          Then, on nights when the daily history still lacks a finished session for many stocks
+          (Yahoo sends an empty row, sometimes for a day or more), that session is rebuilt from
+          hourly prices (fill_gaps). The next nights fetch it again and overwrite it.
 """
 
 from __future__ import annotations
@@ -15,7 +18,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as dtime
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import pandas as pd
 import psycopg
@@ -23,6 +25,7 @@ import psycopg
 from jobs.net import RETRY_WAITS
 from jobs.prices import store
 from jobs.providers import PriceBatch, PriceProvider
+from jobs.sessions import NEW_YORK, SESSION_FINAL_AFTER, finished_trading_days
 
 log = logging.getLogger(__name__)
 
@@ -30,8 +33,11 @@ BENCHMARK = "^GSPC"
 LOOKBACK_DAYS = 10  # re-fetch ~5 sessions to pick up late corrections
 MAX_FULL_PER_NIGHT = 1000  # room for a night of new listings (jobs.nightly) and any splits
 MAX_DEAD_BATCHES = 3  # whole batches refused in a row: the provider is down, stop asking
-NEW_YORK = ZoneInfo("America/New_York")
-SESSION_FINAL_AFTER = dtime(17, 0)  # NY time; the close is 16:00, plus a margin
+GAP_SESSIONS = 3  # how many of the latest sessions are checked for missing prices
+GAP_SHARE = 0.01  # rebuild a session that more than this share of the stocks lack
+GAP_MAX_MOVE = 0.4  # a rebuilt close further than this from the last one is left out
+GAP_PAUSE = 0.2  # of the usual pause between batches: these are small requests
+GAP_MAX_SECONDS = 60 * 60  # about 6,000 stocks; the night has other steps to do
 
 
 def unfinished_session(now: datetime) -> date | None:
@@ -58,6 +64,9 @@ class FinishedSessionsOnly:
             batch.bars = batch.bars[batch.bars["session_date"] != day]
         return batch
 
+    def fetch_sessions(self, symbols: Sequence[str], days: Sequence[date]) -> PriceBatch:
+        return self.inner.fetch_sessions(symbols, days)
+
 
 @dataclass
 class RunConfig:
@@ -81,6 +90,7 @@ class RunResult:
     benchmark_rows: int = 0
     deferred_full: int = 0
     not_tried: int = 0  # left for the next night: the provider stopped answering
+    rebuilt: dict[str, int] = field(default_factory=dict)  # session -> stocks (fill_gaps)
 
     def stats(self) -> dict[str, Any]:
         return {
@@ -94,6 +104,7 @@ class RunResult:
             "benchmark_rows": self.benchmark_rows,
             "deferred_full": self.deferred_full,
             "not_tried": self.not_tried,
+            "rebuilt": self.rebuilt,
         }
 
 
@@ -200,6 +211,79 @@ def update_benchmark(
         return store.upsert_benchmark(conn, BENCHMARK, batch.bars)
 
 
+def fill_gaps(
+    conn: psycopg.Connection[Any],
+    provider: PriceProvider,
+    targets: Sequence[Target],
+    cfg: RunConfig,
+    now: datetime,
+    sleep: Callable[[float], None],
+    clock: Callable[[], float] = time.monotonic,
+) -> dict[str, int]:
+    """Rebuild recent finished sessions the daily history lacks. Returns session -> stocks."""
+    days = finished_trading_days(now, GAP_SESSIONS)
+    stored = {
+        r[0]
+        for r in conn.execute(
+            "SELECT session_date FROM benchmark_prices WHERE symbol = %s"
+            " AND session_date = ANY(%s)",
+            (BENCHMARK, days),
+        )
+    }
+    if len(stored) < len(days):
+        lacking = [d for d in days if d not in stored]
+        try:
+            index = provider.fetch_sessions([BENCHMARK], lacking).bars
+        except Exception as exc:
+            log.warning("%s: could not rebuild %s (%s)", BENCHMARK, lacking, exc)
+        else:
+            with conn.transaction():
+                store.upsert_benchmark(conn, BENCHMARK, index)
+            stored |= set(index["session_date"])
+    # Without an index level there was no session: a one-off closing the calendar can't know.
+    days = [d for d in days if d in stored]
+
+    tickers = {t.security_id: t.ticker for t in targets}
+    before: dict[tuple[str, date], float] = {}
+    per_day: dict[date, int] = {}
+    for sid, day, close in store.missing_sessions(conn, tickers, days):
+        before[(tickers[sid], day)] = float(close)
+        per_day[day] = per_day.get(day, 0) + 1
+    gaps = [d for d, n in sorted(per_day.items()) if n > len(tickers) * GAP_SHARE]
+    todo = [t for t in targets if any((t.ticker, d) in before for d in gaps)]
+    rebuilt: dict[str, int] = {}
+    if not todo:
+        return rebuilt
+    log.warning("no daily prices for %s: rebuilding %d stocks", gaps, len(todo))
+
+    dead_batches = 0
+    started = clock()
+    for i, chunk in enumerate(_chunks(todo, cfg.batch_size)):
+        if dead_batches >= MAX_DEAD_BATCHES or clock() - started > GAP_MAX_SECONDS:
+            log.warning("rebuilding stopped after %d of %d stocks", i * cfg.batch_size, len(todo))
+            break
+        if i:
+            sleep(random.uniform(*cfg.pause) * GAP_PAUSE)
+        try:
+            bars = provider.fetch_sessions([t.ticker for t in chunk], gaps).bars
+        except Exception as exc:
+            log.warning("rebuilding failed for a batch: %s", exc)
+            bars = PriceBatch().bars
+        dead_batches = dead_batches + 1 if bars.empty else 0
+        # A stock can lack one of these days and have the official figures of another.
+        last = [before.get((r["symbol"], r["session_date"])) for r in store.records(bars)]
+        moves = zip(bars["close"], last, strict=True)
+        keep = [prev is not None and abs(c / prev - 1) <= GAP_MAX_MOVE for c, prev in moves]
+        bars = bars[pd.Series(keep, index=bars.index, dtype=bool)]
+        ids = {t.ticker: t.security_id for t in chunk if t.ticker in set(bars["symbol"])}
+        with conn.transaction():
+            store.upsert_bars(conn, ids, bars)
+            store.record_success(conn, ids.values(), full=False)
+        for d in bars["session_date"]:
+            rebuilt[str(d)] = rebuilt.get(str(d), 0) + 1
+    return rebuilt
+
+
 def run(
     conn: psycopg.Connection[Any],
     provider: PriceProvider,
@@ -299,4 +383,7 @@ def run(
     each([t for t in full if not t.failures] + split_refetch, do_full)
     if result.not_tried:
         log.warning("the price provider stopped answering: %d stocks not tried", result.not_tried)
+    elif cfg.mode == "nightly":
+        answered = [t for t in targets if t.ticker not in result.failed]
+        result.rebuilt = fill_gaps(conn, provider, answered, cfg, now, sleep)
     return result

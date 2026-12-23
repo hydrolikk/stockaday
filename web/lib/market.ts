@@ -13,6 +13,14 @@ export const share = (part: number, whole: number): number | null =>
 
 const pct0 = (v: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 
+/** Without the sessions for which most stocks have no price (the provider can be days late):
+ *  fewer than half of the usual number. The same rule as jobs/analytics/service.py. */
+export function wellCovered(rows: BreadthRow[]): BreadthRow[] {
+  const counts = rows.map((r) => r.stocks).sort((a, b) => a - b);
+  const usual = counts[Math.floor(counts.length / 2)] ?? 0;
+  return rows.filter((r) => r.stocks * 2 >= usual);
+}
+
 /** The latest session in one sentence, with the 200-day share a month (21 sessions) before. */
 export function breadthSentence(rows: BreadthRow[]): string | null {
   if (!rows.length) return null;

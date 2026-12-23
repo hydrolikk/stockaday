@@ -4,7 +4,12 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from jobs.sessions import SessionCalendar
+from jobs.sessions import (
+    SessionCalendar,
+    finished_trading_days,
+    is_trading_day,
+    nyse_holidays,
+)
 
 
 def weekdays(start: date, end: date, holidays: set[date] = frozenset()) -> list[date]:  # type: ignore[assignment]
@@ -77,3 +82,39 @@ def test_empty_calendar() -> None:
 def test_naive_timestamps_are_rejected() -> None:
     with pytest.raises(ValueError):
         CAL.place(datetime(2026, 3, 6, 12, 0))
+
+
+def test_nyse_holidays() -> None:
+    """The same days as web/tests/votes.test.ts."""
+    assert sorted(map(str, nyse_holidays(2026))) == [
+        "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19",
+        "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
+    ]  # fmt: skip
+    assert sorted(map(str, nyse_holidays(2027))) == [
+        "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18",
+        "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
+    ]  # fmt: skip
+    # 1 January 2028 is a Saturday: not moved back into December.
+    assert is_trading_day(date(2027, 12, 31)) and date(2028, 1, 1) not in nyse_holidays(2028)
+
+
+@pytest.mark.parametrize(
+    ("now", "expected"),
+    [
+        (utc(2026, 12, 23, 1, 30), date(2026, 12, 22)),  # the night after Tuesday's session
+        (utc(2026, 12, 23, 15, 0), date(2026, 12, 22)),  # Wednesday morning: not over yet
+        (utc(2026, 12, 23, 22, 30), date(2026, 12, 23)),  # 17:30 in New York
+        (utc(2026, 12, 26, 2, 0), date(2026, 12, 24)),  # Christmas was closed
+        (utc(2026, 12, 28, 2, 0), date(2026, 12, 24)),  # so was the weekend
+    ],
+)
+def test_last_finished_trading_day(now: datetime, expected: date) -> None:
+    assert finished_trading_days(now, 1) == [expected]
+
+
+def test_finished_trading_days_are_oldest_first() -> None:
+    assert finished_trading_days(utc(2026, 12, 29, 2, 0), 3) == [
+        date(2026, 12, 23),
+        date(2026, 12, 24),
+        date(2026, 12, 28),
+    ]

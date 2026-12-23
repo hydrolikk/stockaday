@@ -28,6 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  written              {result.written:>6}")
     print(f"  without prices       {result.without_prices:>6}")
     print(f"  sector indices       {result.sectors:>6}")
+    if result.thin_sessions:
+        print(f"  left out             {', '.join(result.thin_sessions)} (prices still missing)")
     for card, counts in result.status.items():
         parts = ", ".join(f"{k} {v}" for k, v in counts.most_common())
         print(f"  {card:<20} {parts}")

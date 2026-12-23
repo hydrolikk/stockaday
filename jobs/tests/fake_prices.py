@@ -43,6 +43,9 @@ class FakePriceProvider:
     actions: dict[str, pd.DataFrame] = field(default_factory=dict)
     fail_times: dict[str, int] = field(default_factory=dict)  # symbol -> failures left (-1: always)
     raise_times: int = 0  # whole-call exceptions left
+    empty_days: set[date] = field(default_factory=set)  # days the daily history lacks
+    hourly: dict[str, pd.DataFrame] = field(default_factory=dict)  # what fetch_sessions knows
+    session_calls: list[tuple[list[str], list[date]]] = field(default_factory=list)
     calls: list[Call] = field(default_factory=list)
     name: str = "fake"
 
@@ -75,6 +78,7 @@ class FakePriceProvider:
                 continue
             lo, hi = start or date.min, end or date.max
             b = b[(b["session_date"] >= lo) & (b["session_date"] <= hi)]
+            b = b[~b["session_date"].isin(self.empty_days)]
             if b.empty:
                 errors[s] = "no data in range"
                 continue
@@ -88,4 +92,17 @@ class FakePriceProvider:
                 pd.concat(acts, ignore_index=True) if acts else pd.DataFrame(columns=ACTION_COLUMNS)
             ),
             errors=errors,
+        )
+
+    def fetch_sessions(self, symbols: Sequence[str], days: Sequence[date]) -> PriceBatch:
+        self.session_calls.append((list(symbols), list(days)))
+        found = [
+            b[b["session_date"].isin(list(days))]
+            for b in (self.hourly.get(s) for s in symbols)
+            if b is not None
+        ]
+        bars = pd.concat(found, ignore_index=True) if found else pd.DataFrame(columns=BAR_COLUMNS)
+        return PriceBatch(
+            bars=bars,
+            errors={s: "no hourly prices" for s in symbols if s not in set(bars["symbol"])},
         )
