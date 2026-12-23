@@ -3,12 +3,13 @@
 /* The bar: the logo on the left; search, account links and the menu on the right. */
 .bar { display: flex; align-items: center; flex-wrap: wrap; min-height: 60px; gap: 8px 14px; }
 .brand { display: flex; /* no space for descenders under it, so it is centred */ color: var(--text-primary); text-decoration: none; margin-right: auto; }
-/* The logo fills most of the bar's height without making it taller. Under 384 px it shrinks with the
-   screen, so that a visitor's Register or "Unlock all" still fits beside it down to 320 px, with room
-   to spare: the wordmark is in the device's own font, and some are much wider than others. */
+/* The logo fills most of the bar's height without making it taller. The mark shrinks with the screen
+   under 384 px and the wordmark under 416 px, so that a visitor's Register or "Unlock all" still
+   fits beside them down to 320 px, with room to spare: the wordmark is in the device's own font, and
+   some are much wider than others. */
 .logo { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .mark { flex: none; width: clamp(32px, 18.75vw - 28px, 44px); height: auto; aspect-ratio: 1; filter: var(--logo-glow, none); }
-.name { font-size: clamp(20px, 15.625vw - 30px, 30px); line-height: 1; padding-right: 0.08em; /* room for the italic dot */ }
+.name { font-size: clamp(20px, 12.6vw - 18.35px, 34px); line-height: 1; padding-right: 0.08em; /* room for the italic dot */ }
 .actions { display: flex; align-items: center; gap: 4px 12px; white-space: nowrap; font-size: 0.95rem; }
 .actions a { color: var(--text-secondary); text-decoration: none; }
 .actions a:hover { color: var(--text-primary); text-decoration: underline; }
@@ -69,7 +70,7 @@
   .search[data-open] > * { max-width: none; }
 }
 @media (max-width: 640px) {
-  .bar { min-height: 58px; gap: 8px 10px; }
+  .bar { min-height: 58px; gap: 8px 6px; }
   .long { display: none; }
   .short { display: inline; }
   .tabs { font-size: 1.02rem; }

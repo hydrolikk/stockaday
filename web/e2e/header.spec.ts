@@ -14,6 +14,8 @@ async function layout(page: Page) {
       overflow: header.scrollWidth - window.innerWidth,
       bar: box(header.querySelector("[data-testid=header-row]")),
       logo: box(header.querySelector("[data-testid=logo]")),
+      mark: box(header.querySelector("[data-testid=logo] svg")),
+      wordmark: parseFloat(getComputedStyle(header.querySelector("[data-wordmark]")!).fontSize),
       actions: box(header.querySelector("[data-testid=header-actions]")),
       strip: box(strip),
       stripScrolls: strip.scrollWidth > strip.clientWidth + 1,
@@ -43,6 +45,10 @@ for (const who of [
       // The logo fills the bar without making it taller, and stays on one line with the links.
       expect(s.bar!.height, `the bar's height at ${width}px`).toBe(width > 640 ? 60 : 58);
       expect(s.logo!.height, `the logo's height at ${width}px`).toBeGreaterThanOrEqual(width >= 384 ? 44 : 32);
+      if (width >= 412) {
+        expect(s.mark!.width, `the mark at ${width}px`).toBeCloseTo(44, 1);
+        expect(s.wordmark, `the wordmark at ${width}px`).toBeGreaterThan(33.5);
+      }
       expect(s.strip!.y, `tabs under the bar at ${width}px`).toBeGreaterThanOrEqual(s.logo!.y + s.logo!.height);
       expect(s.strip!.x + s.strip!.width, `tabs inside at ${width}px`).toBeLessThanOrEqual(width);
       if ([1280, 760, 412, 360].includes(width)) {
@@ -57,7 +63,7 @@ test("a wide system font keeps Register beside the logo", async ({ page }) => {
   await login(page, "/", { as: null });
   // The wordmark is in the device's own font: 4.2 to 5.8 em wide in those tried. Wider still here.
   await page.locator("[data-wordmark]").evaluate((el) => { el.style.display = "inline-block"; el.style.width = "5.9em"; });
-  for (const width of [320, 340, 360, 384, 400, 401, 412, 430, 431, 480, 481]) {
+  for (const width of [320, 340, 360, 375, 384, 393, 400, 401, 412, 416, 430, 431, 480, 481]) {
     await page.setViewportSize({ width, height: 800 });
     const s = await layout(page);
     expect(s.bar!.height, `one line at ${width}px`).toBe(58);
