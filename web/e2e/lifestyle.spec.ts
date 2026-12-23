@@ -54,6 +54,17 @@ test.describe("Lifestyle", () => {
     const tops = await books.getByTestId("lifestyle-item").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
     const firstRow = tops.filter((t) => t === tops[0]).length;
     expect(firstRow).toBe(info.project.name === "phone" ? 1 : 5);
+    // On phones each product sits in the middle of the page, its button as wide as its cover.
+    if (info.project.name === "phone") {
+      const off = await page.locator('[data-testid="item-image"], [data-testid="item-image"] ~ *').evaluateAll((els) => els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return Math.abs(r.left + r.right - document.documentElement.clientWidth) / 2;
+      }));
+      expect(off.length).toBeGreaterThan(20);
+      expect(Math.max(...off)).toBeLessThanOrEqual(1);
+      const widths = await books.locator('[data-testid="item-image"], a').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
+      expect(new Set(widths)).toEqual(new Set([240]));
+    }
     // The buttons line up at the bottom of each card, whatever the title or note.
     const gaps = await books.getByTestId("lifestyle-item").evaluateAll((els) => els.map((e) => {
       const b = e.querySelector("a")!.getBoundingClientRect();

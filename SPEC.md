@@ -745,8 +745,8 @@ vests by brand (Amazon or the brand's shop) and flights to financial centres (Bo
   item's `/dp/` link (`web/lib/covers.ts`). `cover_url` replaces it. With neither, or when Amazon
   answers with its 1×1 placeholder, a plain card with the title and subtitle shows. Covers are
   2:3, vest photos square on white. Books and vests sit five a row on desktop, four and then
-  three as the screen narrows, and one a row on phones (≤ 640 px); the buy button sits at the
-  bottom of each item. Flights stay text only.
+  three as the screen narrows, and one a row on phones (≤ 640 px), centred, with the text and a
+  button as wide as the cover; the buy button sits at the bottom of each item. Flights stay text only.
 - **Disclosure** at the top: affiliate links may earn a commission, and "As an Amazon Associate
   I earn from qualifying purchases." `/privacy` and `/terms` say the same.
 - **Access:** open without the shared password (affiliate programs review the page before
