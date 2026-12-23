@@ -53,6 +53,8 @@ test.describe("KO page", () => {
   test("header and key stats", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("The Coca-Cola Company");
     await expect(page.getByTestId("last-close")).toHaveText("$94.18");
+    // No date under the price: it reads as a mismatch with the day of the pick. The chart has it.
+    await expect(page.getByText(/^Close of/)).toHaveCount(0);
     await expect(page.getByText("−1.05%").first()).toBeVisible();
     await expect(page.getByTestId("stat-volume")).toHaveText("15.1M");
     await expect(page.getByTestId("stat-52w-high")).toHaveText("$120.50");

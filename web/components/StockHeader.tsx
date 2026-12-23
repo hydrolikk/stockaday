@@ -35,9 +35,6 @@ export function StockHeader({ stock, stats, action }: {
           <div className={`num ${styles.change}`}>
             {formatPercent(change)} <span className="muted">1 day</span>
           </div>
-          {stats.asOf && (
-            <div className={styles.asOf}>Close of {formatDate(stats.asOf)}</div>
-          )}
         </div>
       </div>
     </section>
