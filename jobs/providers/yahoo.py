@@ -170,7 +170,7 @@ class YahooPriceProvider:
                     end=(max(days) + timedelta(days=1)).isoformat(),
                     interval="60m",
                     auto_adjust=False,
-                    actions=False,
+                    actions=True,
                     prepost=False,
                 )
                 found = bars_from_intraday(ours, hourly, dict(ticker.history_metadata or {}), days)
