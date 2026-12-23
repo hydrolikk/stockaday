@@ -83,7 +83,14 @@ test.describe("votes and leaderboard", () => {
       await expect(week).toHaveAttribute("data-state", "voted");
       await expect(week).toContainText("You said Up");
       await expect(week.getByTestId("vote-earned-7")).toHaveText("+10 XP");
-      await expect(week).toContainText("+25 XP if right.");
+      // What being right adds is just under the XP earned; the dates and their reason are gone.
+      const more = week.getByText("+25 if right");
+      const [earnedAt, moreAt] = [(await week.getByTestId("vote-earned-7").boundingBox())!, (await more.boundingBox())!];
+      expect(moreAt.y).toBeGreaterThanOrEqual(earnedAt.y + earnedAt.height);
+      expect(moreAt.x + moreAt.width).toBeCloseTo(earnedAt.x + earnedAt.width, 0);
+      await expect(week).not.toContainText("From the close on");
+      await expect(week).not.toContainText("Why this date?");
+      await expect(long).toContainText("From the close on"); // still there before the vote
       const split = page.getByTestId("vote-split-7");
       await expect(split).toHaveAttribute(
         "aria-label", /^The crowd: \d+% say up, \d+% say down, \d+ votes?\. You said up\.$/);
@@ -108,6 +115,11 @@ test.describe("votes and leaderboard", () => {
       await expect(box.getByRole("button")).toHaveCount(0);
       await expect(box.getByRole("link", { name: "View my calls" })).toHaveAttribute("href", "/leaderboard#your-calls");
       await page.waitForTimeout(1100);
+      // Compact: the title and the link share a line, and the panels hold no more than they need.
+      const [titleAt, linkAt] = await Promise.all([box.getByRole("heading", { level: 2 }), box.getByRole("link", { name: "View my calls" })]
+        .map(async (l) => (await l.boundingBox())!));
+      expect(linkAt.y).toBeLessThan(titleAt.y + titleAt.height);
+      for (const panel of [week, long]) expect((await panel.boundingBox())!.height).toBeLessThan(160);
       await box.screenshot({ path: `e2e/screenshots/vote-done-${info.project.name}.png` });
 
       // Already voted: the calls on load, and one stored vote per horizon.

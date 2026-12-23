@@ -1,14 +1,12 @@
 import type { ReactNode } from "react";
-import { isDemo } from "@/lib/demo";
 import { companyName } from "@/lib/names";
 import { formatDate, formatPercent, formatPrice } from "@/lib/format";
 import type { KeyStats } from "@/lib/stocks";
 import type { Stock } from "@/lib/stocks";
 import styles from "./StockHeader.module.css";
 
-/** `intro` is one AI-written line on what the company does, linked to the full summary. */
-export function StockHeader({ stock, stats, action, intro }: {
-  stock: Stock; stats: KeyStats; action?: ReactNode; intro?: string | null;
+export function StockHeader({ stock, stats, action }: {
+  stock: Stock; stats: KeyStats; action?: ReactNode;
 }) {
   const change = stats.change1d;
   return (
@@ -42,15 +40,6 @@ export function StockHeader({ stock, stats, action, intro }: {
           )}
         </div>
       </div>
-      {intro && (
-        <p className={styles.intro} data-testid="company-intro">
-          {intro}{" "}
-          <span className={styles.nowrap}>
-            <a href="#at-a-glance">Read more<span className="visually-hidden"> about the company</span></a>
-            <span className={styles.ai}>{isDemo() ? "Demo text" : "AI-written"}</span>
-          </span>
-        </p>
-      )}
     </section>
   );
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState, useTransition } from "react";
 import { voteOnToday } from "@/app/voteActions";
-import { formatDate, formatPrice } from "@/lib/format";
+import { formatDate, formatDay, formatPrice } from "@/lib/format";
 import {
   HORIZON_ADJECTIVE, type Horizon, crowdSplit, formatTimeLeft, voteClosesAt, whyScoredOn,
 } from "@/lib/voteDates";
@@ -16,8 +16,8 @@ import styles from "./VoteBox.module.css";
 
 // The up-or-down votes on today's pick (SPEC §5.11): a panel per horizon (a week, 90 days), side by
 // side on wide screens. Before a vote: the two closes it compares, the time left to vote, the XP on
-// offer and big Up / Down buttons. A vote confirms with a check mark, then its panel shows the call,
-// the crowd's split as a bar with the player's side marked and the XP earned. The player's level and
+// offer and big Up / Down buttons. A vote confirms with a check mark, then its panel is only the call,
+// the XP earned and still to win, and the crowd's split as a bar with the player's side marked. The player's level and
 // streak are one line at the foot. Visitors get Register and Log in links instead of the buttons.
 
 const CONFIRM_MS = 1100;
@@ -138,14 +138,14 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced, title
       ref={box} id="vote" className={`card ${styles.box}`}
       data-testid="vote-box" data-state={boxState} aria-live="polite"
     >
-      <div className={styles.head}>
+      <div className={`${styles.head} ${allVoted ? styles.headVoted : ""}`}>
         <div className={styles.headText}>
           <h2 className={styles.title}>{allVoted ? `Your calls on ${ticker}` : "Up or down?"}</h2>
           <p className={styles.sub} data-testid="vote-reference">
             {!reference ? (
               <>Will {ticker} close higher or lower than it did before today?</>
             ) : allVoted ? (
-              <>Scored against its close of {price} on {formatDate(reference.date)}.</>
+              <>Scored against its close of {price} on {formatDay(reference.date)}.</>
             ) : (
               <>Will {ticker} close above or below {price}, its close on {formatDate(reference.date)}?</>
             )}
@@ -181,17 +181,20 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced, title
             if (p === "voted" && v.myVote) {
               return (
                 <div key={v.horizon} className={`${styles.panel} ${styles.voted}`} data-testid={`vote-${v.horizon}`} data-state="voted">
-                  <div className={styles.panelHead}>
-                    <h3 className={styles.horizon}>{label}</h3>
-                    <span className={styles.earned} data-testid={`vote-earned-${v.horizon}`}>+{XP.vote} XP</span>
+                  <div className={styles.result}>
+                    <div>
+                      <h3 className={styles.horizon}>{label}</h3>
+                      <p className={styles.call}>
+                        <span className={`${styles.badge} ${styles[v.myVote]}`} aria-hidden="true">{arrow(v.myVote)}</span>
+                        <span>You said <strong>{word(v.myVote)}</strong></span>
+                      </p>
+                    </div>
+                    <div className={styles.gains}>
+                      <span className={styles.earned} data-testid={`vote-earned-${v.horizon}`}>+{XP.vote} XP</span>
+                      <span className={styles.ifRight}>+{XP.right[v.horizon]} if right</span>
+                    </div>
                   </div>
-                  <p className={styles.call}>
-                    <span className={`${styles.badge} ${styles[v.myVote]}`} aria-hidden="true">{arrow(v.myVote)}</span>
-                    <span>You said <strong>{word(v.myVote)}</strong></span>
-                  </p>
                   <CrowdBar vote={v} />
-                  <p className={styles.panelSub}>+{XP.right[v.horizon]} XP if right.</p>
-                  <Window vote={v} />
                 </div>
               );
             }

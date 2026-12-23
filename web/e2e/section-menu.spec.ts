@@ -94,17 +94,4 @@ test.describe("section menu", () => {
     });
   });
 
-  test("one line on the company sits under its name and leads to the summary", async ({ page }, info) => {
-    await login(page, "/stock/KO");
-    const intro = page.getByTestId("company-intro");
-    await expect(intro).toContainText("Example line for the test site: sells drinks concentrates to bottlers worldwide.");
-    await expect(intro).toContainText("AI-written");
-    await page.screenshot({ path: `e2e/screenshots/company-intro-${info.project.name}.png` });
-    await intro.getByRole("link", { name: "Read more about the company" }).click();
-    await expect(page.getByTestId("stock-summary").getByRole("heading", { name: "At a glance" })).toBeInViewport();
-    // A stock without a summary has no line.
-    await page.goto("/stock/BRK.B");
-    await expect(page.getByTestId("last-close")).toBeVisible();
-    await expect(page.getByTestId("company-intro")).toHaveCount(0);
-  });
 });
