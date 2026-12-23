@@ -1,5 +1,5 @@
-"""Universe job. Usage: python -m jobs.universe [--file otherlisted.txt] [--sec-file x.json]
-[--no-sec] [--date YYYY-MM-DD] [--force]"""
+"""Universe job. Usage: python -m jobs.universe [--max-new N] [--file otherlisted.txt
+--nasdaq-file nasdaqlisted.txt] [--sec-file x.json] [--no-sec] [--date YYYY-MM-DD] [--force]"""
 
 from __future__ import annotations
 
@@ -20,6 +20,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--file", type=Path, help="read otherlisted.txt from disk instead of downloading"
     )
+    p.add_argument("--nasdaq-file", type=Path, help="the same for nasdaqlisted.txt")
+    p.add_argument(
+        "--max-new", type=int, help="add at most this many stocks; the rest wait for the next run"
+    )
     p.add_argument("--sec-file", type=Path, help="read company_tickers_exchange.json from disk")
     p.add_argument("--no-sec", action="store_true", help="skip CIK mapping (keeps existing CIKs)")
     p.add_argument("--date", type=date.fromisoformat, help="pretend today is this UTC date")
@@ -30,13 +34,17 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     today = args.date or datetime.now(UTC).date()
+    if bool(args.file) != bool(args.nasdaq_file):
+        p.error("--file and --nasdaq-file go together: one alone would delist the other's stocks")
     if args.file:
-        text = args.file.read_text()
+        other_text, nasdaq_text = args.file.read_text(), args.nasdaq_file.read_text()
     else:
         with public_client() as client:
-            text = directory.download(client)
-    parsed = directory.parse(text)
-    nyse = parsed.nyse()
+            other_text = directory.download(client)
+            nasdaq_text = directory.download(client, directory.NASDAQLISTED_URL)
+    other = directory.parse(other_text)
+    nasdaq = directory.parse_nasdaq(nasdaq_text)
+    rows = other.nyse() + nasdaq.rows
 
     cik_map: dict[str, int] | None = None
     if args.sec_file:
@@ -45,15 +53,17 @@ def main(argv: list[str] | None = None) -> int:
         cik_map = sec_tickers.parse_cik_map(SecClient().get_json(sec_tickers.SEC_TICKERS_URL))
 
     with db.connect() as conn, db.job_run(conn, "universe") as run:
-        result, classes = sync(conn, nyse, today, cik_map, force=args.force)
+        result, classes = sync(conn, rows, today, cik_map, force=args.force, max_new=args.max_new)
         run.stats = result.stats()
-        run.stats["file_created_at"] = str(parsed.created_at)
-    write_report(args.report, nyse, classes, cik_map)
+        run.stats["file_created_at"] = str(other.created_at)
+        run.stats["nasdaq_file_created_at"] = str(nasdaq.created_at)
+    write_report(args.report, rows, classes, cik_map)
 
-    print(f"Universe for {today} (file created {parsed.created_at})")
-    print(f"  rows read            {len(parsed.rows):>6}")
-    print(f"  NYSE rows            {result.nyse_rows:>6}")
-    print(f"  kept (common stock)  {result.kept:>6}")
+    print(f"Universe for {today} (files created {other.created_at} and {nasdaq.created_at})")
+    print(f"  rows read            {len(other.rows) + len(nasdaq.rows):>6}")
+    for exchange, n in result.rows.items():
+        print(f"  {exchange + ' rows':<21}{n:>6}")
+        print(f"  {exchange + ' kept (common)':<21}{result.kept[exchange]:>6}")
     for kind, n in result.excluded_by_kind.most_common():
         print(f"  excluded: {kind:<18}{n:>6}")
     if result.initial_load:
@@ -63,9 +73,13 @@ def main(argv: list[str] | None = None) -> int:
             f"  directory added/removed  {len(result.directory_added)}/"
             f"{len(result.directory_removed)}"
         )
-        print(f"  listed {result.listed or '-'}")
+        first = ", ".join(result.listed[:40]) + (" …" if len(result.listed) > 40 else "")
+        print(f"  listed {len(result.listed)}: {first or '-'}")
         print(f"  delisted {result.delisted or '-'}")
         print(f"  renamed {result.renamed or '-'}  relisted {result.relisted or '-'}")
+        print(f"  moved to the other exchange {result.moved or '-'}")
+    if result.waiting:
+        print(f"  waiting for the next runs {result.waiting}")
     if cik_map is not None:
         print(
             f"  CIK mapped           {result.cik_mapped:>6} / "

@@ -1,9 +1,10 @@
-"""Golden classification of real rows from otherlisted.txt (fixtures/otherlisted_sample.txt)."""
+"""Golden classification of real rows from otherlisted.txt and nasdaqlisted.txt
+(fixtures/otherlisted_sample.txt and fixtures/nasdaqlisted_sample.txt)."""
 
 import pytest
 
-from jobs.universe.classify import classify
-from jobs.universe.directory import DirectoryRow, parse
+from jobs.universe.classify import SecFacts, classify, unit_companies
+from jobs.universe.directory import DirectoryRow, parse, parse_nasdaq
 
 EXPECTED = {
     # common stocks, including REITs, MLPs, royalty trusts, share classes and ADRs
@@ -89,3 +90,77 @@ def test_overrides_win(rows: dict[str, DirectoryRow]) -> None:
     assert classify(rows["ADX"], overrides).included
     ko = classify(rows["KO"], overrides)
     assert ko.kind == "manual_exclude" and ko.reason == "override: testing"
+
+
+NASDAQ_EXPECTED = {
+    "AAPL": "common",
+    "MSFT": "common",
+    "GOOG": "common",  # "Class C Capital Stock"
+    "GOOGL": "common",
+    "LULU": "common",
+    "ASML": "common",  # "New York Registry Shares"
+    "LOGI": "common",  # "Registered Shares"
+    "SHOP": "common",
+    "AAPG": "common",  # "American Depository Shares", as Nasdaq spells it
+    "KSPI": "common",
+    "ARLP": "common",  # partnerships: common units are their shares, not SPAC units
+    "IEP": "common",
+    "MARPS": "common",
+    "GOOD": "common",  # a REIT
+    "GAIN": "common",  # a business development company
+    "SEVN": "common",
+    "SAIQ": "common",
+    "CEPO": "common",  # a SPAC only its SEC industry code gives away
+    "CEPF": "common",
+    # exclusions
+    "ZXYZ.A": "test_issue",
+    "AAAP": "etf",
+    "AACIW": "warrant",
+    "AACOW": "warrant",
+    "DMIIR": "right",
+    "DMIIU": "unit",
+    "CXIIU": "unit",
+    "PCTTU": "unit",
+    "BTSGU": "unit",
+    "HTOEU": "unit",
+    "DMII": "spac",  # "Acquisition II Corp."
+    "PACH": "spac",
+    "FBLL": "spac",  # "… SPAC Inc."
+    "XSLL": "spac",
+    "HVMC": "spac",
+    "CXII": "spac",  # nothing in the name, but its units are listed
+    "PCT": "spac",  # not one any more: db/migrations/0032_nasdaq.sql includes it by hand
+    "AGNCP": "preferred",
+    "CHAD": "preferred",
+    "CHSCN": "preferred",
+    "AIRTP": "preferred",
+    "WAFDP": "preferred",  # "Depositary Shares" alone: of a preferred series
+    "CDZIP": "preferred",
+    "ADAMG": "debt",
+    "CGO": "closed_end_fund",
+    "BANX": "closed_end_fund",
+    "ARCC": "closed_end_fund",  # Nasdaq's label; 0032_nasdaq.sql includes it by hand
+}
+
+
+@pytest.fixture
+def nasdaq(nasdaq_text: str) -> dict[str, DirectoryRow]:
+    return {r.act_symbol: r for r in parse_nasdaq(nasdaq_text, min_rows=1).rows}
+
+
+def test_golden_nasdaq_classification(nasdaq: dict[str, DirectoryRow]) -> None:
+    units = unit_companies(nasdaq.values())
+    assert "Churchill Capital Corp XII" in units and "Icahn Enterprises L.P." not in units
+    assert {s: classify(r, with_units=units).kind for s, r in nasdaq.items()} == NASDAQ_EXPECTED
+
+
+def test_sec_industry_code_beats_the_units_hint(nasdaq: dict[str, DirectoryRow]) -> None:
+    units = unit_companies(nasdaq.values())
+    plastics, blank_check = SecFacts(2821, False), SecFacts(6770, False)
+    assert classify(nasdaq["PCT"], sec=plastics, with_units=units).included
+    assert classify(nasdaq["CEPO"], sec=blank_check).kind == "spac"
+
+
+def test_other_exchanges_stay_out() -> None:
+    row = DirectoryRow("ZZZ", "Zed Inc. Common Stock", "A", "ZZZ", False, False)
+    assert classify(row).kind == "other_exchange"

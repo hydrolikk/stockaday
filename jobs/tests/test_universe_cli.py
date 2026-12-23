@@ -27,6 +27,15 @@ def full_size_file(tmp_path: Path, drop: str | None = None, add: str | None = No
     return path
 
 
+def full_size_nasdaq(tmp_path: Path) -> Path:
+    """The same for nasdaqlisted.txt; the filler rows are ETFs."""
+    header, *body, footer = (FIXTURES / "nasdaqlisted_sample.txt").read_text().splitlines()
+    filler = [f"Q{i:04d}|Filler {i} ETF|G|N|N|100|Y|N" for i in range(1000)]
+    path = tmp_path / "nasdaqlisted.txt"
+    path.write_text("\n".join([header, *body, *filler, footer]) + "\n")
+    return path
+
+
 @pytest.fixture
 def env(database_url: str, monkeypatch: pytest.MonkeyPatch, conn: psycopg.Connection[Any]) -> None:
     monkeypatch.setenv("DATABASE_URL", database_url)
@@ -37,12 +46,14 @@ def test_two_days_from_the_command_line(
 ) -> None:
     sec = FIXTURES / "company_tickers_exchange_sample.json"
     report = tmp_path / "report.csv"
-    day1 = full_size_file(tmp_path)
+    day1, nasdaq = full_size_file(tmp_path), full_size_nasdaq(tmp_path)
     assert (
         main(
             [
                 "--file",
                 str(day1),
+                "--nasdaq-file",
+                str(nasdaq),
                 "--sec-file",
                 str(sec),
                 "--date",
@@ -54,12 +65,13 @@ def test_two_days_from_the_command_line(
         == 0
     )
     out = capsys.readouterr().out
-    assert "kept (common stock)" in out and "initial load" in out
+    assert "NYSE kept (common)" in out and "Nasdaq kept (common)" in out and "initial load" in out
 
     rows = list(csv.DictReader(report.open()))
     by_symbol = {r["act_symbol"]: r for r in rows}
     assert by_symbol["KO"]["included"] == "True" and by_symbol["KO"]["cik"] == "21344"
     assert by_symbol["BAC$K"]["classification"] == "preferred"
+    assert by_symbol["AAPL"]["included"] == "True" and by_symbol["AAPL"]["exchange"] == "Nasdaq"
 
     day2 = full_size_file(
         tmp_path, drop="AA", add="NEWC|New Company Inc. Common Stock|N|NEWC|N|100|N|NEWC"
@@ -69,6 +81,8 @@ def test_two_days_from_the_command_line(
             [
                 "--file",
                 str(day2),
+                "--nasdaq-file",
+                str(nasdaq),
                 "--sec-file",
                 str(sec),
                 "--date",
@@ -80,7 +94,7 @@ def test_two_days_from_the_command_line(
         == 0
     )
     out = capsys.readouterr().out
-    assert "listed ['NEWC']" in out and "delisted ['AA']" in out
+    assert "listed 1: NEWC" in out and "delisted ['AA']" in out
 
     runs = conn.execute("SELECT job, status, stats FROM job_runs ORDER BY run_id").fetchall()
     assert [(j, s) for j, s, _ in runs] == [("universe", "success"), ("universe", "success")]
@@ -103,6 +117,8 @@ def test_failed_run_is_recorded(env: None, conn: psycopg.Connection[Any], tmp_pa
             [
                 "--file",
                 str(full_size_file(tmp_path)),
+                "--nasdaq-file",
+                str(full_size_nasdaq(tmp_path)),
                 "--no-sec",
                 "--date",
                 "2026-12-14",
@@ -112,3 +128,8 @@ def test_failed_run_is_recorded(env: None, conn: psycopg.Connection[Any], tmp_pa
         )
     status, error = conn.execute("SELECT status, error FROM job_runs").fetchone() or (None, None)
     assert status == "failed" and "TooManyRemovals" in (error or "")
+
+
+def test_one_file_alone_is_refused(env: None, tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):  # it would delist every stock of the other exchange
+        main(["--file", str(full_size_file(tmp_path)), "--no-sec"])

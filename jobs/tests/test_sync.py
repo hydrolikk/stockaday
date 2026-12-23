@@ -7,7 +7,7 @@ from typing import Any
 import psycopg
 import pytest
 
-from jobs.universe.directory import DirectoryRow, parse
+from jobs.universe.directory import DirectoryRow, parse, parse_nasdaq
 from jobs.universe.sync import TooManyRemovals, sync
 
 DAY1, DAY2 = date(2026, 12, 14), date(2026, 12, 15)
@@ -35,14 +35,15 @@ def test_initial_load_from_sample(conn: psycopg.Connection[Any], sample_text: st
     nyse = parse(sample_text, min_rows=1).nyse()
     result, classes = sync(conn, nyse, DAY1, CIKS)
     assert result.initial_load
-    assert result.kept == sum(c.included for c in classes.values()) == len(actives(conn))
+    assert result.kept["NYSE"] == sum(c.included for c in classes.values()) == len(actives(conn))
+    assert result.first_load == ["NYSE"]
     assert {"KO", "BRK.A", "BRK.B", "PBR.A"} <= actives(conn)
     assert "BAC$K" not in actives(conn)
     assert changes(conn) == []  # no change log on the very first load
     n = conn.execute("SELECT count(*) FROM directory_current").fetchone()
     assert n is not None and n[0] == len(nyse)  # excluded rows are kept in the snapshot too
     hist = conn.execute("SELECT count(*) FROM ticker_history WHERE valid_to IS NULL").fetchone()
-    assert hist is not None and hist[0] == result.kept
+    assert hist is not None and hist[0] == result.kept["NYSE"]
 
 
 def test_new_listing_and_delisting(conn: psycopg.Connection[Any]) -> None:
@@ -170,3 +171,76 @@ def test_whole_day_is_atomic(conn: psycopg.Connection[Any]) -> None:
     finally:
         conn.execute("ALTER TABLE securities DROP CONSTRAINT no_aa")
         conn.commit()
+
+
+# --- Nasdaq ----------------------------------------------------------------------------------
+
+
+def nq(symbol: str, name: str | None = None, tier: str = "Q") -> DirectoryRow:
+    name = name or f"{symbol} Inc. - Common Stock"
+    return DirectoryRow(symbol, name, "Q", symbol, False, False, tier)
+
+
+def exchanges(conn: psycopg.Connection[Any]) -> dict[str, str]:
+    return dict(conn.execute("SELECT ticker, exchange FROM securities WHERE is_active").fetchall())
+
+
+def test_nasdaq_joins_the_nyse(
+    conn: psycopg.Connection[Any], sample_text: str, nasdaq_text: str
+) -> None:
+    nyse = parse(sample_text, min_rows=1).nyse()
+    sync(conn, nyse, DAY1, CIKS)
+    before = actives(conn)
+    result, classes = sync(conn, nyse + parse_nasdaq(nasdaq_text, min_rows=1).rows, DAY2, CIKS)
+    assert result.first_load == ["Nasdaq"] and not result.initial_load
+    assert not result.delisted and result.waiting == 0
+    added = actives(conn) - before
+    assert {"AAPL", "GOOG", "IEP", "ASML"} <= added and len(added) == result.kept["Nasdaq"]
+    assert not {"CXII", "CXIIU", "WAFDP", "ARCC"} & added
+    assert exchanges(conn)["AAPL"] == "Nasdaq" and exchanges(conn)["KO"] == "NYSE"
+    assert changes(conn) == []  # an exchange's first day is not thousands of new listings
+    n = conn.execute("SELECT count(*) FROM directory_current WHERE exchange = 'Nasdaq'").fetchone()
+    assert n == (result.rows["Nasdaq"],)
+    # From the second day on, changes are logged as for the NYSE.
+    later = [r for r in parse_nasdaq(nasdaq_text, min_rows=1).rows if r.act_symbol != "LULU"]
+    result, _ = sync(conn, [*nyse, *later, nq("NEWCO")], date(2026, 12, 16), CIKS)
+    assert result.listed == ["NEWCO"] and result.delisted == ["LULU"]
+    assert changes(conn) == [("added", "NEWCO"), ("removed", "LULU")]
+
+
+def test_a_new_exchange_arrives_over_a_few_nights(conn: psycopg.Connection[Any]) -> None:
+    sync(conn, [row("KO")], DAY1, CIKS)
+    small = [nq(f"S{i}", tier="S") for i in range(3)]
+    big = [nq(f"Z{i}") for i in range(3)]
+    directory = [row("KO"), row("NYNEW"), *small, *big]
+    seen = []
+    for i in range(4):
+        result, _ = sync(conn, directory, date(2026, 12, 15 + i), CIKS, max_new=3)
+        assert not result.delisted
+        seen.append((sorted(result.listed), result.waiting))
+    # The NYSE's own new listing first, then Global Select before the Capital Market.
+    assert seen == [
+        (["NYNEW", "Z0", "Z1"], 4),
+        (["S0", "S1", "Z2"], 1),
+        (["S2"], 0),
+        ([], 0),
+    ]
+
+
+def test_a_stock_that_moves_to_nasdaq_stays_the_same_stock(conn: psycopg.Connection[Any]) -> None:
+    sync(conn, [row("KO"), row("AA"), nq("AAPL")], DAY1, CIKS)
+    sid = conn.execute("SELECT security_id FROM securities WHERE ticker = 'AA'").fetchone()
+    result, _ = sync(conn, [row("KO"), nq("AA"), nq("AAPL")], DAY2, CIKS)
+    assert result.moved == ["AA"] and not result.listed and not result.delisted
+    assert conn.execute(
+        "SELECT security_id, exchange, is_active, name FROM securities WHERE ticker = 'AA'"
+    ).fetchall() == [(*(sid or ()), "Nasdaq", True, "AA Inc. - Common Stock")]
+    assert ("moved", "AA") in changes(conn)
+
+
+def test_a_move_with_a_new_ticker_is_a_rename(conn: psycopg.Connection[Any]) -> None:
+    sync(conn, [row("KO"), row("FB"), nq("AAPL")], DAY1, {"FB": 1326801})
+    ciks = {"META": 1326801}
+    result, _ = sync(conn, [row("KO"), nq("META"), nq("AAPL")], DAY2, ciks)
+    assert result.renamed == [("FB", "META")]
+    assert exchanges(conn)["META"] == "Nasdaq"
