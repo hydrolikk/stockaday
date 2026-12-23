@@ -3,7 +3,7 @@ import { sql } from "@/lib/db";
 import { companyName } from "@/lib/names";
 import type { SearchRow } from "@/lib/search";
 
-// Every stock we have ever listed is ~2,500 short rows: load them once an hour and rank in
+// Every stock we have ever listed is ~6,000 short rows: load them once an hour and rank in
 // memory (lib/search.ts). The nightly data changes once a day, so an hour is fresh enough.
 const TTL_MS = 60 * 60 * 1000;
 let cache: { at: number; rows: Promise<SearchRow[]> } | null = null;

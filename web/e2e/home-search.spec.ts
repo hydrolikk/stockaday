@@ -146,7 +146,7 @@ test.describe("M5: search", () => {
   test("no match and Escape", async ({ page }) => {
     const box = await searchBox(page);
     await box.fill("zzzzqq");
-    await expect(page.getByRole("banner").getByText("No NYSE stock matches “zzzzqq”.")).toBeVisible();
+    await expect(page.getByRole("banner").getByText("No stock matches “zzzzqq”.")).toBeVisible();
     await box.press("Escape");
     await expect(box).toHaveAttribute("aria-expanded", "false");
   });

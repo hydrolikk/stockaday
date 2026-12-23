@@ -1,12 +1,12 @@
 -- Deterministic e2e data (fake prices; never real market data, the repo is public).
 -- KO: weekly bars 1962-01-05 .. 2021-11-05, daily bars 2021-11-08 .. 2026-12-11 (weekdays).
--- META: renamed from FB on 2022-06-09. OLDCO: delisted 2025-06-30.
+-- META: renamed from FB on 2022-06-09, on Nasdaq (the others: NYSE). OLDCO: delisted 2025-06-30.
 -- M6: a moving S&P 500, KO volume spikes and dividends for the analytics cards.
 -- M4: fake SEC filings and XBRL facts for KO; BRK.A/BRK.B (one CIK, multi-class) and FRGN
 -- (a 20-F filer) for the "n/a" cases. key_stats is then computed by the real jobs.stats.
 INSERT INTO securities (security_id, ticker, name, cik, sector, first_listed_seen) VALUES
   (1, 'KO', 'Coca-Cola Company (The) Common Stock', 21344, 'Consumer Staples', '2026-12-01'),
-  (2, 'META', 'Example Platforms Inc. Class A Common Stock', NULL, 'Communication Services', '2026-12-01'),
+  (2, 'META', 'Example Platforms Inc. - Class A Common Stock', NULL, 'Communication Services', '2026-12-01'),
   (3, 'OLDCO', 'Old Company Inc. Common Stock', NULL, 'Industrials', '2025-01-02'),
   (4, 'BRK.A', 'Berkshire Hathaway Inc. Common Stock', 1067983, 'Financials', '2026-12-01'),
   (5, 'BRK.B', 'Berkshire Hathaway Inc. New Common Stock', 1067983, 'Financials', '2026-12-01'),
@@ -15,6 +15,7 @@ INSERT INTO securities (security_id, ticker, name, cik, sector, first_listed_see
 UPDATE securities SET is_active = false, delisted_on = '2025-06-30' WHERE security_id = 3;
 UPDATE securities SET is_multi_class = true WHERE security_id IN (4, 5);
 UPDATE securities SET is_foreign_filer = true WHERE security_id = 6;
+UPDATE securities SET exchange = 'Nasdaq' WHERE security_id = 2;
 SELECT setval('securities_security_id_seq', 7);
 
 INSERT INTO ticker_history (security_id, ticker, valid_from, valid_to) VALUES

@@ -116,6 +116,14 @@ test.describe("routing", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Example Platforms Inc.");
   });
 
+  test("the header names the exchange", async ({ page }, info) => {
+    const header = page.getByRole("region", { name: "Coca-Cola" });
+    await expect(header.getByText("KO · NYSE · Consumer Staples")).toBeVisible();
+    await page.goto("/stock/META");
+    await expect(page.getByText("META · Nasdaq · Communication Services")).toBeVisible();
+    await page.screenshot({ path: `e2e/screenshots/nasdaq-stock-${info.project.name}.png` });
+  });
+
   test("a delisted stock keeps its page with a banner", async ({ page }) => {
     await page.goto("/stock/OLDCO");
     await expect(page.getByText(/Delisted/).first()).toBeVisible();

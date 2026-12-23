@@ -12,8 +12,8 @@ from typing import Any
 
 import psycopg
 
-from jobs.universe.classify import Classification, SecFacts, classify
-from jobs.universe.directory import DirectoryRow
+from jobs.universe.classify import Classification, SecFacts, classify, unit_companies
+from jobs.universe.directory import EXCHANGES, DirectoryRow
 from jobs.universe.sec_tickers import lookup_cik
 
 
@@ -28,8 +28,10 @@ MAX_REMOVED_FLOOR = 10
 @dataclass
 class SyncResult:
     initial_load: bool
-    nyse_rows: int = 0
-    kept: int = 0
+    first_load: list[str] = field(default_factory=list)  # exchanges seen for the first time
+    rows: Counter[str] = field(default_factory=Counter)  # by exchange, like kept
+    kept: Counter[str] = field(default_factory=Counter)
+    waiting: int = 0  # new listings left for the coming nights (max_new)
     excluded_by_kind: Counter[str] = field(default_factory=Counter)
     directory_added: list[str] = field(default_factory=list)
     directory_removed: list[str] = field(default_factory=list)
@@ -37,21 +39,26 @@ class SyncResult:
     delisted: list[str] = field(default_factory=list)
     relisted: list[str] = field(default_factory=list)
     renamed: list[tuple[str, str]] = field(default_factory=list)
+    moved: list[str] = field(default_factory=list)  # to the other exchange
     cik_mapped: int = 0
     unmapped: list[str] = field(default_factory=list)
 
     def stats(self) -> dict[str, Any]:
         return {
             "initial_load": self.initial_load,
-            "nyse_rows": self.nyse_rows,
-            "kept": self.kept,
+            "first_load": self.first_load,
+            "rows": dict(self.rows),
+            "kept": dict(self.kept),
+            "waiting": self.waiting,
             "excluded_by_kind": dict(self.excluded_by_kind),
             "directory_added": len(self.directory_added),
             "directory_removed": len(self.directory_removed),
+            "listed_count": len(self.listed),
             "listed": self.listed[:50],
             "delisted": self.delisted[:50],
             "relisted": self.relisted,
             "renamed": self.renamed,
+            "moved": self.moved,
             "cik_mapped": self.cik_mapped,
             "unmapped_count": len(self.unmapped),
         }
@@ -101,30 +108,44 @@ def _log(
 
 def sync(
     conn: psycopg.Connection[Any],
-    nyse_rows: list[DirectoryRow],
+    directory: list[DirectoryRow],
     today: date,
     cik_map: dict[str, int] | None,
     *,
     force: bool = False,
+    max_new: int | None = None,
 ) -> tuple[SyncResult, dict[str, Classification]]:
-    """Runs in one transaction: either the whole day applies, or nothing does."""
+    """Runs in one transaction: either the whole day applies, or nothing does.
+
+    `directory` holds the NYSE and Nasdaq rows of the day. At most `max_new` stocks are added in
+    one run, the NYSE's first, then Nasdaq's by market tier: a whole new exchange then arrives
+    over a few nights, and the steps after this one (prices, SEC, news) can keep up."""
     with conn.transaction():
         overrides = load_overrides(conn)
-        sec = load_sec_facts(conn, [r.act_symbol for r in nyse_rows], cik_map)
-        classes = {r.act_symbol: classify(r, overrides, sec.get(r.act_symbol)) for r in nyse_rows}
-        rows = {r.act_symbol: r for r in nyse_rows}
+        sec = load_sec_facts(conn, [r.act_symbol for r in directory], cik_map)
+        units = unit_companies(directory)
+        classes = {
+            r.act_symbol: classify(r, overrides, sec.get(r.act_symbol), units) for r in directory
+        }
+        rows = {r.act_symbol: r for r in directory}
+        exchange = {sym: EXCHANGES[r.exchange] for sym, r in rows.items()}
 
         prev = {
-            sym: (name, kind)
-            for sym, name, kind in conn.execute(
-                "SELECT act_symbol, security_name, classification FROM directory_current"
+            sym: (name, kind, exch)
+            for sym, name, kind, exch in conn.execute(
+                "SELECT act_symbol, security_name, classification, exchange FROM directory_current"
             )
         }
-        result = SyncResult(initial_load=not prev, nyse_rows=len(rows))
+        result = SyncResult(initial_load=not prev, rows=Counter(exchange.values()))
+        known = {exch for _, _, exch in prev.values()}
+        result.first_load = sorted(result.rows.keys() - known)
 
-        # 1. Directory-level change log (every NYSE row, included or not).
+        # 1. Directory-level change log (every row, included or not), except for an exchange's
+        #    first day, when every row would be 'added'.
         if prev:
             for sym in sorted(rows.keys() - prev.keys()):
+                if exchange[sym] not in known:
+                    continue
                 result.directory_added.append(sym)
                 _log(
                     conn,
@@ -143,7 +164,10 @@ def sync(
                     {"name": prev[sym][0], "classification": prev[sym][1]},
                 )
             for sym in sorted(rows.keys() & prev.keys()):
-                old_name, old_kind = prev[sym]
+                old_name, old_kind, old_exchange = prev[sym]
+                if old_exchange != exchange[sym]:
+                    _log(conn, today, sym, "moved", {"from": old_exchange, "to": exchange[sym]})
+                    result.moved.append(sym)
                 if old_name != rows[sym].security_name:
                     _log(
                         conn,
@@ -163,7 +187,7 @@ def sync(
 
         # 2. Universe membership.
         included = {s for s, c in classes.items() if c.included}
-        result.kept = len(included)
+        result.kept = Counter(exchange[s] for s in included)
         result.excluded_by_kind = Counter(c.kind for c in classes.values() if not c.included)
 
         def cik_for(sym: str) -> int | None:
@@ -202,9 +226,9 @@ def sync(
                 old, nw = olds[0], news[0]
                 sid = active[old][0]
                 conn.execute(
-                    "UPDATE securities SET ticker = %s, name = %s, updated_at = now()"
-                    " WHERE security_id = %s",
-                    (nw, rows[nw].security_name, sid),
+                    "UPDATE securities SET ticker = %s, name = %s, exchange = %s,"
+                    " updated_at = now() WHERE security_id = %s",
+                    (nw, rows[nw].security_name, exchange[nw], sid),
                 )
                 conn.execute(
                     "UPDATE ticker_history SET valid_to = %s"
@@ -235,6 +259,10 @@ def sync(
             )
             result.delisted.append(t)
 
+        if max_new is not None and len(new) > max_new:
+            new.sort(key=lambda t: (rows[t].rank, t))
+            result.waiting = len(new) - max_new
+            new = new[:max_new]
         for t in new:
             cik = cik_for(t)
             # Same ticker and same company coming back (e.g. a reclassification undone).
@@ -250,8 +278,8 @@ def sync(
             if back:
                 conn.execute(
                     "UPDATE securities SET is_active = true, delisted_on = NULL, name = %s,"
-                    " updated_at = now() WHERE security_id = %s",
-                    (rows[t].security_name, back[0]),
+                    " exchange = %s, updated_at = now() WHERE security_id = %s",
+                    (rows[t].security_name, exchange[t], back[0]),
                 )
                 conn.execute(
                     "INSERT INTO ticker_history (security_id, ticker, valid_from)"
@@ -261,9 +289,9 @@ def sync(
                 result.relisted.append(t)
                 continue
             row = conn.execute(
-                "INSERT INTO securities (ticker, name, cik, first_listed_seen)"
-                " VALUES (%s, %s, %s, %s) RETURNING security_id",
-                (t, rows[t].security_name, cik, today),
+                "INSERT INTO securities (ticker, name, exchange, cik, first_listed_seen)"
+                " VALUES (%s, %s, %s, %s, %s) RETURNING security_id",
+                (t, rows[t].security_name, exchange[t], cik, today),
             ).fetchone()
             assert row is not None
             conn.execute(
@@ -272,21 +300,24 @@ def sync(
             )
             result.listed.append(t)
 
-        # 3. Refresh names and CIKs of everything still active.
-        for t in included:
-            if cik_map is None:
-                conn.execute(
-                    "UPDATE securities SET name = %s WHERE ticker = %s AND is_active"
-                    " AND name <> %s",
-                    (rows[t].security_name, t, rows[t].security_name),
-                )
-            else:
-                conn.execute(
-                    "UPDATE securities SET name = %s, cik = %s, updated_at = now()"
-                    " WHERE ticker = %s AND is_active"
-                    " AND (name <> %s OR cik IS DISTINCT FROM %s)",
-                    (rows[t].security_name, cik_for(t), t, rows[t].security_name, cik_for(t)),
-                )
+        # 3. Refresh the name, exchange and CIK of everything still active, in one statement: one
+        #    per stock would be thousands of round trips. Without a CIK map the CIKs stay.
+        symbols = sorted(included)
+        conn.execute(
+            "UPDATE securities s SET name = d.name, exchange = d.exchange,"
+            " cik = CASE WHEN %(map)s THEN d.cik ELSE s.cik END, updated_at = now()"
+            " FROM unnest(%(t)s::text[], %(n)s::text[], %(e)s::text[], %(c)s::int[])"
+            "   AS d(ticker, name, exchange, cik)"
+            " WHERE s.ticker = d.ticker AND s.is_active AND (s.name <> d.name"
+            "   OR s.exchange <> d.exchange OR (%(map)s AND s.cik IS DISTINCT FROM d.cik))",
+            {
+                "map": cik_map is not None,
+                "t": symbols,
+                "n": [rows[t].security_name for t in symbols],
+                "e": [exchange[t] for t in symbols],
+                "c": [cik_for(t) for t in symbols],
+            },
+        )
         conn.execute(
             "UPDATE securities s SET is_multi_class = (s.cik IS NOT NULL AND s.is_active AND"
             " (SELECT count(*) FROM securities o WHERE o.is_active AND o.cik = s.cik) > 1)"
@@ -302,7 +333,7 @@ def sync(
         conn.execute("DELETE FROM directory_current")
         with conn.cursor().copy(
             "COPY directory_current (act_symbol, security_name, cqs_symbol, etf, test_issue,"
-            " classification, exclusion_reason, seen_on) FROM STDIN"
+            " classification, exclusion_reason, seen_on, exchange) FROM STDIN"
         ) as copy:
             for sym, r in rows.items():
                 c = classes[sym]
@@ -316,6 +347,7 @@ def sync(
                         c.kind,
                         c.reason,
                         today,
+                        exchange[sym],
                     )
                 )
     return result, classes
@@ -323,16 +355,19 @@ def sync(
 
 def write_report(
     path: Path,
-    nyse_rows: list[DirectoryRow],
+    directory: list[DirectoryRow],
     classes: dict[str, Classification],
     cik_map: dict[str, int] | None,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["act_symbol", "security_name", "included", "classification", "reason", "cik"])
+        w.writerow(
+            ["act_symbol", "exchange", "security_name", "included", "classification", "reason"]
+            + ["cik"]
+        )
         for r in sorted(
-            nyse_rows,
+            directory,
             key=lambda r: (
                 not classes[r.act_symbol].included,
                 classes[r.act_symbol].kind,
@@ -342,5 +377,13 @@ def write_report(
             c = classes[r.act_symbol]
             cik = lookup_cik(r.act_symbol, cik_map) if cik_map is not None else None
             w.writerow(
-                [r.act_symbol, r.security_name, c.included, c.kind, c.reason or "", cik or ""]
+                [
+                    r.act_symbol,
+                    EXCHANGES[r.exchange],
+                    r.security_name,
+                    c.included,
+                    c.kind,
+                    c.reason or "",
+                    cik or "",
+                ]
             )

@@ -61,8 +61,9 @@ export function Correlations({ ticker, metrics, names }: {
       ) : (
         <>
           <p className={styles.lead}>
-            Correlation of daily returns with the other {(metrics.stocks ?? 1) - 1} NYSE stocks
-            over the year to {formatDate(metrics.end ?? "")}: +1 moves the same way every day,
+            Correlation of daily returns with
+            the {((metrics.stocks ?? 1) - 1).toLocaleString("en-US")} other stocks we follow that
+            trade at least $1 million a day, over the year to {formatDate(metrics.end ?? "")}: +1 moves the same way every day,
             −1 the opposite way, 0 no relation. Share classes of the same company are left out.
           </p>
           <div className={styles.grid}>

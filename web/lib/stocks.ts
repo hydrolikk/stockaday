@@ -12,6 +12,7 @@ export interface Stock {
   id: number;
   ticker: string;
   securityName: string;
+  exchange: string; // NYSE or Nasdaq
   sector: string | null;
   cik: number | null;
   isActive: boolean;
@@ -26,11 +27,12 @@ export type StockLookup =
 interface StockRow {
   security_id: number; ticker: string; name: string; sector: string | null;
   cik: number | null; is_active: boolean; delisted_on: string | null;
+  exchange: string | null; // through to_jsonb: the column arrives with migration 0032
 }
 
 const toStock = (r: StockRow): Stock => ({
   id: r.security_id, ticker: r.ticker, securityName: r.name, sector: r.sector,
-  cik: r.cik, isActive: r.is_active, delistedOn: r.delisted_on,
+  cik: r.cik, isActive: r.is_active, delistedOn: r.delisted_on, exchange: r.exchange ?? "NYSE",
 });
 
 /** Active ticker first; then a delisted one; then a former ticker of a renamed stock. */
@@ -38,7 +40,8 @@ export async function findStock(raw: string): Promise<StockLookup> {
   const ticker = decodeURIComponent(raw).trim().toUpperCase();
   if (!/^[A-Z0-9.^-]{1,12}$/.test(ticker)) return { kind: "missing" };
   const rows = await sql<StockRow[]>`
-    SELECT security_id, ticker, name, sector, cik, is_active, delisted_on::text
+    SELECT security_id, ticker, name, sector, cik, is_active, delisted_on::text,
+           to_jsonb(securities)->>'exchange' AS exchange
     FROM securities WHERE ticker = ${ticker}
     ORDER BY is_active DESC, delisted_on DESC NULLS FIRST LIMIT 1`;
   if (rows.length) return { kind: "found", stock: toStock(rows[0]) };
@@ -51,7 +54,8 @@ export async function findStock(raw: string): Promise<StockLookup> {
 
 export async function getStockById(id: number): Promise<Stock | null> {
   const rows = await sql<StockRow[]>`
-    SELECT security_id, ticker, name, sector, cik, is_active, delisted_on::text
+    SELECT security_id, ticker, name, sector, cik, is_active, delisted_on::text,
+           to_jsonb(securities)->>'exchange' AS exchange
     FROM securities WHERE security_id = ${id}`;
   return rows.length ? toStock(rows[0]) : null;
 }

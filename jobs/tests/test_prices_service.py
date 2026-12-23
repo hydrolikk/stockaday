@@ -314,3 +314,38 @@ def test_backfill_keeps_finished_batches_when_killed(
         saved = sorted(count(other, sql, sid) > 0 for sid in ids.values())
         assert saved == [False, True]
         assert count(other, "SELECT count(*) FROM benchmark_prices") > 0
+
+
+def test_a_batch_is_written_whole_with_its_failures_and_splits_apart(
+    conn: psycopg.Connection[Any],
+) -> None:
+    ids = add_securities(conn, "AA", "BB", "CC", "DD")
+    p = provider("AA", "BB", "CC", "DD", start="2026-01-01")
+    run(conn, p, cfg("backfill"), date(2026, 12, 9))
+    p.add_action("AA", date(2026, 12, 10), "dividend", 0.2)
+    p.add_action("BB", date(2026, 12, 10), "split", 2.0)
+    p.fail_times["CC"] = -1
+    result = run(conn, p, cfg("nightly"), TODAY)
+    assert result.incremental_ok == 2 and list(result.failed) == ["CC"]
+    assert result.new_splits == ["BB"] and result.full_ok == ["BB"]
+    latest = dict(
+        conn.execute("SELECT security_id, last_success_session FROM price_fetch_status").fetchall()
+    )
+    assert latest == {
+        ids["AA"]: TODAY, ids["BB"]: TODAY, ids["CC"]: date(2026, 12, 9), ids["DD"]: TODAY,
+    }  # fmt: skip
+    assert conn.execute(
+        "SELECT security_id, action FROM corporate_actions ORDER BY 1"
+    ).fetchall() == [(ids["AA"], "dividend"), (ids["BB"], "split")]
+
+
+def test_stops_asking_a_provider_that_stopped_answering(conn: psycopg.Connection[Any]) -> None:
+    tickers = [f"S{i}" for i in range(8)]
+    add_securities(conn, *tickers)
+    p = provider(*tickers, start="2026-06-01")
+    for t in tickers[2:]:
+        p.fail_times[t] = -1
+    result = run(conn, p, cfg("backfill", batch_size=1), TODAY)
+    assert result.full_ok == ["S0", "S1"]
+    assert list(result.failed) == ["S2", "S3", "S4"] and result.not_tried == 3
+    assert result.stats()["not_tried"] == 3

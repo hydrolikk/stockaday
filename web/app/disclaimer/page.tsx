@@ -26,9 +26,9 @@ export default function Disclaimer() {
     >
       <h2>The stock of the day is a random draw</h2>
       <p>
-        Each day&rsquo;s stock is picked at random from eligible NYSE common stocks. Being picked
-        says nothing about whether a company is a good or bad investment. We do not rank, rate or
-        favour stocks.
+        Each day&rsquo;s stock is picked at random from the eligible companies listed on the
+        NYSE and Nasdaq. Being picked says nothing about whether a company is a good or bad
+        investment. We do not rank, rate or favour stocks.
       </p>
 
       <h2>We are not your adviser</h2>

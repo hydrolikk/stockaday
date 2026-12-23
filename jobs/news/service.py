@@ -220,8 +220,12 @@ def _stocks(conn: psycopg.Connection[Any], cfg: NewsConfig) -> list[Stock]:
     if cfg.tickers:
         sql += " AND s.ticker = ANY(%s)"
         params.append(list(cfg.tickers))
-    # Last night's failures first, then by ticker.
-    sql += " ORDER BY coalesce(f.consecutive_failures, 0) > 0 DESC, s.ticker"
+    # Last night's failures first, then new stocks, then those waiting longest: when a night
+    # runs out of time, the stocks it left out come first in the next one.
+    sql += (
+        " ORDER BY coalesce(f.consecutive_failures, 0) > 0 DESC,"
+        " f.fetched_through NULLS FIRST, s.ticker"
+    )
     if cfg.limit:
         sql += " LIMIT %s"
         params.append(cfg.limit)

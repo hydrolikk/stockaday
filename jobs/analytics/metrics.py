@@ -185,6 +185,24 @@ class SectorIndex:
     exclusions: list[tuple[Any, pd.Timestamp, float]] = field(default_factory=list)
 
 
+LIQUID_DOLLARS = 1_000_000.0  # median value traded per session
+LIQUID_WINDOW = 63
+LIQUID_MIN_OBS = 10
+
+
+def liquid(close: Series, volume: Series) -> Series:
+    """True on the sessions where the stock's median dollar volume over its LIQUID_WINDOW
+    previous sessions was at least LIQUID_DOLLARS: known before the session, and unchanged by
+    splits (prices and volumes are both split-adjusted).
+
+    Very small stocks trade by the penny: their prices bounce between bid and ask, and an
+    equal-weighted, daily rebalanced index of them drifts up on the bounces alone. They also
+    fill lists of "least alike" stocks with noise.
+    """
+    traded = (close * volume).rolling(LIQUID_WINDOW, min_periods=LIQUID_MIN_OBS).median()
+    return traded.shift(1) >= LIQUID_DOLLARS
+
+
 def sector_index(
     returns: dict[Any, Series],
     calendar: pd.DatetimeIndex,
@@ -194,7 +212,8 @@ def sector_index(
     """Equal weights, rebalanced daily: I_t = I_{t-1} (1 + mean_i r_{i,t}), I_first = 100.
 
     Constituents on t are the stocks with a return on t (prices on t-1 and t), including ones
-    delisted later. |r| > max_move without a split that day is dropped as bad data and logged.
+    delisted later; the caller leaves out the returns of illiquid sessions (liquid).
+    |r| > max_move without a split that day is dropped as bad data and logged.
     """
     if not returns:
         empty = pd.Series(dtype=float, index=calendar[:0])

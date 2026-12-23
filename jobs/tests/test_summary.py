@@ -152,6 +152,14 @@ def test_load_and_render(conn: psycopg.Connection[Any]) -> None:
     assert "<business_section>\nWe sell drinks.\n</business_section>" in text
     assert x.record()["headline_ids"] == [1]
 
+    conn.execute("UPDATE securities SET exchange = 'Nasdaq' WHERE security_id = 1")
+    x = inputs.load(conn, 1)
+    assert x is not None
+    x.market_cap = 34e6
+    text = inputs.render(x, TODAY)
+    assert "Company: Sample Beverage Co (Nasdaq: SBC)" in text
+    assert "Market cap: $34 million" in text
+
 
 def test_a_stock_listed_recently_has_no_older_moves(conn: psycopg.Connection[Any]) -> None:
     seed(conn)

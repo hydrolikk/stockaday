@@ -62,3 +62,8 @@ def conn(database_url: str) -> Iterator[psycopg.Connection[Any]]:
 @pytest.fixture
 def sample_text() -> str:
     return (FIXTURES / "otherlisted_sample.txt").read_text()
+
+
+@pytest.fixture
+def nasdaq_text() -> str:
+    return (FIXTURES / "nasdaqlisted_sample.txt").read_text()

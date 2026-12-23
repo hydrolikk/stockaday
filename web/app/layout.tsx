@@ -24,7 +24,7 @@ export const metadata: Metadata = isDemo()
   : {
       title: { default: "Stock A Day", template: "%s · Stock A Day" },
       metadataBase: new URL(siteUrl()),
-      description: "One NYSE stock a day, told through its price, filings and news.",
+      description: "One stock a day from the NYSE and Nasdaq, told through its price, filings and news.",
       ...(indexable() ? {} : { robots: { index: false, follow: false } }),
     };
 

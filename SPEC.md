@@ -1,6 +1,6 @@
 # SPEC — "Stock A Day" (stockaday.app)
 
-A private, password-protected website that features one randomly chosen NYSE stock per day and tells its story through a price chart annotated with news and SEC filings, key stats, a set of analytics and financial ratios. Built as a data-analytics portfolio piece.
+A private, password-protected website that features one randomly chosen NYSE or Nasdaq stock per day and tells its story through a price chart annotated with news and SEC filings, key stats, a set of analytics and financial ratios. Built as a data-analytics portfolio piece.
 
 Status: approved plan, no code yet. Decisions below come from the planning interview (all recommended defaults accepted).
 
@@ -9,7 +9,7 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 ## 1. Goals and non-goals
 
 ### Goals
-1. **Stock of the day.** At 00:00 UTC each day the homepage features one stock, chosen at random from eligible NYSE common stocks, for 24 hours. No stock repeats within 365 days.
+1. **Stock of the day.** At 00:00 UTC each day the homepage features one stock, chosen at random from the eligible companies listed on the NYSE and Nasdaq, for 24 hours. No stock repeats within 365 days.
 2. **Storytelling chart.** A price chart with adjustable ranges, red dots for news and yellow dots for official filings, each opening a popover.
 3. **Key stats and analytics.** Market cap, P/E and the other key stats, plus an analytics section with documented formulas, including financial ratios from the annual reports (M9). This section is the portfolio showcase.
 4. **A page for every stock** (`/stock/KO`), with search and autocomplete.
@@ -21,7 +21,7 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 ### Non-goals (v1)
 - Real-time or intraday prices. Data is daily end-of-day only.
 - User accounts, watchlists or portfolios. There is one shared site password.
-- Exchanges other than NYSE. ETFs, funds, preferreds, warrants, units, rights and pre-merger SPACs are excluded.
+- Exchanges other than the NYSE and Nasdaq (NYSE American, NYSE Arca, Cboe and over-the-counter stocks). ETFs, funds, preferreds, warrants, units, rights and pre-merger SPACs are excluded.
 - Market cap and P/E from SEC data for foreign issuers (ADRs) and multi-class companies. These come from Yahoo Finance instead when it has them (§6.2), and show "n/a" with an explanation when it doesn't.
 - Storing article text or article summaries. Only headline, source, timestamp and URL are stored. The company summary (§6.5) is our own text, written from headlines, filings and prices, never from articles. The weekly blog (§5.7) may use Claude's web search for context; its notes are never stored and articles are never quoted.
 - Investment advice, signals or recommendations.
@@ -32,14 +32,16 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 ## 2. Data sources and licensing notes
 
 ### 2.1 Nasdaq Trader symbol directory (stock universe)
-- **URL:** `https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt`. The file is pipe-delimited; its last line is `File Creation Time: …`.
-- **Columns:** `ACT Symbol | Security Name | Exchange | CQS Symbol | ETF | Round Lot Size | Test Issue | NASDAQ Symbol`.
-- **Rows kept:** `Exchange = N`, `ETF = N` and `Test Issue = N`.
+- **Two files,** pipe-delimited, whose last line is `File Creation Time: …`:
+  - NYSE stocks: `https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt`, with the columns `ACT Symbol | Security Name | Exchange | CQS Symbol | ETF | Round Lot Size | Test Issue | NASDAQ Symbol`.
+  - Nasdaq stocks: `https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt`, with the columns `Symbol | Security Name | Market Category | Test Issue | Financial Status | Round Lot Size | ETF | NextShares`. The market category is the tier: `Q` Global Select, `G` Global, `S` Capital Market. All three are kept.
+- **Rows kept:** `Exchange = N` in the first file, every row of the second, with `ETF = N` and `Test Issue = N`. The exchange is stored in `securities.exchange` (`NYSE` or `Nasdaq`, migration 0032). A stock that changes exchange keeps its row and history; the change is logged as `moved`.
 - **Further exclusions:** a rule-based classifier applied in order. The first rule that matches records the exclusion reason.
-  1. Symbol-format rules for preferreds, warrants, units and rights, using `$`, `.W`/`.WS`, `.U` and `.R`/`.RT` suffixes. The exact suffix list is confirmed against the real file in M1.
+  1. Symbol-format rules for preferreds, warrants, units and rights, using `$`, `.W`/`.WS`, `.U` and `.R`/`.RT` suffixes. The exact suffix list is confirmed against the real file in M1. Nasdaq's symbols have no suffixes: its names end with the type of security after a dash ("Apple Inc. - Common Stock"), so rules on that part find its units, rights and preferreds.
   2. Security-name keywords: "Preferred", "Depositary Shares … Preferred", "Warrant", "Unit", "Right", "Notes due", "Debentures", "Fund" (closed-end funds) and "Acquisition Corp" (SPACs).
-  3. SEC industry code (SIC) 6770 ("blank checks", i.e. SPACs), and companies that file N-CSR reports (registered funds the name rules missed). Available from M4; they apply on the `jobs.universe` run after `jobs.sec` has loaded the company.
-  4. A manual override table (`universe_overrides`) that forces include or exclude, with a reason.
+  3. SEC industry code (SIC) 6770 ("blank checks", i.e. SPACs), and companies that file N-CSR reports (registered funds the name rules missed). Available from M4; they apply on the `jobs.universe` run after `jobs.sec` has loaded the company. Until then, a Nasdaq company whose units are listed too counts as a SPAC, since SPACs sell a share and a fraction of a warrant together until they merge.
+  4. A manual override table (`universe_overrides`) that forces include or exclude, with a reason. Migration 0032 includes 17 business development companies that Nasdaq labels "Closed End Fund" (Ares Capital and others: they file 10-Ks), two former funds that are now REITs, and one operating company with listed units.
+- **New listings arrive in batches.** The nightly run adds at most 800 new stocks (`--max-new`, `jobs/nightly.py`): NYSE first, then Nasdaq's tiers from the largest companies to the smallest. Nasdaq's 3,150 or so companies therefore take four nights, while prices, SEC filings and news keep up within the workflow's time limit. An exchange's first load is not logged as thousands of `added` rows.
 - **Kept on purpose:** REITs, MLPs and limited partnerships, and each share class as its own stock (BRK.A and BRK.B are separate).
 - **Licensing:** a public file published for market participants. There is no licence restriction on reading it.
 
@@ -76,8 +78,8 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
   - Requests cover at most 31 days, newest first.
   - **Full responses.** `/company-news` returns at most about 250 articles, the newest, and drops the rest without saying so. (Seen live: KO's 31-day windows came back with 244–249 articles covering only their last two weeks.) A response with 200 or more articles counts as full. The job then requests again from the window's start down to the oldest day that response reached, including that day, since its earliest articles (the ones the cap keeps) are missing. It repeats until a response is not full. If one day alone fills a response, that day's oldest articles cannot be reached: the day is logged and the job moves on. A busy stock costs about 2 requests per month instead of 1.
   - Backfill progress is saved after every response, so a run that stops inside a window resumes there.
-  - Nightly: from `fetched_through − 2 days` to today; a stock seen for the first time gets the last month. Stocks that failed last night go first.
-  - Backfill: within the run's time budget (`--max-minutes`, default 120, nightly part included), walk back one 31-day window at a time towards one year before today. Featured stocks (today's or a later pick) first, then the least backfilled.
+  - Nightly: from `fetched_through − 2 days` to today; a stock seen for the first time gets the last month. Stocks that failed last night go first, then new stocks, then those waiting longest, so that the ones a short night leaves out come first in the next.
+  - Backfill: within the run's time budget (`--max-minutes`, 150 in the nightly run, nightly part included), walk back one 31-day window at a time towards one year before today. Featured stocks (today's or a later pick) first, then the least backfilled.
   - De-duplication is per stock and session day: the same URL, or the same normalized headline (case, accents, punctuation and spacing ignored), is stored once. The cap keeps the 5 **earliest-published** articles of each session day.
   - Articles placed provisionally after the latest stored session are placed again once that session's prices arrive (as for filings).
   - A volume spike (§6.3 metric 5) counts as having nearby news with a filing or a headline on t or t−1.
@@ -129,6 +131,7 @@ securities (
   security_id      serial PRIMARY KEY,
   ticker           text NOT NULL UNIQUE,      -- current ticker, our format: 'BRK.B'
   name             text NOT NULL,
+  exchange         text NOT NULL DEFAULT 'NYSE' CHECK (exchange IN ('NYSE','Nasdaq')),
   cik              integer,                   -- NULL if unmapped (logged)
   sic_code         smallint,
   sector           text,                      -- from sic_sectors mapping
@@ -143,11 +146,11 @@ securities (
 ticker_history (security_id, ticker, valid_from date, valid_to date NULL,
                 PRIMARY KEY (security_id, valid_from))
 
-directory_current (act_symbol PK, security_name, cqs_symbol, etf, test_issue,
+directory_current (act_symbol PK, security_name, exchange, cqs_symbol, etf, test_issue,
                    classification text, exclusion_reason text NULL, seen_on date)
 
 directory_changes (change_id bigserial PK, change_date date, act_symbol text,
-                   change_type text CHECK (change_type IN ('added','removed','renamed','name_changed')),
+                   change_type text CHECK (change_type IN ('added','removed','renamed','name_changed','reclassified','moved')),
                    detail jsonb)
 
 universe_overrides (act_symbol PK, action text CHECK (action IN ('include','exclude')), reason text)
@@ -301,7 +304,7 @@ job_runs (run_id bigserial PK, job text, started_at timestamptz, finished_at tim
           stats jsonb, error text)
 ```
 
-### 3.6 Storage budget (Neon Launch plan, budget 3 GB)
+### 3.6 Storage budget (Neon Launch plan, budget 6 GB)
 
 | Table | Estimate |
 |---|---|
@@ -315,7 +318,9 @@ job_runs (run_id bigserial PK, job text, started_at timestamptz, finished_at tim
 | Everything else | <50 MB |
 | **Total** | **~1 GB after M9; ~1.5–2 GB once the news backfill completes** |
 
-Measured: 677 MB before M9 (15 Dec 2026); 993 MB after the M9 facts download (16 Dec 2026). That night hit the free plan's 1 GB cap (the news, stats and financials steps failed with "project size limit exceeded"), and the project moved to Neon's Launch plan, which bills storage per GB-month instead of capping it (§1, goal 6). The nightly health check warns at 80% of the budget, `DB_STORAGE_LIMIT_MB` in `jobs/prices/health.py`: 3 GB, so the warning fires at 2.4 GB.
+Measured: 677 MB before M9 (15 Dec 2026); 993 MB after the M9 facts download (16 Dec 2026). That night hit the free plan's 1 GB cap (the news, stats and financials steps failed with "project size limit exceeded"), and the project moved to Neon's Launch plan, which bills storage per GB-month instead of capping it (§1, goal 6). The nightly health check warns at 80% of the budget, `DB_STORAGE_LIMIT_MB` in `jobs/prices/health.py`: 6 GB, so the warning fires at 4.8 GB.
+
+The table above is for the NYSE alone (1,841 stocks), which took 1.5 GB on 23 Dec 2026. With Nasdaq's 3,150 or so companies the estimate is 4 to 4.5 GB: at $0.35 per GB-month, about $1 more a month, plus the compute of a longer nightly run.
 
 ---
 
@@ -332,13 +337,13 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 
 | Time (UTC) | Workflow / step | What it does |
 |---|---|---|
-| 22:30 | `nightly` → `universe` | Downloads `otherlisted.txt`, classifies rows and diffs against `directory_current`. Logs changes, adds new securities and marks missing ones inactive (`delisted_on`). Refreshes CIKs from SEC. |
+| 22:30 | `nightly` → `universe` | Downloads `otherlisted.txt` and `nasdaqlisted.txt`, classifies rows and diffs against `directory_current`. Logs changes, adds new securities (at most 800 a night, §2.1) and marks missing ones inactive (`delisted_on`). Refreshes CIKs from SEC. |
 | ~23:00 | `nightly` → `prices` | See §4.1. |
 | after prices | `nightly` → `pick` | Writes tomorrow's (UTC) `stock_of_the_day` row if it is missing. If **today's** row is missing (the run was late), it first writes today's row using the fallback hash, so the stored pick matches what the site displayed. It runs before the slow news step, so the row is stored well before midnight, and the news backfill (featured stocks first) fetches the new pick's headlines the same night. Eligibility depends only on prices. |
 | after pick | `nightly` → `votes` | Scores the up-or-down votes (§5.11) of each pick whose week, or 90 days, are over: writes a `pick_results` row per horizon. Then awards the XP those scores and the streaks earn (`xp_events`) and updates `player_stats`. |
-| after votes | `nightly` → `sec` | Fetches submissions for every active CIK (~8 min at 5 requests/s) and upserts new filings. Fetches companyfacts only for CIKs with a new 10-K, 10-Q, 20-F or 40-F. Refreshes SIC and the foreign-filer flag. Lists the Form 4s of the last 365 days in `insider_filings` (§6.8). |
-| after sec | `nightly` → `insiders` | Reads pending Form 4s, newest first, for up to 20 minutes (§6.8), and deletes those older than 400 days. The first backfill takes a few nights. |
-| after insiders | `nightly` → `news` | Fetches Finnhub news for every active stock from `fetched_through − 2 days` to today (~45 min at 50/min). Spends any remaining minutes on the 1-year backfill, about 300 stocks per night, prioritizing the next featured picks. |
+| after votes | `nightly` → `sec` | Fetches submissions for every active CIK (~17 min for 5,000 at 5 requests/s) and writes the new or changed filings. Fetches companyfacts only for CIKs with a new 10-K, 10-Q, 20-F or 40-F. Refreshes SIC and the foreign-filer flag. Lists the Form 4s of the last 365 days in `insider_filings` (§6.8). |
+| after sec | `nightly` → `insiders` | Reads pending Form 4s, newest first, for up to 30 minutes (§6.8), and deletes those older than 400 days. The first backfill takes a few weeks. |
+| after insiders | `nightly` → `news` | Fetches Finnhub news for every active stock from `fetched_through − 2 days` to today (~100 min for 5,000 stocks at 50/min). Spends the rest of its 150 minutes on the 1-year backfill, about 200 stocks per night, prioritizing the next featured picks. |
 | after news | `nightly` → `stats` + `financials` + `analytics` | Recomputes `key_stats`, `financial_statements` (M9), `sector_index` and `analytics_latest` for all active stocks. |
 | after analytics | `nightly` → `summary` | Writes the company summary (§6.5) for tomorrow's pick, and today's if it has none: one Claude request each. Does nothing without `ANTHROPIC_API_KEY`. |
 | after summary | `nightly` → `revalidate` + `health` | Asks Vercel to rebuild cached pages and runs the health checks (§4.3). |
@@ -365,6 +370,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   2. Fetch every active stock from `last_success_session − 5 sessions` to today, upserting rows. Re-fetching a few days corrects late revisions.
   3. Fetch actions. A split with an `ex_date` later than any split we already have sets `needs_full_refetch`, and that stock's full history is re-downloaded in the same run.
   4. Fetch `^GSPC`.
+  5. At most 1,000 full histories per run (`MAX_FULL_PER_NIGHT`): room for a night's new listings and any splits.
+  - Each batch is written at once, not stock by stock. After three batches in a row without a single answer the provider counts as down: the run stops asking, and the stocks left are fetched the next night.
 - **Retries:** 3 attempts per batch, waiting 2 s, 8 s, then 32 s, plus random jitter. A batch that still fails is split into single stocks. Each stock that still fails is recorded in `price_fetch_status.last_error`, with `consecutive_failures` increased by one.
 
 ### 4.2 Stock of the day: algorithm
@@ -374,6 +381,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   - At least 252 sessions of price history
   - A price within the last 5 sessions, so the stock isn't halted or stale
   - Not featured on any date in [D − 365, D − 1]
+  - Any company size: there is no minimum market cap (decided 23 Dec 2026, when Nasdaq was added)
   - Only sessions before D count (D's own session has not closed when D starts in UTC).
   - The rules live in one SQL function, `pick_eligible(d)`, called by both the job and the website, so their fallback picks can't disagree.
 - **Random pick (job):**
@@ -396,11 +404,11 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   - No negative prices.
   - `high ≥ max(open, close)` and `low ≤ min(open, close)`.
   - No day-over-day move above 80% without a split.
-  - Violations are logged, and the job fails if more than 20 stocks are affected.
+  - Violations are logged, and the job fails if more than 20 stocks, or 1% of them if that is more, are affected.
 - **Picks:** today's and tomorrow's `stock_of_the_day` rows exist.
 - **Website role:** `web_ro` can read every table and write none, checked with `has_table_privilege`.
 - These run in `python -m jobs.health`, the last nightly step. The price checks there replace the ones in `prices nightly`, which the runner starts with `--no-health`.
-- **Storage:** database size below 80% of the storage budget (2.4 GB of 3 GB, §3.6).
+- **Storage:** database size below 80% of the storage budget (4.8 GB of 6 GB, §3.6).
 - **Alerts:**
   - Any failed step fails the workflow.
   - GitHub emails the account that last edited the workflow's schedule.
@@ -1120,6 +1128,7 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
 - **Sector index:** equal-weighted, rebalanced daily.
   - `I_t = I_{t−1} · (1 + mean_i r_{i,t})`
   - Constituents on session t are all stocks in the sector, **including ones delisted later**, with prices on t−1 and t. Including future delistings reduces survivorship bias, i.e. flattering the sector by only counting stocks that survived.
+  - A stock counts on t only if its median dollar volume (close × volume) over its 63 sessions before t is at least $1 million, with at least 10 of them (`metrics.liquid`). Prices of very small stocks bounce between bid and ask, and an equal-weighted index rebalanced daily would turn the bounces into a steady gain. The YTD percentile still ranks every stock of the sector.
   - A constituent's `r_{i,t}` is excluded when `|r| > 50%` with no split on that date (likely bad data). Exclusions are logged.
 - Sector YTD: `I_latest / I_Y0 − 1`.
 - Shown:
@@ -1173,9 +1182,10 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
 - Two versions:
   - **raw:** the returns as they are. Most stocks move with the market, so these are mostly positive.
   - **adjusted:** each stock's residuals `e_t = r_t − α − β·r^M_t`, with α and β fitted by least squares over the same window, then correlated in the same way. This finds stocks driven by the same thing beyond the market, and true opposites.
+- Only stocks that trade at least $1 million a day (`metrics.liquid`, metric 3) are listed as another stock's peers. Every stock still gets its own lists.
 - Per stock: the 10 highest ρ ("moves most like") and the 10 lowest ("moves most against"), most extreme first, for each version. Share classes of one company (same CIK) are not compared. A stock never appears in both lists; with fewer than 20 others, the lists share them out.
 - Stored in `analytics_latest.metrics.correlation`: `start`, `end`, `stocks`, and `raw` and `adjusted`, each with `most` and `least` as `[security_id, ticker, ρ, sessions]`. Status `insufficient` when the stock has fewer than 200 returns.
-- About 3 seconds and 300 MB for 1,900 stocks.
+- The whole analytics job takes about 2 minutes and 3.5 GB of memory for 5,000 stocks (measured on synthetic data).
 
 **8. Where the price sits (`jobs/analytics/trend.py`, everyone)**
 - From the total-return index rescaled to end at the last close (`px`), over the stock's priced
@@ -1532,9 +1542,9 @@ the rows from the first of those sessions in the same transaction as `analytics_
   - `.env.example` and `.gitignore`.
   - The CI workflow, with Python steps only for now.
   - The `universe` job: download, classify, CIK map, diff and changes log.
-- **See:** `uv run python -m jobs.universe` prints counts: rows read, NYSE rows, kept, and excluded by reason. It also writes `reports/universe_classification.csv` for you to review.
+- **See:** `uv run python -m jobs.universe` prints counts: rows read and kept per exchange, and excluded by reason. It also writes `reports/universe_classification.csv` for you to review.
 - **Acceptance:**
-  1. The kept count is plausible, roughly 1,500–2,500. Spot checks agree with you: KO, BRK.A and BRK.B, and a REIT are kept; a preferred, a unit, a warrant and a closed-end fund are excluded.
+  1. The kept count is plausible, roughly 1,500–2,500 for the NYSE and 3,000–3,300 for Nasdaq. Spot checks agree with you: KO, BRK.A and BRK.B, and a REIT are kept; a preferred, a unit, a warrant and a closed-end fund are excluded.
   2. Re-running with a fixture that removes one row and adds another logs one `removed` and one `added`. The removed stock is `is_active = false`, still present, with `delisted_on` set.
   3. More than 95% of kept stocks have a CIK, and unmapped ones are listed.
   4. Tests pass in CI.

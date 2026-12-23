@@ -41,7 +41,7 @@ def main(argv: list[str] | None = None) -> int:
         now = datetime.now(UTC) if args.date is None else None
         result = run(conn, YahooPriceProvider(), cfg, today, now=now)
         job.stats = result.stats()
-        if result.failed:
+        if result.failed or result.not_tried:
             job.status = "partial"
         h = None
         if not args.no_health and not args.tickers and args.limit is None:
@@ -58,6 +58,8 @@ def main(argv: list[str] | None = None) -> int:
         f"  failed               {len(result.failed):>6}"
         + (f"  e.g. {dict(list(result.failed.items())[:5])}" if result.failed else "")
     )
+    if result.not_tried:
+        print(f"  not tried            {result.not_tried:>6}  (the provider stopped answering)")
     print(f"  rows written         {result.rows_written:>6}")
     print(f"  benchmark rows       {result.benchmark_rows:>6}")
     if h is not None:

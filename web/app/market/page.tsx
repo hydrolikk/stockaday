@@ -53,8 +53,8 @@ export default async function MarketPage() {
                 </div>
               </div>
               <p className={styles.fine}>
-                Over every NYSE stock we follow, including ones delisted since, on the days
-                they traded; with dividends reinvested. An index can rise on a few large
+                Over every NYSE and Nasdaq stock we follow, including ones delisted since, on the
+                days they traded; with dividends reinvested. An index can rise on a few large
                 stocks while most fall: breadth shows how many take part. Not a forecast.{" "}
                 <Link href="/about#breadth">How is this calculated?</Link>
               </p>

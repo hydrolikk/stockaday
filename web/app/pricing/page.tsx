@@ -52,7 +52,7 @@ export default async function PricingPage() {
           {price && <p className={styles.price} data-testid="price">{price}</p>}
           <p className="muted" style={{ margin: 0 }}>Monthly. Cancel any time from your account.</p>
           <ul className={styles.features}>
-            <li>Every NYSE stock page: chart, filings, news, ratios and analytics</li>
+            <li>Every NYSE and Nasdaq company page: chart, filings, news, ratios and analytics</li>
             <li>Search the whole universe by ticker or name</li>
             <li>Every past pick and how it has done since</li>
           </ul>

@@ -4,17 +4,18 @@ Pearson correlation of daily returns over the last 252 S&P 500 sessions, pairwis
 sessions where both stocks have a return (at least 200), computed for every pair at once
 with matrix products. Two versions:
 
-- raw: the returns as they are. Most NYSE stocks move with the market, so these are mostly
+- raw: the returns as they are. Most stocks move with the market, so these are mostly
   positive.
 - adjusted: the residuals e = r − α − β·r^M of each stock's market-model fit over the same
   window: what is left once the S&P 500's move is taken out.
 
-Share classes of one company (same CIK) are not compared with each other. Pure functions.
+Share classes of one company (same CIK) are not compared with each other, and stocks that
+barely trade are never listed as someone's peers. Pure functions.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -79,11 +80,12 @@ def peers(
     company: Mapping[int, object],
     top_n: int = TOP_N,
     min_obs: int = MIN_OBS,
+    candidates: Collection[int] | None = None,
 ) -> dict[int, tuple[list[Peer], list[Peer]]]:
     """For each column (a security id): the top_n most and the top_n least correlated other
     columns, most extreme first, never the same column in both. `company` maps an id to its
-    company (CIK); ids of one company are skipped. Columns with fewer than min_obs values get
-    no entry."""
+    company (CIK); ids of one company are skipped. With `candidates`, only those ids are
+    listed. Columns with fewer than min_obs values get no entry."""
     ids = [int(c) for c in r.columns]
     rho, n = pairwise_corr(r.to_numpy(float), min_obs)
     np.fill_diagonal(rho, np.nan)
@@ -93,6 +95,9 @@ def peers(
     }
     key = np.array([codes.get(company.get(i), -1 - j) for j, i in enumerate(ids)])
     rho[key[:, None] == key[None, :]] = np.nan
+    if candidates is not None:
+        allowed = set(candidates)
+        rho[:, [i not in allowed for i in ids]] = np.nan
     out: dict[int, tuple[list[Peer], list[Peer]]] = {}
     for a, sid in enumerate(ids):
         row = rho[a]

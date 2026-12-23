@@ -1,0 +1,48 @@
+Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares
+AAAP|Pacer Barings CLO Market Flex ETF|G|N|N|100|Y|N
+AACIW|Armada Acquisition Corp. III - Warrant|G|N|N|100|N|N
+AACOW|Abony Acquisition Corp. I - Warrants|G|N|N|100|N|N
+AAPG|Ascentage Pharma Group International - American Depository Shares|G|N|N|100|N|N
+AAPL|Apple Inc. - Common Stock|Q|N|N|40|N|N
+ADAMG|Adamas Trust, Inc. - 9.125% Senior Notes Due 2030|Q|N|N|100|N|N
+AGNCP|AGNC Investment Corp. - Depositary Shares Each Representing a 1/1,000th Interest in a Share of 6.125% Series F Fixed-to-Floating Rate Cumulative Redeemable Preferred Stock|Q|N|N|100|N|N
+AIRTP|Air T, Inc. - Trust Preferred Securities|G|N|N|100|N|N
+ARCC|Ares Capital Corporation - Closed End Fund|Q|N|N|100|N|N
+ARLP|Alliance Resource Partners, L.P. - Common Units Representing Limited Partnership Interests|Q|N|N|100|N|N
+ASML|ASML Holding N.V. - New York Registry Shares|Q|N|N|10|N|N
+BANX|ArrowMark Financial Corp. - Closed End Fund|Q|N|N|100|N|N
+BTSGU|BrightSpring Health Services, Inc. - Tangible Equity Unit|Q|N|N|100|N|N
+CDZIP|Cadiz, Inc. - Depositary Shares|G|N|N|100|N|N
+CEPF|Cantor Equity Partners IV, Inc. - Class A Ordinary Shares|G|N|N|100|N|N
+CEPO|Cantor Equity Partners I, Inc. - Class A Ordinary Shares|G|N|N|100|N|N
+CGO|Calamos Global Total Return Fund - Closed End Fund|Q|N|N|100|N|N
+CHAD|DeFi Development Corp. - Variable Rate Series C Perpetual Preferred Stock|S|N|N|100|N|N
+CHSCN|CHS Inc - Preferred Class B Series 2 Reset Rate|Q|N|N|100|N|N
+CXIIU|Churchill Capital Corp XII - Units|G|N|N|100|N|N
+CXII|Churchill Capital Corp XII - Class A Ordinary Shares|G|N|N|100|N|N
+DMIIR|Drugs Made In America Acquisition II Corp. - Right|G|N|N|100|N|N
+DMIIU|Drugs Made In America Acquisition II Corp. - Unit|G|N|N|100|N|N
+DMII|Drugs Made In America Acquisition II Corp. - Ordinary Shares|G|N|N|100|N|N
+FBLL|Football Manager SPAC Inc. - Class A ordinary shares|S|N|N|100|N|N
+GAIN|Gladstone Investment Corporation - Business Development Company|Q|N|N|100|N|N
+GOOD|Gladstone Commercial Corporation - Real Estate Investment Trust|Q|N|N|100|N|N
+GOOGL|Alphabet Inc. - Class A Common Stock|Q|N|N|40|N|N
+GOOG|Alphabet Inc. - Class C Capital Stock|Q|N|N|40|N|N
+HTOEU|H2O America  - Equity Units|Q|N|N|100|N|N
+HVMC|Highview Merger Corp. - Class A Ordinary Share|G|N|N|100|N|N
+IEP|Icahn Enterprises L.P. - Depositary Units representing Limited Partner Interests|Q|N|N|100|N|N
+KSPI|Joint Stock Company Kaspi.kz - American Depository Shares|Q|N|N|100|N|N
+LOGI|Logitech International S.A. - Registered Shares|Q|N|N|100|N|N
+LULU|lululemon athletica inc. - Common Stock|Q|N|N|100|N|N
+MARPS|Marine Petroleum Trust - Units of Beneficial Interest|S|N|N|100|N|N
+MSFT|Microsoft Corporation - Common Stock|Q|N|N|40|N|N
+PACH|Pioneer Acquisition I Corp - Class A Ordinary Shares|G|N|N|100|N|N
+PCTTU|PureCycle Technologies, Inc. - Unit|S|N|N|100|N|N
+PCT|PureCycle Technologies, Inc. - Common stock|S|N|N|100|N|N
+SAIQ|WISeSat.Space Holdings Corp. - Ordinary Shares|S|N|N|100|N|N
+SEVN|Seven Hills Realty Trust  - Common Stock|S|N|N|100|N|N
+SHOP|Shopify Inc. - Class A Subordinate Voting Shares|Q|N|N|100|N|N
+WAFDP|WaFd, Inc. - Depositary Shares|Q|N|N|100|N|N
+XSLL|Xsolla SPAC 1 - Class A Ordinary Shares|G|N|N|100|N|N
+ZXYZ.A|Nasdaq Symbology Test Common Stock|Q|Y|N|100|N|N
+File Creation Time: 1222202618:01|||||||

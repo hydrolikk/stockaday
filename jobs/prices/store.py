@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Collection
 from datetime import date
 from typing import Any
 
@@ -51,11 +52,11 @@ def upsert_bars(conn: psycopg.Connection[Any], ids: dict[str, int], bars: pd.Dat
 
 
 def load_full_history(
-    conn: psycopg.Connection[Any], security_id: int, bars: pd.DataFrame, cutoff: date
+    conn: psycopg.Connection[Any], ids: dict[str, int], bars: pd.DataFrame, cutoff: date
 ) -> int:
-    """Replace a stock's history: weeks before `cutoff`'s week go straight to weekly_prices,
-    the rest to daily_prices. Writing old days to daily and moving them later would leave
-    millions of dead rows behind. Returns daily rows written."""
+    """Load the full history of a batch of stocks (after clear_history): weeks before `cutoff`'s
+    week go straight to weekly_prices, the rest to daily_prices. Writing old days to daily and
+    moving them later would leave millions of dead rows behind. Returns daily rows written."""
     week_start = conn.execute("SELECT date_trunc('week', %s::date)::date", (cutoff,)).fetchone()
     assert week_start is not None
     conn.execute(
@@ -71,22 +72,23 @@ def load_full_history(
             if not all(math.isfinite(v) and v > 0 for v in vals):
                 continue
             vol = int(r["volume"]) if pd.notna(r["volume"]) else 0
-            copy.write_row((security_id, r["session_date"], *vals, max(vol, 0)))
+            copy.write_row((ids[r["symbol"]], r["session_date"], *vals, max(vol, 0)))
     conn.execute(
         """
         INSERT INTO weekly_prices (security_id, week_end, open, high, low, close, volume)
         SELECT security_id, max(session_date),
                (array_agg(open ORDER BY session_date))[1], max(high), min(low),
                (array_agg(close ORDER BY session_date DESC))[1], sum(volume)
-        FROM (SELECT DISTINCT ON (session_date) * FROM _full ORDER BY session_date) f
+        FROM (SELECT DISTINCT ON (security_id, session_date) * FROM _full
+              ORDER BY security_id, session_date) f
         WHERE session_date < %s
         GROUP BY security_id, date_trunc('week', session_date)
         """,
         (week_start[0],),
     )
     cur = conn.execute(
-        "INSERT INTO daily_prices SELECT DISTINCT ON (session_date) * FROM _full"
-        " WHERE session_date >= %s ORDER BY session_date",
+        "INSERT INTO daily_prices SELECT DISTINCT ON (security_id, session_date) * FROM _full"
+        " WHERE session_date >= %s ORDER BY security_id, session_date",
         (week_start[0],),
     )
     conn.execute("DELETE FROM _full")
@@ -96,29 +98,38 @@ def load_full_history(
 def upsert_actions(
     conn: psycopg.Connection[Any], ids: dict[str, int], actions: pd.DataFrame
 ) -> None:
-    for r in records(actions):
-        conn.execute(
+    if actions.empty:
+        return
+    with conn.cursor() as cur:  # one batch: a full history can hold hundreds of dividends
+        cur.executemany(
             "INSERT INTO corporate_actions (security_id, ex_date, action, value)"
             " VALUES (%s, %s, %s, %s) ON CONFLICT (security_id, ex_date, action)"
             " DO UPDATE SET value = EXCLUDED.value",
-            (ids[r["symbol"]], r["ex_date"], r["action"], float(r["value"])),
+            [
+                (ids[r["symbol"]], r["ex_date"], r["action"], float(r["value"]))
+                for r in records(actions)
+            ],
         )
 
 
-def known_splits(conn: psycopg.Connection[Any], security_id: int) -> set[date]:
-    return {
-        r[0]
-        for r in conn.execute(
-            "SELECT ex_date FROM corporate_actions WHERE security_id = %s AND action = 'split'",
-            (security_id,),
-        )
-    }
+def known_splits(
+    conn: psycopg.Connection[Any], security_ids: Collection[int]
+) -> dict[int, set[date]]:
+    """The stored split dates of these stocks; a stock without any has no entry."""
+    out: dict[int, set[date]] = {}
+    for sid, ex_date in conn.execute(
+        "SELECT security_id, ex_date FROM corporate_actions"
+        " WHERE security_id = ANY(%s) AND action = 'split'",
+        (list(security_ids),),
+    ):
+        out.setdefault(sid, set()).add(ex_date)
+    return out
 
 
-def clear_history(conn: psycopg.Connection[Any], security_id: int) -> None:
+def clear_history(conn: psycopg.Connection[Any], security_ids: Collection[int]) -> None:
     """Before a full re-download: every stored price may be on the wrong split scale."""
     for table in ("daily_prices", "weekly_prices", "corporate_actions"):
-        conn.execute(f"DELETE FROM {table} WHERE security_id = %s", (security_id,))
+        conn.execute(f"DELETE FROM {table} WHERE security_id = ANY(%s)", (list(security_ids),))
 
 
 def upsert_benchmark(conn: psycopg.Connection[Any], symbol: str, bars: pd.DataFrame) -> int:
@@ -134,18 +145,23 @@ def upsert_benchmark(conn: psycopg.Connection[Any], symbol: str, bars: pd.DataFr
     return n
 
 
-def record_success(conn: psycopg.Connection[Any], security_id: int, full: bool) -> None:
+def record_success(
+    conn: psycopg.Connection[Any], security_ids: Collection[int], full: bool
+) -> None:
+    if not security_ids:
+        return
     conn.execute(
         "INSERT INTO price_fetch_status AS s (security_id, last_success_session, last_attempt_at,"
         "  last_full_fetch_at, consecutive_failures, last_error, needs_full_refetch)"
-        " VALUES (%(id)s, (SELECT max(session_date) FROM daily_prices WHERE security_id = %(id)s),"
-        "  now(), CASE WHEN %(full)s THEN now() END, 0, NULL, false)"
+        " SELECT i, (SELECT max(session_date) FROM daily_prices WHERE security_id = i),"
+        "  now(), CASE WHEN %(full)s THEN now() END, 0, NULL, false"
+        " FROM unnest(%(ids)s::int[]) i"
         " ON CONFLICT (security_id) DO UPDATE SET"
         "  last_success_session = EXCLUDED.last_success_session, last_attempt_at = now(),"
         "  last_full_fetch_at = COALESCE(EXCLUDED.last_full_fetch_at, s.last_full_fetch_at),"
         "  consecutive_failures = 0, last_error = NULL,"
         "  needs_full_refetch = s.needs_full_refetch AND NOT %(full)s",
-        {"id": security_id, "full": full},
+        {"ids": list(security_ids), "full": full},
     )
 
 

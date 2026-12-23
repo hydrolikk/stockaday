@@ -144,16 +144,17 @@ def test_sector_index_includes_stocks_delisted_later(conn: psycopg.Connection[An
         "SELECT session_date, level, n_constituents FROM sector_index"
         " WHERE sector = 'Consumer Staples' ORDER BY session_date"
     ).fetchall()
-    assert rows[0][0] == SESSIONS[0] and rows[0][1] == 100.0 and rows[0][2] == 0
+    # A stock counts from its 11th session, once 10 sessions of dollar volume are known.
+    assert rows[0][0] == SESSIONS[9] and rows[0][1] == 100.0 and rows[0][2] == 0
     by_date = {d: n for d, _, n in rows}
     assert by_date[SESSIONS[300]] == 3 and by_date[SESSIONS[301]] == 2  # OLD stops after 300
-    # Recompute day 2 by hand: the equal-weighted mean of three close-to-close returns.
+    # Recompute the first return by hand: the equal-weighted mean of three close-to-close returns.
     closes = {
         sid: [
             r[0]
             for r in conn.execute(
                 "SELECT close FROM daily_prices WHERE security_id = %s"
-                " ORDER BY session_date LIMIT 2",
+                " ORDER BY session_date OFFSET 9 LIMIT 2",
                 (sid,),
             )
         ]
@@ -241,3 +242,25 @@ def test_financial_ratios_card(conn: psycopg.Connection[Any]) -> None:
     assert len(sa["ratios"]["dupont"]) == 2
     assert analytics(conn, "BBB")[0]["ratios"] == {"status": "none"}
     assert analytics(conn, "FOR")[0]["ratios"] == {"status": "foreign"}
+
+
+def test_thinly_traded_stocks_stay_out_of_the_index_and_the_peer_lists(
+    conn: psycopg.Connection[Any],
+) -> None:
+    seed(conn)
+    with conn.transaction():
+        # BBB now trades about $50,000 a day.
+        conn.execute("UPDATE daily_prices SET volume = volume / 1000 WHERE security_id = 2")
+    run(conn, TODAY)
+    n = conn.execute(
+        "SELECT max(n_constituents) FROM sector_index WHERE sector = 'Consumer Staples'"
+    ).fetchone()
+    assert n == (2,)  # AAA and OLD
+    a, _ = analytics(conn, "AAA")
+    b, _ = analytics(conn, "BBB")
+    named = {p[1] for part in ("most", "least") for p in a["correlation"]["raw"][part]}
+    assert named == {"FOR"} and a["correlation"]["stocks"] == 2
+    # Its own page still compares it with the stocks that trade enough, and with its sector.
+    named = {p[1] for part in ("most", "least") for p in b["correlation"]["raw"][part]}
+    assert named == {"AAA", "FOR"} and b["correlation"]["stocks"] == 3
+    assert b["ytd"]["sector_status"] == "ok" and b["ytd"]["peers"] == 1

@@ -130,7 +130,7 @@ export function SearchBox({ label = "Search stocks", autoFocus = false, placehol
         </ul>
         {status === "error" && <p className={styles.message}>Search isn’t available right now.</p>}
         {status !== "error" && fresh && !results.length && (
-          <p className={styles.message}>No NYSE stock matches “{query}”.</p>
+          <p className={styles.message}>No stock matches “{query}”.</p>
         )}
       </div>
       <p className="visually-hidden" role="status" aria-live="polite">

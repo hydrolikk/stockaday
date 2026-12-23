@@ -28,7 +28,8 @@ log = logging.getLogger(__name__)
 
 BENCHMARK = "^GSPC"
 LOOKBACK_DAYS = 10  # re-fetch ~5 sessions to pick up late corrections
-MAX_FULL_PER_NIGHT = 200
+MAX_FULL_PER_NIGHT = 1000  # room for a night of new listings (jobs.nightly) and any splits
+MAX_DEAD_BATCHES = 3  # whole batches refused in a row: the provider is down, stop asking
 NEW_YORK = ZoneInfo("America/New_York")
 SESSION_FINAL_AFTER = dtime(17, 0)  # NY time; the close is 16:00, plus a margin
 
@@ -79,6 +80,7 @@ class RunResult:
     rows_written: int = 0
     benchmark_rows: int = 0
     deferred_full: int = 0
+    not_tried: int = 0  # left for the next night: the provider stopped answering
 
     def stats(self) -> dict[str, Any]:
         return {
@@ -91,6 +93,7 @@ class RunResult:
             "rows_written": self.rows_written,
             "benchmark_rows": self.benchmark_rows,
             "deferred_full": self.deferred_full,
+            "not_tried": self.not_tried,
         }
 
 
@@ -222,70 +225,78 @@ def run(
         full = full[: cfg.max_full]
 
     first_batch = True
+    dead_batches = 0
 
-    def pause() -> None:
-        nonlocal first_batch
+    def fetch(chunk: list[Target], start: date | None) -> tuple[PriceBatch, list[Target]]:
+        """The batch and the stocks it answered; the others are recorded as failed."""
+        nonlocal first_batch, dead_batches
         if not first_batch:
             sleep(random.uniform(*cfg.pause))
         first_batch = False
-
-    def do_incremental(chunk: list[Target]) -> None:
-        pause()
-        known = [t.last_success for t in chunk if t.last_success]
-        start = (min(known) if known else today) - timedelta(days=LOOKBACK_DAYS)
         batch = fetch_with_retry(
             provider, [t.ticker for t in chunk], start, today, cfg.waits, sleep
         )
-        ids = {t.ticker: t.security_id for t in chunk}
+        ok = [t for t in chunk if t.ticker not in batch.errors]
+        dead_batches = 0 if ok else dead_batches + 1
         with conn.transaction():
             for t in chunk:
                 if t.ticker in batch.errors:
                     store.record_failure(conn, t.security_id, batch.errors[t.ticker])
                     result.failed[t.ticker] = batch.errors[t.ticker]
-                    continue
-                acts = batch.actions[batch.actions["symbol"] == t.ticker]
-                split_dates = set(acts[acts["action"] == "split"]["ex_date"])
-                if split_dates - store.known_splits(conn, t.security_id):
+        return batch, ok
+
+    # Both write a whole batch at once: a round trip per stock would take longer than Yahoo.
+    def do_incremental(chunk: list[Target]) -> None:
+        known = [t.last_success for t in chunk if t.last_success]
+        batch, ok = fetch(chunk, (min(known) if known else today) - timedelta(days=LOOKBACK_DAYS))
+        found = batch.actions[batch.actions["action"] == "split"]
+        split_dates: dict[str, set[date]] = {}
+        for symbol, ex_date in zip(found["symbol"], found["ex_date"], strict=True):
+            split_dates.setdefault(symbol, set()).add(ex_date)
+        with conn.transaction():
+            stored = store.known_splits(conn, [t.security_id for t in ok])
+            ids: dict[str, int] = {}
+            for t in ok:
+                if split_dates.get(t.ticker, set()) - stored.get(t.security_id, set()):
                     # Every stored price is now on the old scale: re-download all of it.
                     store.flag_full_refetch(conn, t.security_id)
                     result.new_splits.append(t.ticker)
                     split_refetch.append(Target(t.security_id, t.ticker, True, t.last_success, 0))
-                    continue
-                bars = batch.bars[batch.bars["symbol"] == t.ticker]
-                result.rows_written += store.upsert_bars(conn, ids, bars)
-                store.upsert_actions(conn, ids, acts)
-                store.record_success(conn, t.security_id, full=False)
-                result.incremental_ok += 1
+                else:
+                    ids[t.ticker] = t.security_id
+            result.rows_written += store.upsert_bars(
+                conn, ids, batch.bars[batch.bars["symbol"].isin(ids)]
+            )
+            store.upsert_actions(conn, ids, batch.actions[batch.actions["symbol"].isin(ids)])
+            store.record_success(conn, ids.values(), full=False)
+        result.incremental_ok += len(ids)
 
     def do_full(chunk: list[Target]) -> None:
-        pause()
-        batch = fetch_with_retry(provider, [t.ticker for t in chunk], None, today, cfg.waits, sleep)
-        ids = {t.ticker: t.security_id for t in chunk}
+        batch, ok = fetch(chunk, None)
+        ids = {t.ticker: t.security_id for t in ok}
         with conn.transaction():
-            for t in chunk:
-                if t.ticker in batch.errors:
-                    store.record_failure(conn, t.security_id, batch.errors[t.ticker])
-                    result.failed[t.ticker] = batch.errors[t.ticker]
-                    continue
-                store.clear_history(conn, t.security_id)
-                bars = batch.bars[batch.bars["symbol"] == t.ticker]
-                result.rows_written += store.load_full_history(conn, t.security_id, bars, cutoff)
-                store.upsert_actions(conn, ids, batch.actions[batch.actions["symbol"] == t.ticker])
-                store.record_success(conn, t.security_id, full=True)
-                result.full_ok.append(t.ticker)
+            store.clear_history(conn, ids.values())
+            bars = batch.bars[batch.bars["symbol"].isin(ids)]
+            result.rows_written += store.load_full_history(conn, ids, bars, cutoff)
+            store.upsert_actions(conn, ids, batch.actions[batch.actions["symbol"].isin(ids)])
+            store.record_success(conn, ids.values(), full=True)
+        result.full_ok += [t.ticker for t in ok]
         log.info("full history: %d stocks done", len(result.full_ok))
 
+    def each(items: list[Target], step: Callable[[list[Target]], None]) -> None:
+        for chunk in _chunks(items, cfg.batch_size):
+            if dead_batches >= MAX_DEAD_BATCHES:
+                result.not_tried += len(chunk)
+            else:
+                step(chunk)
+
     split_refetch: list[Target] = []
-    retry_incr = [t for t in incremental if t.failures]
-    retry_full = [t for t in full if t.failures]
     # 1. Last night's failures first, 2. everyone else's recent days, 3. full histories
     #    (new stocks, flagged stocks, and splits found in step 1 or 2).
-    for chunk in _chunks(retry_incr, cfg.batch_size):
-        do_incremental(chunk)
-    for chunk in _chunks(retry_full, cfg.batch_size):
-        do_full(chunk)
-    for chunk in _chunks([t for t in incremental if not t.failures], cfg.batch_size):
-        do_incremental(chunk)
-    for chunk in _chunks([t for t in full if not t.failures] + split_refetch, cfg.batch_size):
-        do_full(chunk)
+    each([t for t in incremental if t.failures], do_incremental)
+    each([t for t in full if t.failures], do_full)
+    each([t for t in incremental if not t.failures], do_incremental)
+    each([t for t in full if not t.failures] + split_refetch, do_full)
+    if result.not_tried:
+        log.warning("the price provider stopped answering: %d stocks not tried", result.not_tried)
     return result

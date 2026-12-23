@@ -269,3 +269,20 @@ def test_volume_spikes_explained_by_t_or_t_minus_1() -> None:
 def test_zero_volume_is_missing_not_minus_infinity() -> None:
     z = m.volume_z(s([100, 0, 100, 100, 100], CAL), lookback=4, min_prior=2)
     assert math.isnan(z.iloc[1]) and np.isfinite(z.dropna()).all()
+
+
+def test_liquid_uses_only_earlier_sessions_and_ignores_splits() -> None:
+    index = pd.bdate_range("2026-01-01", periods=80)
+    close = pd.Series(10.0, index=index)
+    volume = pd.Series(50_000.0, index=index)  # $500,000 a day
+    volume.iloc[40:] = 200_000.0  # then $2 million
+    ok = m.liquid(close, volume)
+    assert not ok.iloc[:40].any() and ok.iloc[-1]
+    # Session 72 is the first whose 63 previous sessions (9-71) hold a majority (32) of $2
+    # million days, so that their median is $2 million.
+    assert int(np.argmax(ok.to_numpy())) == 72
+    # A 10-for-1 split divides past prices by 10 and multiplies past volumes by 10.
+    pd.testing.assert_series_equal(m.liquid(close / 10, volume * 10), ok)
+    # Unknown before 10 sessions of history.
+    rich = m.liquid(close, volume * 100)
+    assert not rich.iloc[: m.LIQUID_MIN_OBS].any() and rich.iloc[m.LIQUID_MIN_OBS]

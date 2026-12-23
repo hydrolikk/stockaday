@@ -173,6 +173,16 @@ def upsert_insider_refs(
     rows = [r for r in refs if r.accepted_at >= since]
     if not rows:
         return 0
+    known = {
+        r[0]
+        for r in conn.execute(
+            "SELECT accession_no FROM insider_filings WHERE accession_no = ANY(%s)",
+            ([r.accession_no for r in rows],),
+        )
+    }
+    rows = [r for r in rows if r.accession_no not in known]
+    if not rows:
+        return 0
     with conn.cursor() as cur:
         cur.executemany(
             "INSERT INTO insider_filings (accession_no, cik, accepted_at, document)"
@@ -185,16 +195,38 @@ def upsert_insider_refs(
 def upsert_filings(
     conn: psycopg.Connection[Any], filings: list[Filing], cal: SessionCalendar
 ) -> list[str]:
-    """Insert or refresh filings; returns accession numbers that were new."""
+    """Insert new filings and refresh changed ones (a company lists its last years of filings
+    every night: rewriting them all would be most of the job). Returns the new ones'
+    accession numbers."""
     if not filings:
         return []
     known = {
-        r[0]
+        r[0]: r
         for r in conn.execute(
-            "SELECT accession_no FROM filings WHERE accession_no = ANY(%s)",
+            "SELECT accession_no, cik, form_type, is_amendment, accepted_at, report_date, items,"
+            " is_earnings, title, url, session_date FROM filings WHERE accession_no = ANY(%s)",
             ([f.accession_no for f in filings],),
         )
     }
+    rows = [
+        (
+            f.accession_no,
+            f.cik,
+            f.form_type,
+            f.is_amendment,
+            f.accepted_at,
+            f.report_date,
+            f.items,
+            f.is_earnings,
+            f.title,
+            f.url,
+            cal.place(f.accepted_at),
+        )
+        for f in filings
+    ]
+    changed = [r for r in rows if known.get(r[0]) != r]
+    if not changed:
+        return []
     with conn.cursor() as cur:
         cur.executemany(
             "INSERT INTO filings (accession_no, cik, form_type, is_amendment, accepted_at,"
@@ -205,22 +237,7 @@ def upsert_filings(
             " report_date = EXCLUDED.report_date, items = EXCLUDED.items,"
             " is_earnings = EXCLUDED.is_earnings, title = EXCLUDED.title, url = EXCLUDED.url,"
             " session_date = EXCLUDED.session_date",
-            [
-                (
-                    f.accession_no,
-                    f.cik,
-                    f.form_type,
-                    f.is_amendment,
-                    f.accepted_at,
-                    f.report_date,
-                    f.items,
-                    f.is_earnings,
-                    f.title,
-                    f.url,
-                    cal.place(f.accepted_at),
-                )
-                for f in filings
-            ],
+            changed,
         )
     return [f.accession_no for f in filings if f.accession_no not in known]
 

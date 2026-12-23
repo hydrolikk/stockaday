@@ -39,6 +39,7 @@ def seed(conn: psycopg.Connection[Any]) -> None:
         " (5, 'BIG', 'Big Bank Corp', 55, 'Financials', '2020-01-01'),"
         " (6, 'OLD', 'Old Pick Inc', 66, 'Materials', '2020-01-01')"
     )
+    conn.execute("UPDATE securities SET exchange = 'Nasdaq' WHERE ticker IN ('RIV', 'OPP')")
     conn.execute(
         "INSERT INTO sec_companies (cik, sic_code, sic_description) VALUES"
         " (21344, 2086, 'Bottled & Canned Soft Drinks'),"
@@ -193,8 +194,9 @@ def test_the_week(conn: psycopg.Connection[Any]) -> None:
     assert "- Operating margin: 22.0% / 20.0% / 12.0%; percentile 90" in text
     assert "- Return on equity: n/a / 40.0% / n/a" in text
     assert "Typical move on earnings days, market taken out: 3.4% (over 8 reports)" in text
+    assert "Rival Drinks (Nasdaq: RIV), link /stock/RIV" in text
     assert "## Peer of SBC (same SEC industry, correlation of daily returns 0.71)" in text
-    assert "Opposite Mining (NYSE: OPP, link /stock/OPP), Materials, correlation -0.31" in text
+    assert "Opposite Mining (Nasdaq: OPP, link /stock/OPP), Materials, correlation -0.31" in text
     assert "A headline from last winter" not in text
     # Nothing about when a stock was featured.
     assert "2026-12-09" not in text and "pick" not in text.lower()

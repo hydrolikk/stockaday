@@ -43,6 +43,7 @@ class Inputs:
     industry: str | None  # the SEC's SIC description
     is_foreign_filer: bool
     as_of_session: date
+    exchange: str = "NYSE"
     last_close: float | None = None
     market_cap: float | None = None
     pe_ttm: float | None = None
@@ -72,15 +73,16 @@ def load(conn: psycopg.Connection[Any], security_id: int) -> Inputs | None:
     """None when the stock has no price yet (nothing to say about its moves)."""
     row = conn.execute(
         "SELECT s.ticker, s.name, s.sector, c.sic_description, s.is_foreign_filer, s.cik,"
-        " (SELECT max(session_date) FROM daily_prices d WHERE d.security_id = s.security_id)"
+        " (SELECT max(session_date) FROM daily_prices d WHERE d.security_id = s.security_id),"
+        " s.exchange"
         " FROM securities s LEFT JOIN sec_companies c ON c.cik = s.cik"
         " WHERE s.security_id = %s",
         (security_id,),
     ).fetchone()
     if row is None or row[6] is None:
         return None
-    ticker, name, sector, industry, foreign, cik, as_of = row
-    x = Inputs(security_id, ticker, name, sector, industry, foreign, as_of)
+    ticker, name, sector, industry, foreign, cik, as_of, exchange = row
+    x = Inputs(security_id, ticker, name, sector, industry, foreign, as_of, exchange)
 
     ks = conn.execute(
         "SELECT last_close, market_cap, pe_ttm, high_52w, low_52w FROM key_stats"
@@ -197,7 +199,7 @@ def render(x: Inputs, today: date) -> str:
     """The facts block of the prompt, as plain text."""
     pct = lambda v: "n/a" if v is None else f"{v * 100:+.1f}%"  # noqa: E731
     lines = [
-        f"Company: {x.name} (NYSE: {x.ticker})",
+        f"Company: {x.name} ({x.exchange}: {x.ticker})",
         f"Sector: {x.sector or 'unknown'}; SEC industry: {x.industry or 'unknown'}",
         f"Foreign issuer (files 20-F/40-F): {'yes' if x.is_foreign_filer else 'no'}",
         f"Today: {today.isoformat()}; prices as of the close on {x.as_of_session.isoformat()}",
@@ -205,7 +207,9 @@ def render(x: Inputs, today: date) -> str:
     if x.last_close is not None:
         lines.append(f"Last close: ${x.last_close:,.2f}")
     if x.market_cap:
-        lines.append(f"Market cap: ${x.market_cap / 1e9:,.1f} billion")
+        cap = x.market_cap
+        text = f"${cap / 1e9:,.1f} billion" if cap >= 1e9 else f"${cap / 1e6:,.0f} million"
+        lines.append(f"Market cap: {text}")
     if x.pe_ttm:
         lines.append(f"P/E (trailing 12 months): {x.pe_ttm:.1f}")
     if x.high_52w and x.low_52w:

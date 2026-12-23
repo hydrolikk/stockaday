@@ -74,3 +74,12 @@ def test_window_keeps_stocks_with_enough_returns() -> None:
     short = full.iloc[-150:]
     w = c.window({1: full, 2: short}, cal)
     assert list(w.columns) == [1] and len(w) == c.WINDOW and w.index[-1] == cal[-1]
+
+
+def test_only_candidates_are_listed() -> None:
+    m = RNG.normal(0, 0.01, 252)
+    r = pd.DataFrame({i: m + RNG.normal(0, 0.004, 252) for i in range(5)}, index=DAYS)
+    got = c.peers(r, {}, top_n=10, candidates={1, 2, 3})
+    assert set(got) == {0, 1, 2, 3, 4}  # every stock gets its own lists
+    listed = {p.sid for hi, lo in got.values() for p in hi + lo}
+    assert listed == {1, 2, 3}

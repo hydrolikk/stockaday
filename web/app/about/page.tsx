@@ -152,12 +152,16 @@ export default function About() {
             no session in the new year yet.
           </p>
           <h3>Sector index</h3>
-          <p>An equal-weighted index of every stock in the sector, rebalanced daily:</p>
+          <p>An equal-weighted index of the stocks in the sector, rebalanced daily:</p>
           <F>Iₜ = Iₜ₋₁ · (1 + mean of rᵢ,ₜ over the constituents on t)</F>
           <ul>
             <li>Constituents on t are the stocks in the sector with prices on t − 1 and t,
               <b> including stocks delisted later</b>. Leaving them out would flatter the sector
               by counting only the survivors.</li>
+            <li>A stock counts only while it trades at least $1 million a day (the median of its
+              last 63 sessions before t; at least 10 are needed). The prices of smaller stocks
+              jump between bid and ask, and giving each the same weight every day would turn
+              those jumps into a gain nobody could have made.</li>
             <li>A return above 50% in either direction on a day without a split is treated as bad
               data and left out (the job logs it).</li>
             <li>The index starts at 100 on the session before its first return.</li>
@@ -296,7 +300,9 @@ export default function About() {
               driven by the same thing (an industry, a commodity, interest rates) and stocks
               that move opposite to each other.</li>
             <li>Share classes of one company (BRK.A and BRK.B) are not compared with each other.
-              Only listed NYSE stocks in our universe are compared.</li>
+              Only stocks that trade at least $1 million a day (the median of the last 63
+              sessions) are listed as another stock&apos;s peers: the prices of smaller ones
+              jump between bid and ask, which looks like independence.</li>
           </ul>
           <p>A correlation describes the past year only and says nothing about cause.</p>
         </Section>
@@ -330,9 +336,9 @@ export default function About() {
 
         <Section id="breadth" title="Market breadth">
           <p>
-            On <Link href="/market">the market page</Link>, every night, over every NYSE stock we
-            follow that traded that session (delisted ones included, on the days they traded),
-            from the total-return series:
+            On <Link href="/market">the market page</Link>, every night, over every NYSE and
+            Nasdaq stock we follow that traded that session (delisted ones included, on the days
+            they traded), from the total-return series:
           </p>
           <ul>
             <li>The share that closed above their 50-day and 200-day averages, among those with

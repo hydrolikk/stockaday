@@ -85,3 +85,25 @@ def test_stocks_first_seen_today_count_once_they_have_prices(conn: psycopg.Conne
     conn.execute("UPDATE securities SET first_listed_seen = %s", (DAY,))
     h = health.check(conn)
     assert h.expected == 5 and h.coverage == 1.0
+
+
+def test_sanity_limit_grows_with_the_number_of_stocks(conn: psycopg.Connection[Any]) -> None:
+    ids = setup(conn, 60, 60)
+    conn.execute(
+        "UPDATE daily_prices SET close = close * 3"
+        " WHERE session_date = %s AND security_id = ANY(%s)",
+        (DAY, list(ids.values())[:21]),
+    )
+    assert "21 stocks fail sanity checks (limit 20)" in health.check(conn).failures
+    with conn.transaction():
+        conn.execute(
+            "INSERT INTO securities (ticker, name, first_listed_seen)"
+            " SELECT 'X' || i, 'x', '2026-01-01' FROM generate_series(1, 2100) i"
+        )
+        conn.execute(
+            "INSERT INTO daily_prices (security_id, session_date, open, high, low, close, volume)"
+            " SELECT security_id, %s, 5, 5, 5, 5, 1 FROM securities WHERE ticker LIKE 'X%%'",
+            (DAY,),
+        )
+    h = health.check(conn)  # 1% of 2,160 stocks: 21
+    assert not h.failures and "21 stocks fail sanity checks" in h.warnings

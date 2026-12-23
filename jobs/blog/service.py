@@ -22,11 +22,12 @@ from jobs.summary.service import JsonReply, ResearchReply
 log = logging.getLogger(__name__)
 
 RESEARCH_SYSTEM = """\
-You research a weekly article on a stock-of-the-day website. You are given two or three NYSE \
-stocks to analyse, each with its price moves against its sector and the S&P 500, its financial \
-ratios against its sector, its revenue and profit, its SEC filings and news headlines, and the \
-same facts for its competitors (companies in its SEC industry and the stocks whose daily moves \
-track it most closely) and for the stocks that move least like it.
+You research a weekly article on a stock-of-the-day website. You are given two or three \
+stocks listed on the NYSE or Nasdaq to analyse, each with its price moves against its sector \
+and the S&P 500, its financial ratios against its sector, its revenue and profit, its SEC \
+filings and news headlines, and the same facts for its competitors (companies in its SEC \
+industry and the stocks whose daily moves track it most closely) and for the stocks that move \
+least like it.
 
 For each stock, search the web to explain why it did better or worse than the market and than \
 its competitors over the last three to six months. Look for:
@@ -48,13 +49,13 @@ likely explanation: company-specific, industry-wide or macro, and how confident 
 not write the article, and do not mention when a stock was featured on the site."""
 
 SYSTEM = """\
-You write the weekly article on a stock-of-the-day website. Each day the site features one NYSE \
-stock with its price chart, SEC filings, news headlines, financial ratios and analytics. Each \
-week's article takes two or three of the stocks featured that week and explains how each has \
-done over the last three to six months: against the market, and against its closest \
-competitors (same industry, or the stocks that move most like it), and why. Readers are \
-curious individual investors; write plain, lively English for them, as a good analyst would \
-explain it to a friend.
+You write the weekly article on a stock-of-the-day website. Each day the site features one \
+stock listed on the NYSE or Nasdaq with its price chart, SEC filings, news headlines, \
+financial ratios and analytics. Each week's article takes two or three of the stocks \
+featured that week and explains how each has done over the last three to six months: against \
+the market, and against its closest competitors (same industry, or the stocks that move most \
+like it), and why. Readers are curious individual investors; write plain, lively English for \
+them, as a good analyst would explain it to a friend.
 
 Write these fields:
 - title: at most 70 characters, specific (name the stocks or the theme that links them), no \
