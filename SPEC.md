@@ -381,6 +381,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   - At least 252 sessions of price history
   - A price within the last 5 sessions, so the stock isn't halted or stale
   - Not featured on any date in [D − 365, D − 1]
+  - Any company size: there is no minimum market cap (decided 23 Dec 2026, when Nasdaq was added)
   - Only sessions before D count (D's own session has not closed when D starts in UTC).
   - The rules live in one SQL function, `pick_eligible(d)`, called by both the job and the website, so their fallback picks can't disagree.
 - **Random pick (job):**
