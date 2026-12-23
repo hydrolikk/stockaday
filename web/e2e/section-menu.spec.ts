@@ -31,6 +31,21 @@ test.describe("section menu", () => {
       expect(marked.x).toBeGreaterThanOrEqual(0);
       expect(marked.x + marked.width).toBeLessThanOrEqual(page.viewportSize()!.width);
     }
+    // The bar under it is the header's: yellow, as thick and as wide, and whole under the first link too.
+    await page.goto("/lifestyle");
+    const bar = (el: Element) => {
+      const s = getComputedStyle(el, "::after");
+      return [s.backgroundColor, s.height, s.left, s.right, s.borderTopLeftRadius];
+    };
+    const header = await page.getByTestId("header-tabs").locator("[aria-current]").evaluate(bar);
+    expect(header).toEqual(["rgb(255, 212, 0)", "4px", "-6px", "-6px", "2px"]);
+    await page.goto("/stock/KO");
+    const chart = menu.getByRole("link", { name: "Chart" });
+    await chart.click();
+    await expect(chart).toHaveAttribute("aria-current", "location");
+    expect(await chart.evaluate(bar)).toEqual(header);
+    expect(await chart.evaluate((el) => el.getBoundingClientRect().left - el.parentElement!.getBoundingClientRect().left))
+      .toBeGreaterThanOrEqual(6);
     // No vote on a stock's own page, so nothing to go back to; and the page is no wider for the menu.
     await expect(page.getByTestId("back-to-vote")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
