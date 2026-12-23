@@ -32,9 +32,11 @@ for (const width of [412, 360]) {
   });
 }
 
-test("the market's sector table scrolls inside its card, the names staying put", async ({ page }) => {
+// Every period fits on a phone (market.spec.ts); with less room, such as enlarged text, it scrolls.
+test("a sector table without enough room scrolls inside its card, the names staying put", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "a phone's width");
   await login(page, "/market", { as: null });
+  await page.setViewportSize({ width: 240, height: 800 });
   const scroller = page.getByTestId("sector-table").locator("..");
   const name = page.getByTestId("sector-row").first().locator("td").first();
   const before = (await name.boundingBox())!.x;
@@ -42,5 +44,4 @@ test("the market's sector table scrolls inside its card, the names staying put",
   await scroller.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
   // Within the table's 2 px cell spacing.
   expect(Math.abs((await name.boundingBox())!.x - before)).toBeLessThanOrEqual(2);
-  await page.getByTestId("sectors").screenshot({ path: "e2e/screenshots/market-sectors-scrolled-phone.png" });
 });

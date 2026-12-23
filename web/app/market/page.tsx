@@ -19,6 +19,13 @@ const HEAT_CLASS: Record<number, string | undefined> = {
   3: styles.h3p, 2: styles.h2p, 1: styles.h1p, [-1]: styles.h1m, [-2]: styles.h2m, [-3]: styles.h3m,
 };
 
+/** "+4.2%"; phones drop the "%", which the table's first header says once. */
+function Return({ value }: { value: number | null }) {
+  const text = formatPercent(value, 1);
+  if (!text.endsWith("%")) return text;
+  return <>{text.slice(0, -1)}<span className={styles.wide}>%</span></>;
+}
+
 // The market page (SPEC §5.14): breadth (§6.9) and sector performance, for every reader.
 export default async function MarketPage() {
   const [breadth, sectors] = await Promise.all([getBreadth(), getSectorTable()]);
@@ -79,15 +86,22 @@ export default async function MarketPage() {
                 <table className={styles.heat} data-testid="sector-table">
                   <thead>
                     <tr>
-                      <th scope="col">Sector</th>
-                      {PERIODS.map((p) => <th key={p.key} scope="col">{p.label}</th>)}
+                      <th scope="col">
+                        Sector<span className={`${styles.count} ${styles.narrow}`}>returns in %</span>
+                      </th>
+                      {PERIODS.map((p) => (
+                        <th key={p.key} scope="col" aria-label={p.label}>
+                          <span className={styles.wide}>{p.label}</span>
+                          <span className={styles.narrow}>{p.short}</span>
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
                     <tr className={styles.market} data-testid="sector-row-sp500">
                       <td>S&amp;P 500<span className={styles.count}>price index</span></td>
                       {PERIODS.map((p) => (
-                        <td key={p.key}>{formatPercent(sectors.sp500[p.key], 1)}</td>
+                        <td key={p.key}><Return value={sectors.sp500[p.key]} /></td>
                       ))}
                     </tr>
                     {sectors.sectors.map((row) => (
@@ -101,7 +115,7 @@ export default async function MarketPage() {
                           return (
                             <td key={p.key} className={HEAT_CLASS[h]} data-heat={h}
                               title={cellTitle(row.returns[p.key], sectors.sp500[p.key])}>
-                              {formatPercent(row.returns[p.key], 1)}
+                              <Return value={row.returns[p.key]} />
                             </td>
                           );
                         })}

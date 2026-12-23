@@ -29,13 +29,14 @@ export function breadthSentence(rows: BreadthRow[]): string | null {
   return s;
 }
 
-/** Sessions back for each column; "ytd" uses the last session of the previous year. */
+/** Sessions back for each column; "ytd" uses the last session of the previous year.
+ *  Phones show the short labels, so that every column fits. */
 export const PERIODS = [
-  { key: "m1", label: "1 month", back: 21 },
-  { key: "m3", label: "3 months", back: 63 },
-  { key: "m6", label: "6 months", back: 126 },
-  { key: "y1", label: "12 months", back: 252 },
-  { key: "ytd", label: "Year to date", back: null },
+  { key: "m1", label: "1 month", short: "1M", back: 21 },
+  { key: "m3", label: "3 months", short: "3M", back: 63 },
+  { key: "m6", label: "6 months", short: "6M", back: 126 },
+  { key: "y1", label: "12 months", short: "1Y", back: 252 },
+  { key: "ytd", label: "Year to date", short: "YTD", back: null },
 ] as const;
 export type PeriodKey = (typeof PERIODS)[number]["key"];
 

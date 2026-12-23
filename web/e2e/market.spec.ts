@@ -28,6 +28,31 @@ test.describe("market and price trend", () => {
     await page.screenshot({ path: `e2e/screenshots/market-${info.project.name}.png`, fullPage: true });
   });
 
+  test("every period of the sector table fits, down to small phones", async ({ page }, info) => {
+    await login(page, "/market", { as: null });
+    const table = page.getByTestId("sector-table");
+    if (info.project.name === "phone") {
+      await page.setViewportSize({ width: 360, height: 780 });
+      await page.getByTestId("sectors").screenshot({ path: "e2e/screenshots/market-sectors-phone.png" });
+    }
+    // The longest names, whichever sectors the seed has, and five-character returns.
+    await table.evaluate((t) => {
+      const rows = [...t.querySelectorAll('[data-testid="sector-row"]')];
+      ["Communication Services", "Consumer Discretionary"].forEach((name, i) => {
+        rows[i].querySelector("td")!.firstChild!.textContent = name;
+        rows[i].querySelectorAll("td[data-heat]").forEach((c) => { c.firstChild!.textContent = "−10.8"; });
+      });
+    });
+    const widths = info.project.name === "phone" ? [320, 344, 360, 390, 412, 640] : [641, 768, 1280];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 800 });
+      const hidden = await table.evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth);
+      expect(hidden, `hidden at ${width} px`).toBeLessThanOrEqual(0);
+      const phone = width <= 640;
+      await expect(table.locator("thead")).toContainText(phone ? "YTD" : "Year to date", { useInnerText: true });
+    }
+  });
+
   test("the homepage's Market tab leads to it", async ({ page }, info) => {
     await login(page, "/", { as: null });
     // Today's stock comes right under the banner, with no line on the market in between.
