@@ -15,7 +15,6 @@ import {
   type Stock, getAnalytics, getClassification, getFilingEvents, getFundamentals, getKeyStats,
   getInsiderTrades, getNewsEvents, getPeerNames, getPriceHistory, getScores, getStatements, getSummary,
 } from "@/lib/stocks";
-import { introLine } from "@/lib/intro";
 import type { SponsorCard } from "@/lib/sponsors";
 
 /**
@@ -44,7 +43,7 @@ export async function StockView({ stock, premium, belowHeader, headerAction, spo
   const spikes = (analytics?.series.spikes ?? []).map(([d]) => d);
   return (
     <>
-      <StockHeader stock={stock} stats={stats} action={headerAction} intro={introLine(summary)} />
+      <StockHeader stock={stock} stats={stats} action={headerAction} />
       {belowHeader}
       <SectionMenu sections={[
         { id: "chart", label: "Chart" },

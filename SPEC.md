@@ -293,7 +293,7 @@ stock_of_the_day (
 stock_summaries (                              -- M10, §6.5
   security_id integer REFERENCES securities, written_on date,   -- UTC date; PK (both)
   as_of_session date,                           -- the last price session it knew
-  tagline text,                                 -- one short line; null before migration 0031
+  tagline text,                                 -- unused: written until 23 Dec 2026 (0031)
   business text, recent text,                   -- the two paragraphs
   model text, inputs jsonb,                     -- what it was written from (headline ids, 10-K)
   input_tokens integer, output_tokens integer, created_at timestamptz
@@ -466,7 +466,6 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
    - Name, ticker, sector, last close and 1-day change.
    - A "Delisted on …" banner when the stock is inactive.
    - An "as of" session date.
-   - Under them, above the vote, one line on what the company does (`web/lib/intro.ts`): the summary's `tagline` (§6.5) or, for a summary without one, the start of its `business`, at most 110 characters. "Read more" jumps to "At a glance" and a small label says "AI-written" ("Demo text" on the demo). No summary, no line.
    - **`SectionMenu`**, under the header and the vote: Chart, Analytics, Financials, Risk, Peers, Insiders, News (without the sections the stock lacks), a thin row that stays at the top of the screen while the page scrolls and marks the section being read with the header tabs' yellow bar. It scrolls sideways on phones like the header's tabs (`useStrip.ts`). The links are plain anchors. Where the page has the vote box, a "Back to vote" button at the row's end appears once the box has scrolled away, until both votes are cast.
 3. **`PriceChart`:**
    - A line chart of split-adjusted close.
@@ -787,13 +786,15 @@ Registered users call the stock of the day twice: will it close higher or lower 
   the rate limit, the horizon and today's date again, and refuses a pick date that is not today's:
   a page left open past midnight says voting has closed rather than vote on a pick it never showed
   (its buttons turn off when the countdown ends). After a vote its panel shows a check mark (about
-  one second), then the call ("You said Up"), the XP earned (+10), the crowd's split for that
-  horizon as a green and red bar with the percentages, the number of votes (robots included) and a
-  "You" marker on the player's side (shown only after voting), the two closes and the XP a right
-  call adds. With both votes cast the box is "Your calls on KO", the two panels and "View my calls"
-  (the list on `/leaderboard`), also on load. A signed-in player's level is one thin line at the
-  foot: "Lv n", the title (not on phones), a progress bar, the XP to the next level and the current
-  streak of days, linked to `/account`. Reduced motion: no animation.
+  one second), then shrinks to what matters: the call ("You said Up"), the XP earned (+10) with what a
+  right call adds under it ("+25 if right"), and the crowd's split for that horizon as a green and
+  red bar with the percentages, the number of votes (robots included) and a "You" marker on the
+  player's side (shown only after voting). The dates are left to the list of calls. With both votes
+  cast the box is "Your calls on KO", with "View my calls" (the list on `/leaderboard`) beside the
+  title, the close they are scored against on one line, and the two panels, also on load. A
+  signed-in player's level is one thin line at the foot: "Lv n", the title (not on phones), a
+  progress bar, the XP to the next level and the current streak of days, linked to `/account`.
+  Reduced motion: no animation.
 - **Scoring** (`python -m jobs.votes`, nightly after `pick`), per pick and horizon H: start = the
   last session before the pick date (the latest close when voting opens); end = the last session
   on or before start + H days. Outcome `up` or `down` from the two split-adjusted closes; `flat`
@@ -1392,7 +1393,7 @@ The table gives each item's main tags. `jobs/financials/concepts.py` is the auth
 
 ### 6.5 Company summary (M10)
 
-One line and two short paragraphs on the stock page (§5.3), written by Claude for the stock of the day by the `summary` step (§4). One request per pick, about $0.06 with Claude Opus 5.5 (about $2 a month).
+Two short paragraphs on the stock page (§5.3), written by Claude for the stock of the day by the `summary` step (§4). One request per pick, about $0.06 with Claude Opus 5.5 (about $2 a month).
 
 **Inputs** (all from our database, plus one SEC document; `jobs/summary/inputs.py`):
 - Name, ticker, sector and the SEC's SIC description; the foreign-filer flag.
@@ -1401,9 +1402,8 @@ One line and two short paragraphs on the stock page (§5.3), written by Claude f
 - SEC filings of the last 120 days (titles, no amendments, at most 20) and headlines of the last 90 days (date, source, headline; at most 60). Headlines only: never article text (§1).
 - The business section of the latest annual report: "Item 1. Business" of a 10-K, or "Item 4. Information on the Company" of a 20-F. It is fetched from sec.gov through the shared SEC client, converted to text (hidden inline-XBRL text dropped), and cut to 12,000 characters at a line end. The table of contents also names the item, so the longest stretch from the item's heading to the next item's heading is taken. A 40-F, or a document where the section is not found, gives no business text; the summary is still written, from the name and industry.
 
-**Request** (`jobs/summary/service.py`): model `claude-opus-5-5`, effort `medium`, a JSON schema with three fields (`tagline`, `business`, `recent`), and the server-side fallback for policy declines. The system prompt asks for:
+**Request** (`jobs/summary/service.py`): model `claude-opus-5-5`, effort `medium`, a JSON schema with two fields (`business`, `recent`), and the server-side fallback for policy declines. The system prompt asks for:
 - Brevity first: many readers are on a phone.
-- `tagline`: what the company does in one line of at most 12 words, starting with a verb and without its name, a judgement or a number. Over 110 characters, or empty, it is stored as null and the page shows the start of `business`; it is never an error.
 - `business`: one or two sentences, at most 40 words, on products or services and customers or markets.
 - `recent`: an array of two or three points, most important first, each one sentence of at most 30 words. The first compares the stock with its sector and the S&P 500 over the most telling period; the others name the main drivers from the filings and headlines given, with when they happened. Stored one point per line; extra points are dropped, and an empty field is an error.
 - Rules: use only the facts given; attribute what headlines say and claim nothing beyond them; say so when the data does not explain a move; at most two numbers per point, none beyond those given; no advice, recommendations, targets or forecasts; plain text.

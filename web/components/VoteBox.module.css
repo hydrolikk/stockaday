@@ -8,6 +8,11 @@
 .pitch { margin: 0; color: var(--text-secondary); font-size: 0.92rem; }
 .muted { color: var(--text-secondary); }
 .nowrap { white-space: nowrap; }
+/* With both votes cast: the title and the link share a line, the close is under them. */
+.headVoted { gap: 2px 16px; align-items: baseline; }
+.headVoted .headText { display: contents; }
+.headVoted .title { flex: 1 1 auto; margin: 0; }
+.headVoted .sub { order: 1; flex: 1 0 100%; font-size: 0.88rem; }
 .more { flex: none; font-size: 0.9rem; font-weight: 700; }
 
 /* Time left to vote: a status pill with a beating dot. */
@@ -29,6 +34,7 @@
   min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px;
   border-radius: var(--radius-control); background: var(--surface-0); border: 1px solid var(--border);
 }
+.voted { gap: 8px; padding: 12px 14px; }
 .panelHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .horizon { margin: 0; font-size: 1.12rem; font-weight: 800; }
 .panelSub { margin: 0; color: var(--text-secondary); font-size: 0.85rem; }
@@ -37,6 +43,10 @@
 .why > summary::-webkit-details-marker { display: none; }
 .why > summary:hover { text-decoration: underline; }
 .why > p { margin: 2px 0 0; }
+/* A cast vote: the call on the left; on the right the XP earned, and under it what being right adds. */
+.result { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px 10px; }
+.gains { flex: none; display: grid; justify-items: end; gap: 6px; padding-top: 2px; }
+.ifRight { color: var(--text-secondary); font-size: 0.8rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .reward, .earned, .xp {
   padding: 2px 9px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -70,16 +80,16 @@
 .check { width: 36px; height: 36px; fill: none; stroke: var(--gain); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .check circle { stroke-dasharray: 151; stroke-dashoffset: 151; animation: draw 500ms ease-out forwards; }
 .check path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: draw 300ms 380ms ease-out forwards; }
-.call { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 1.02rem; }
+.call { margin: 2px 0 0; display: flex; align-items: center; gap: 8px; }
 .call strong { font-weight: 800; }
 .badge {
-  flex: none; width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center;
-  font-size: 0.8rem; animation: pop 360ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: 0.68rem; animation: pop 360ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
 }
 .badge.up { background: var(--gain-fill); color: var(--gain); }
 .badge.down { background: var(--loss-fill); color: var(--loss); }
 
-.crowd { display: grid; gap: 6px; }
+.crowd { display: grid; gap: 4px; }
 .crowdLabels {
   display: flex; justify-content: space-between; gap: 8px; font-size: 0.82rem; font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -88,7 +98,7 @@
 .crowdLabels .muted { font-weight: 500; }
 .upMark { color: var(--gain); }
 .downMark { color: var(--loss); }
-.track { position: relative; padding-bottom: 24px; }
+.track { position: relative; padding-bottom: 22px; }
 .bar { display: flex; gap: 2px; height: 10px; border-radius: 999px; overflow: hidden; }
 .barUp { flex: 0 1 var(--up); background: var(--gain); animation: grow 900ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .barDown { flex: 1 1 0; background: var(--loss); }

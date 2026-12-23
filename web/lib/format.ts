@@ -29,10 +29,15 @@ export function formatPercent(v: number | null | undefined, digits = 2): string 
 
 /** "2026-12-11" -> "11 Dec 2026" (dates are session dates; no time-zone shifting). */
 export function formatDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
+  return `${formatDay(iso)} ${Number(iso.split("-")[0])}`;
+}
+
+/** "2026-12-11" -> "11 Dec", for a day whose year is plain. */
+export function formatDay(iso: string): string {
+  const [, m, d] = iso.split("-").map(Number);
   const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
     "Dec"][m - 1];
-  return `${d} ${month} ${y}`;
+  return `${d} ${month}`;
 }
 
 const etParts = new Intl.DateTimeFormat("en-US", {
