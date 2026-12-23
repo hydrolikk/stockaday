@@ -745,8 +745,8 @@ vests by brand (Amazon or the brand's shop) and flights to financial centres (Bo
   item's `/dp/` link (`web/lib/covers.ts`). `cover_url` replaces it. With neither, or when Amazon
   answers with its 1×1 placeholder, a plain card with the title and subtitle shows. Covers are
   2:3, vest photos square on white. Books and vests sit five a row on desktop, four and then
-  three as the screen narrows, and one a row on phones (≤ 640 px); the buy button sits at the
-  bottom of each item. Flights stay text only.
+  three as the screen narrows, and one a row on phones (≤ 640 px), centred, with the text and a
+  button as wide as the cover; the buy button sits at the bottom of each item. Flights stay text only.
 - **Disclosure** at the top: affiliate links may earn a commission, and "As an Amazon Associate
   I earn from qualifying purchases." `/privacy` and `/terms` say the same.
 - **Access:** open without the shared password (affiliate programs review the page before
@@ -1364,7 +1364,7 @@ The table gives each item's main tags. `jobs/financials/concepts.py` is the auth
 - **DuPont card:** per year, the three factors and ROE, as a small chart.
 - **Leverage card:** "Actual ROE" and "Estimated ROE without debt" as paired bars per year, with one sentence on the latest year and the assumptions under the chart.
 - **"Show the numbers":** an expandable statement table with each concept for each period. Each value links to its filing on sec.gov and names its XBRL tag, so anyone can check a ratio against the 10-K.
-- **Phones:** the table scrolls sideways, with the ratio-name column fixed. It opens on the most recent columns.
+- **Phones (≤ 760 px):** every column fits, in both tables, from 320 px up. Headings are short ("Latest · Sep 2026", "FY25 · Dec 2025", "Sector median"), the unit (%, $ or days) stands once beside the ratio's name instead of in every cell, multiples lose their "×", and values keep at most four digits (−1717, 13.7, 42K). The sector's name is in the line that explains the dots. If there is still not enough room (enlarged text, or four-digit losses in every period), the table scrolls sideways with the name column and group titles fixed, from the most recent columns on.
 
 **Not included**
 - Segment ratios: segment figures are not in SEC's companyfacts data.

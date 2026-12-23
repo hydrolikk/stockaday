@@ -1,45 +1,86 @@
-import { expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 import { NO_SECTION_MENU, login } from "./helpers";
+
+/** Fails at the first width where a table hides something at its side. */
+async function fitAt(page: Page, tables: Locator[], widths: number[]) {
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const t of tables) {
+      const [hidden, name] = await t.evaluate((el) => [el.scrollWidth - el.clientWidth, el.querySelector("th")!.textContent] as const);
+      expect(hidden, `${name} table: hidden at ${width} px`).toBeLessThanOrEqual(0);
+    }
+  }
+}
+
+/** Puts these texts in the net margin row, one per column, the sector's last. */
+const showNetMargins = (table: Locator, texts: string[]) => table.evaluate((t, values) => {
+  const cells = t.querySelectorAll('[data-testid="ratio-net_margin"] td');
+  cells.forEach((c, i) => { (c.querySelector("span:last-child") ?? c).textContent = values[i]; });
+}, texts);
 
 // M9: the financial ratios subsection (seeded fake statement items; the card from the real
 // analytics job) and /about#ratios.
 test.describe("M9: financial ratios", () => {
-  test("scrolling sideways keeps the ratio names and group titles in place", async ({ page }, info) => {
-    test.skip(info.project.name !== "phone", "the table only scrolls sideways on a phone");
+  test("every column of the ratios fits on a phone, down to small ones", async ({ page }, info) => {
+    test.skip(info.project.name !== "phone", "phone layout");
     await login(page, "/stock/KO");
     const table = page.getByTestId("ratios-table");
-    await table.scrollIntoViewIfNeeded();
+    await expect(table.locator("thead th")).toHaveText(
+      ["Ratio", "Latest Sep 2026", "FY25 Dec 2025", "FY24 Dec 2024", "FY23 Dec 2023", "FY22 Dec 2022", "Sector median"],
+      { useInnerText: true });
+    // The unit once beside the name, not in every cell; none where the name says it.
+    await expect(page.getByTestId("ratio-roe").locator("th")).toHaveText("Return on equity (ROE) %", { useInnerText: true });
+    await expect(page.getByTestId("ratio-days_sales").locator("th")).toHaveText("Days sales outstanding", { useInnerText: true });
+    await page.getByTestId("ratios-numbers").getByText("Show the numbers").click();
+    const numbers = page.getByTestId("ratios-numbers").locator("table").locator("..");
+    const fits = (widths: number[]) => fitAt(page, [table, numbers], widths);
+    await fits([320, 344, 360, 390, 412, 640, 760, 761, 800, 915]);
+    // Losses are longer: common ones in every column, then a few in thousands of percent.
+    await showNetMargins(table, Array(6).fill("−88.8"));
+    await fits([320, 344, 360, 375, 390, 393, 411, 412, 430]);
+    await showNetMargins(table, ["−1717", "−1717", "−1717", "−88.8", "−88.8", "−88.8"]);
+    // Not 360: it fits there on phones, but not where the browser rounds characters to whole pixels (CI's).
+    await fits([375, 390, 393, 411, 412, 430]);
+  });
+
+  test("without enough room the table scrolls, the ratio names and group titles staying put", async ({ page }, info) => {
+    test.skip(info.project.name !== "phone", "phone layout");
+    await login(page, "/stock/KO");
+    await page.setViewportSize({ width: 240, height: 800 });
+    const table = page.getByTestId("ratios-table");
     const title = page.getByTestId("ratios-profitability").locator("th").first();
-    const name = page.getByTestId("ratio-roe").locator("th");
+    const name = page.getByTestId("ratio-roe").locator("th").first();
     await expect(title).toHaveText("Profitability");
     const before = [(await title.boundingBox())!.x, (await name.boundingBox())!.x];
     await table.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
     expect(await table.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
     expect([(await title.boundingBox())!.x, (await name.boundingBox())!.x]).toEqual(before);
-    await table.screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/m9-ratios-scrolled-${info.project.name}.png` });
   });
 
   test("KO: five groups, newest column first, statements behind them", async ({ page }, info) => {
     await login(page, "/stock/KO");
+    const phone = info.project.name === "phone";
+    const shown = { useInnerText: true }; // phones and wide screens show different forms
     const card = page.getByTestId("card-ratios");
     await expect(card.getByRole("heading", { name: "Financial ratios" })).toBeVisible();
     await expect(card.getByRole("link", { name: "How is this calculated?" })).toHaveAttribute("href", "/about#ratios");
 
     const table = page.getByTestId("ratios-table");
     const heads = table.locator("thead th");
-    await expect(heads).toHaveText([
-      "Ratio", /^Latest \(TTM\)12 months to Sep 2026$/, /^FY2025/, /^FY2024/, /^FY2023/, /^FY2022/,
+    await expect(heads).toHaveText(phone ? [/^Ratio/, /^Latest\s/, /^FY25/, /^FY24/, /^FY23/, /^FY22/, /^Sector\s+median/] : [
+      /^Ratio/, /^Latest \(TTM\)\s+12 months to Sep 2026$/, /^FY2025/, /^FY2024/, /^FY2023/, /^FY2022/,
       /^Sector median/,
-    ]);
+    ], shown);
     for (const g of ["profitability", "activity", "financing", "liquidity", "solvency"]) {
       await expect(page.getByTestId(`ratios-${g}`)).toBeVisible();
     }
     // Net income 12.0B on equity 28.0B in FY2025; 12.48B on 29.0B over the latest 12 months.
     const roe = page.getByTestId("ratio-roe").locator("td");
-    await expect(roe.nth(0)).toHaveText("43.0%");
-    await expect(roe.nth(1)).toHaveText("42.9%");
-    await expect(page.getByTestId("ratio-current_ratio").locator("td").nth(1)).toHaveText("1.25×");
-    await expect(page.getByTestId("ratio-days_inventory").locator("td").nth(1)).toHaveText("91 days");
+    await expect(roe.nth(0)).toHaveText(phone ? "43.0" : "43.0%", shown);
+    await expect(roe.nth(1)).toHaveText(phone ? "42.9" : "42.9%", shown);
+    await expect(page.getByTestId("ratio-current_ratio").locator("td").nth(1)).toHaveText(phone ? "1.25" : "1.25×", shown);
+    await expect(page.getByTestId("ratio-days_inventory").locator("td").nth(1)).toHaveText(phone ? "91" : "91 days", shown);
     // Price-to-book only for the latest column.
     const pb = page.getByTestId("ratio-price_to_book").locator("td");
     await expect(pb.nth(1)).toHaveText("n/a");
@@ -55,7 +96,7 @@ test.describe("M9: financial ratios", () => {
     const numbers = page.getByTestId("ratios-numbers");
     await numbers.getByText("Show the numbers").click();
     const revenue = page.getByTestId("item-revenue").locator("td").nth(1);
-    await expect(revenue).toHaveText("$46.0B");
+    await expect(revenue).toHaveText(phone ? "46.0B" : "$46.0B", shown);
     await expect(revenue).toHaveAttribute("title", "us-gaap:Revenues");
     await expect(revenue.getByRole("link")).toHaveAttribute("href", /example-2026-01-27-10q\.htm$/);
     await expect(page.getByTestId("item-gross_profit").locator("td").nth(1))
@@ -78,18 +119,6 @@ test.describe("M9: financial ratios", () => {
     await page.screenshot({ path: `e2e/screenshots/m9-dupont-leverage-${info.project.name}.png` });
   });
 
-  test("phones scroll the table sideways with the ratio names fixed", async ({ page }, info) => {
-    test.skip(info.project.name !== "phone", "phone layout");
-    await login(page, "/stock/KO");
-    const scroll = page.getByTestId("ratios-table");
-    const sizes = await scroll.evaluate((el) => [el.scrollWidth, el.clientWidth]);
-    expect(sizes[0]).toBeGreaterThan(sizes[1]);
-    const name = page.getByTestId("ratio-roe").locator("th");
-    const before = (await name.boundingBox())!.x;
-    await scroll.evaluate((el) => el.scrollBy(200, 0));
-    expect((await name.boundingBox())!.x).toBeCloseTo(before, 0);
-  });
-
   test("BRK.B: an insurer with several share classes; FRGN: a foreign filer", async ({ page }, info) => {
     await login(page, "/stock/BRK.B");
     // Ratios with no value in any column are left out, and named under the table.
@@ -99,7 +128,8 @@ test.describe("M9: financial ratios", () => {
     await expect(page.getByTestId("ratios-hidden")).toContainText("Not shown, as BRK.B has no value for them:");
     await expect(page.getByTestId("ratios-hidden")).toContainText("Current ratio");
     await expect(page.getByTestId("ratios-hidden")).toContainText("Book value per share");
-    await expect(page.getByTestId("ratio-roe").locator("td").first()).toHaveText("13.7%");
+    await expect(page.getByTestId("ratio-roe").locator("td").first())
+      .toHaveText(info.project.name === "phone" ? "13.7" : "13.7%", { useInnerText: true });
     // A dot left of each ratio compares BRK.B with its sector (fake sector figures).
     await expect(page.getByTestId("standing-roe")).toHaveAttribute("data-standing", "good");
     await expect(page.getByTestId("standing-roe")).toHaveAttribute(

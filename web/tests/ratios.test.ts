@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import copy from "@/lib/ratio-definitions.json";
 import {
   type Cell, RATIO_GROUPS, RATIO_IDS, STATEMENT_ITEMS, cellText, filingUrl, formatItem, formatRatioValue, noteText,
-  periodLabel, ratioDef, sectorStanding, sourceText, shownGroups,
+  periodLabel, ratioDef, ratioUnit, sectorStanding, shortPeriodLabel, shortRatioValue, sourceText, shownGroups,
 } from "@/lib/ratios";
 
 // The file the Python job reads (jobs/financials/ratios.py checks its ids against it).
@@ -31,6 +31,18 @@ describe("formats", () => {
   ] as const)("%s as %s", (v, f, want) => expect(formatRatioValue(v, f)).toBe(want));
 
   it.each([
+    [0.7763, "pct", "77.6"], [-0.0001, "pct", "0.0"], [0.9996, "pct", "100"], [-17.168, "pct", "−1717"],
+    [-172.355, "pct", "−17K"], [84378.6, "pct", "8.4M"], [1.2345, "times", "1.23"], [9.996, "times", "10.0"],
+    [13.67, "times", "13.7"], [195.746, "times", "196"], [-96510, "times", "−97K"], [91.25, "days", "91"],
+    [58465.8, "days", "58K"], [-3.9, "usd", "−3.90"], [161.749, "usd", "162"], [null, "pct", "—"],
+  ] as const)("%s as %s on a phone: %s", (v, f, want) => expect(shortRatioValue(v, f)).toBe(want));
+
+  it("names the unit once on a phone, unless the name says it", () => {
+    expect(["roe", "quick_ratio", "book_value_per_share", "days_sales", "cash_conversion_cycle"].map((id) => ratioUnit(ratioDef(id))))
+      .toEqual(["%", null, "$", null, "days"]);
+  });
+
+  it.each([
     [14326e6, "revenue", "$14.3B"], [-1133e6, "net_income", "−$1.1B"], [3e6, "debt", "$3.0M"],
     [4.4249e12, "total_assets", "$4.4T"], [950, "cash", "$950"], [4301.9e6, "shares", "4.30B"],
   ] as const)("item %s %s", (v, item, want) => expect(formatItem(v, item)).toBe(want));
@@ -51,6 +63,8 @@ describe("cells and labels", () => {
   it("names the columns", () => {
     expect(periodLabel("TTM", "2026-09-30", 2026)).toEqual(["Latest (TTM)", "12 months to Sep 2026"]);
     expect(periodLabel("FY", "2025-06-30", 2025)).toEqual(["FY2025", "Year to Jun 2025"]);
+    expect(shortPeriodLabel("TTM", "2026-09-30", 2026)).toEqual(["Latest", "Sep 2026"]);
+    expect(shortPeriodLabel("FY", "2025-06-30", 2025)).toEqual(["FY25", "Jun 2025"]);
   });
 
   it("writes notes and sources in words", () => {

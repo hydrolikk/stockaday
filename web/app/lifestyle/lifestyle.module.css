@@ -52,6 +52,8 @@
 }
 @media (max-width: 640px) {
   .grid, .shelf { grid-template-columns: 1fr; }
-  .shelf .cover { max-width: 240px; }
-  .shelf .button { align-self: flex-start; padding: 8px 14px; }
+  /* One product a row, narrower than the screen: centred, its text and button too. */
+  .shelf .item { align-items: center; text-align: center; }
+  .shelf .cover, .shelf .button { max-width: 240px; }
+  .shelf .button { align-self: center; width: 100%; padding: 8px 14px; }
 }
