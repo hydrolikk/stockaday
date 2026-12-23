@@ -7,16 +7,14 @@
 }
 /* The line above the chart's title is the menu's own. */
 .menu + :global(.open-section) { margin-top: 0; border-top: 0; }
-.sections { composes: strip from "./strip.module.css"; flex: 1 1 auto; min-width: 0; gap: 22px; }
+/* 6px on each side for the marked link's bar, which is wider than its text. */
+.sections { composes: strip from "./strip.module.css"; flex: 1 1 auto; min-width: 0; gap: 22px; margin: 0 -6px; padding: 0 6px; }
 .link {
   position: relative; flex: none; padding: 11px 1px 12px; font-size: 0.9rem; font-weight: 600; white-space: nowrap;
   color: var(--text-secondary); text-decoration: none;
 }
 .link:hover { color: var(--text-primary); text-decoration: none; }
 .link[data-marked] { color: var(--text-primary); }
-.link[data-marked]::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--text-primary);
-}
 .link:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 4px; }
 .vote {
   composes: btn from global;
