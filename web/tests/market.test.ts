@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  type BreadthRow, breadthSentence, cellTitle, heat, sectorTable,
+  type BreadthRow, breadthSentence, cellTitle, heat, sectorTable, wellCovered,
 } from "@/lib/market";
 import { phaseSentence, rangeSentence, sessionsWords, versus } from "@/lib/trend";
 import { type PeHistory, peSentence, peUnavailable } from "@/lib/scores";
@@ -22,6 +22,12 @@ describe("market breadth", () => {
       + "at a 52-week low; 1,234 rose and 987 fell.",
     );
     expect(breadthSentence([])).toBeNull();
+  });
+
+  it("skips a session for which most stocks have no price", () => {
+    const rows = [row("2026-12-18", 500), row("2026-12-21", 510, { stocks: 700 }), row("2026-12-22", 4, { stocks: 30 })];
+    expect(wellCovered(rows).map((r) => r.date)).toEqual(["2026-12-18", "2026-12-21"]);
+    expect(wellCovered([])).toEqual([]);
   });
 });
 

@@ -264,3 +264,18 @@ def test_thinly_traded_stocks_stay_out_of_the_index_and_the_peer_lists(
     named = {p[1] for part in ("most", "least") for p in b["correlation"]["raw"][part]}
     assert named == {"AAA", "FOR"} and b["correlation"]["stocks"] == 3
     assert b["ytd"]["sector_status"] == "ok" and b["ytd"]["peers"] == 1
+
+
+def test_sessions_without_most_prices_are_left_out(conn: psycopg.Connection[Any]) -> None:
+    """The provider can be days late with a session: only one stock of four has the last one."""
+    seed(conn)
+    conn.execute("DELETE FROM daily_prices WHERE session_date = %s AND security_id <> 1", (LATEST,))
+    result = run(conn, TODAY)
+    before = SESSIONS[-2]
+    assert result.thin_sessions == [str(LATEST)]
+    for table in ("market_breadth", "sector_index"):
+        row = conn.execute(f"SELECT max(session_date) FROM {table}").fetchone()
+        assert row == (before,)
+    row = conn.execute("SELECT DISTINCT as_of_session FROM analytics_latest").fetchall()
+    assert row == [(before,)]
+    assert analytics(conn, "AAA")[1]["trend"][-1][0] == str(before)

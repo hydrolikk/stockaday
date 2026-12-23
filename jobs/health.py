@@ -79,9 +79,9 @@ def check_web_role(conn: psycopg.Connection[Any], report: Report, role: str = WE
         report.failures.append(f"{role} cannot read {', '.join(unreadable[:5])}")
 
 
-def run(conn: psycopg.Connection[Any], today: date) -> Report:
+def run(conn: psycopg.Connection[Any], today: date, now: datetime | None = None) -> Report:
     report = Report()
-    h = price_health.check(conn)
+    h = price_health.check(conn, now)
     report.stats["prices"] = h.stats()
     report.failures += h.failures
     report.warnings += h.warnings
@@ -96,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     today = args.date or datetime.now(UTC).date()
     with db.connect() as conn, db.job_run(conn, "health") as job:
-        report = run(conn, today)
+        report = run(conn, today, None if args.date else datetime.now(UTC))
         job.stats = report.stats | {"failures": report.failures, "warnings": report.warnings}
         if not report.ok:
             job.status = "failed"

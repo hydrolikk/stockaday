@@ -356,6 +356,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - **Interface:** `PriceProvider` with these methods:
   - `fetch_history(symbols, start, end) -> DataFrame[symbol, date, open, high, low, close, volume]`
   - `fetch_actions(symbols) -> DataFrame[symbol, ex_date, action, value]`
+  - `fetch_sessions(symbols, days)`: stand-in bars of a few recent sessions, from another source than the daily history
 
   `YahooPriceProvider` is the only implementation that imports `yfinance`.
 - **Backfill:**
@@ -371,6 +372,15 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   3. Fetch actions. A split with an `ex_date` later than any split we already have sets `needs_full_refetch`, and that stock's full history is re-downloaded in the same run.
   4. Fetch `^GSPC`.
   5. At most 1,000 full histories per run (`MAX_FULL_PER_NIGHT`): room for a night's new listings and any splits.
+  6. Rebuild sessions the daily history lacks (`fill_gaps`). Yahoo sometimes sends a finished session's row with empty prices, for almost every stock and for a day or more (17, 18 and 22 December 2026).
+     - The last 3 finished sessions are checked. They come from the regular NYSE calendar in `jobs/sessions.py` (the same holidays as `web/lib/voteDates.ts`), because `^GSPC` can lack the day too. If `^GSPC` has no hourly prices either, the market was closed that day (a one-off closing).
+     - A session is rebuilt when more than 1% of the stocks that answered lack it, for the stocks with a price in the 10 days before.
+     - One request per stock for its hourly prices. The open is the first hour's; the high, low and close come from the hours, replaced by the official figures sent with them: all of them for the latest session, and the close of the session before it. Yahoo may still revise these slightly the next morning. Without them the close can be a few cents off, and the volume is too low (hourly volumes leave out the auctions: 40–75% of the day's).
+     - A close more than 40% away from the previous one is left out: a split, or bad data.
+     - It stops after 60 minutes, or after three batches without an answer.
+     - The bars are stored like any other. The next nights fetch the same days again (step 2), and the official figures replace them.
+     - The run prints, and keeps in `job_runs.stats.rebuilt`, how many stocks were rebuilt for each session.
+  - Splits and dividends are read from a row even when its prices are empty.
   - Each batch is written at once, not stock by stock. After three batches in a row without a single answer the provider counts as down: the run stops asking, and the stocks left are fetched the next night.
 - **Retries:** 3 attempts per batch, waiting 2 s, 8 s, then 32 s, plus random jitter. A batch that still fails is split into single stocks. Each stock that still fails is recorded in `price_fetch_status.last_error`, with `consecutive_failures` increased by one.
 
@@ -397,7 +407,8 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 
 ### 4.3 Health checks and alerts
 - **Price coverage:**
-  - The last market session is the latest `^GSPC` date, so holidays need no calendar.
+  - The last market session is the latest `^GSPC` date.
+  - Warn when `^GSPC` itself lacks the last finished session of the regular calendar: everything may then be a session old.
   - Fail if fewer than 95% of active stocks have a price for that session.
   - Warn below 99%.
 - **Sanity:**
@@ -1047,6 +1058,8 @@ and `sector_index` through `web_ro`. A Market tab in the header leads to it.
   YTD), and "returns in %" once in the header instead of a % in every cell. With less room, such as
   enlarged text, the table scrolls sideways in its own box, with the sector names fixed; the page
   itself never scrolls sideways (no page does: `e2e/phone-fit.spec.ts` checks the main pages at 412 and 360 px).
+- A session for which most stocks have no price is skipped in both parts (`wellCovered`, the rule of §6.3), so
+  the page shows the last complete session until the prices arrive.
 - **Rotation:** the textbook order of sector leadership through a cycle (Owen and Griffiths, *Mapping
   the Markets*, 2006), labelled as history, not a forecast.
 
@@ -1100,6 +1113,8 @@ Trading sessions are the dates in `benchmark_prices`. For dates after the latest
   - Status becomes `ok`, `negative_eps` or (no EPS) `missing`, with `fundamentals_source = 'yahoo'`. The page shows "Yahoo Finance" under both values, and the tooltip explains the figures and why SEC data couldn't give them.
 
 ### 6.3 Analytics section (v1: metrics 1–5)
+
+**Thin sessions:** the provider can be days late with a session's prices (§4.1). A session among the last 60 with prices for fewer than half of the usual number of stocks (the median over those sessions) is left out of every figure of this job, as if the market had been closed: the analytics section, the sector indices, breadth (§6.9). The run lists them (`thin_sessions`), and the next run with the prices computes everything again.
 
 **1. Earnings reaction**
 - Events: 8-K filings (not amendments) with item 2.02, placed on session `s` as in §6.1.
@@ -1452,6 +1467,7 @@ Computed by the `analytics` job (`jobs/analytics/trend.py`) over every stock wit
 ones included on the sessions they traded, from the total-return index, for the last 260 `^GSPC`
 sessions. One `market_breadth` row per session where at least one stock traded; the job replaces
 the rows from the first of those sessions in the same transaction as `analytics_latest`.
+- Sessions with too few prices are left out (§6.3, "Thin sessions").
 - `stocks`: stocks with a close that session.
 - `n50`, `above50`, `n200`, `above200`: stocks with a close on each of the last 50 (200) sessions, and those whose
   close is above their simple average of the last 50 (200) closes.
@@ -1497,6 +1513,7 @@ the rows from the first of those sessions in the same transaction as `analytics_
   - Picks are deterministic.
   - The fallback matches `shared/fallback_vectors.json`.
 - **Retries:** a provider that fails twice then succeeds; a stock that always fails is recorded and retried the next night.
+- **Late prices:** a session the daily history lacks is rebuilt from hourly prices, then replaced; the analytics and the market page leave out a session with too few prices.
 
 ### 7.2 Integration (pytest + Docker Postgres)
 - Each test runs against a fresh database with migrations applied.

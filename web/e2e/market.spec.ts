@@ -11,6 +11,9 @@ test.describe("market and price trend", () => {
     const breadth = page.getByTestId("breadth");
     await expect(page.getByTestId("breadth-missing")).toHaveCount(0);
     await expect(page.getByTestId("breadth-sentence")).toContainText(/% of the stocks we follow closed above their 200-day average/);
+    // 14 December has a price for one stock only (after-analytics.sql): it is skipped.
+    await expect(page.getByTestId("breadth-sentence")).toContainText("On 11 Dec 2026");
+    await expect(page.getByTestId("sectors")).toContainText("up to 11 Dec 2026");
     await expect(page.getByTestId("breadth-chart")).toBeVisible();
     await expect(page.getByTestId("highs-lows-chart")).toBeVisible();
     await expect(breadth.getByRole("link", { name: "How is this calculated?" }))

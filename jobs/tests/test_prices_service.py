@@ -12,8 +12,11 @@ import pytest
 from jobs.prices import store
 from jobs.prices.service import (
     BENCHMARK,
+    GAP_MAX_SECONDS,
     RunConfig,
     fetch_with_retry,
+    fill_gaps,
+    load_targets,
     run,
     unfinished_session,
 )
@@ -349,3 +352,112 @@ def test_stops_asking_a_provider_that_stopped_answering(conn: psycopg.Connection
     assert result.full_ok == ["S0", "S1"]
     assert list(result.failed) == ["S2", "S3", "S4"] and result.not_tried == 3
     assert result.stats()["not_tried"] == 3
+
+
+# --- Sessions the daily history lacks (fill_gaps) -------------------------------------------------
+
+
+def late_provider(*tickers: str) -> FakePriceProvider:
+    """Daily history up to TODAY, but with nothing for TODAY yet; hourly prices have it."""
+    p = provider(*tickers, start="2026-01-01")
+    p.empty_days = {TODAY}
+    for s in (BENCHMARK, *tickers):
+        b = p.bars[s]
+        p.hourly[s] = b[b["session_date"] >= TODAY - timedelta(days=4)].assign(volume=1)
+    return p
+
+
+def bar(conn: psycopg.Connection[Any], sid: int, day: date) -> Any:
+    return conn.execute(
+        "SELECT close, volume FROM daily_prices WHERE security_id = %s AND session_date = %s",
+        (sid, day),
+    ).fetchone()
+
+
+def test_a_session_missing_from_the_daily_history_is_rebuilt_then_replaced(
+    conn: psycopg.Connection[Any],
+) -> None:
+    ids = add_securities(conn, "AA", "KO")
+    p = late_provider("AA", "KO")
+    run(conn, p, cfg("backfill"), date(2026, 12, 10))
+    assert not p.session_calls  # only the nightly run rebuilds
+
+    result = run(conn, p, cfg("nightly"), TODAY)
+    assert result.rebuilt == {str(TODAY): 2} and not result.failed
+    assert p.session_calls == [([BENCHMARK], [TODAY]), (["AA", "KO"], [TODAY])]
+    close = p.bars["KO"]["close"].iloc[-1]
+    assert bar(conn, ids["KO"], TODAY) == (pytest.approx(close), 1)
+    assert count(conn, "SELECT max(session_date) FROM benchmark_prices") == TODAY
+    assert (
+        count(
+            conn,
+            "SELECT last_success_session FROM price_fetch_status WHERE security_id = %s",
+            ids["KO"],
+        )
+        == TODAY
+    )
+
+    # Still nothing the next time: the rebuilt bar stays, and nobody is asked again.
+    p.session_calls.clear()
+    assert run(conn, p, cfg("nightly"), TODAY).rebuilt == {} and not p.session_calls
+    assert bar(conn, ids["KO"], TODAY)[1] == 1
+    # Once the daily history has the day, its figures replace the rebuilt ones.
+    p.empty_days = set()
+    run(conn, p, cfg("nightly"), TODAY)
+    assert bar(conn, ids["KO"], TODAY) == (pytest.approx(close), 1_000_000)
+
+
+def test_a_day_without_an_index_level_is_not_a_session(conn: psycopg.Connection[Any]) -> None:
+    ids = add_securities(conn, "KO")
+    p = late_provider("KO")
+    del p.hourly[BENCHMARK]  # a one-off closing: no index level anywhere
+    run(conn, p, cfg("backfill"), date(2026, 12, 10))
+    assert run(conn, p, cfg("nightly"), TODAY).rebuilt == {}
+    assert p.session_calls == [([BENCHMARK], [TODAY])] and bar(conn, ids["KO"], TODAY) is None
+
+
+def test_rebuilding_leaves_doubtful_prices_and_untraded_stocks_out(
+    conn: psycopg.Connection[Any],
+) -> None:
+    ids = add_securities(conn, "AA", "HALT", "KO", "OLD")
+    p = late_provider("AA", "HALT", "KO", "OLD")
+    old = p.bars["OLD"]  # no price for months: not a gap
+    p.bars["OLD"] = old[old["session_date"] < date(2026, 6, 1)]
+    del p.hourly["HALT"]
+    p.hourly["AA"] = p.hourly["AA"].assign(close=1.0)  # another scale: a split, or bad data
+    run(conn, p, cfg("backfill"), date(2026, 12, 10))
+    p.fail_times = {"OLD": -1}
+    result = run(conn, p, cfg("nightly"), TODAY)
+    assert result.rebuilt == {str(TODAY): 1}
+    assert bar(conn, ids["KO"], TODAY) and not bar(conn, ids["AA"], TODAY)
+    assert p.session_calls[1] == (["AA", "HALT", "KO"], [TODAY])
+
+
+def test_a_few_missing_stocks_are_no_gap(conn: psycopg.Connection[Any]) -> None:
+    names = [f"S{i:03d}" for i in range(100)]
+    add_securities(conn, *names)
+    p = provider(*names, start="2026-11-01")
+    p.bars["S000"] = p.bars["S000"].iloc[:-1]  # did not trade today
+    run(conn, p, cfg("backfill"), date(2026, 12, 10))
+    assert run(conn, p, cfg("nightly"), TODAY).rebuilt == {} and not p.session_calls
+
+
+def test_rebuilding_stops_when_nothing_answers_or_time_is_up(
+    conn: psycopg.Connection[Any],
+) -> None:
+    names = [f"S{i}" for i in range(6)]
+    add_securities(conn, *names)
+    p = late_provider(*names)
+    run(conn, p, cfg("backfill"), date(2026, 12, 10))
+    store.upsert_benchmark(conn, BENCHMARK, p.hourly[BENCHMARK])
+    targets = load_targets(conn, cfg("nightly"))
+    night = datetime(2026, 12, 12, 2, 0, tzinfo=UTC)
+    one = cfg("nightly", batch_size=1)
+
+    ticks = iter([0.0, 1.0, 2.0, GAP_MAX_SECONDS + 1.0])
+    done = fill_gaps(conn, p, targets, one, night, lambda _: None, lambda: next(ticks))
+    assert done == {str(TODAY): 2}
+
+    p.hourly, p.session_calls = {}, []
+    assert fill_gaps(conn, p, targets, one, night, lambda _: None) == {}
+    assert len(p.session_calls) == 3  # MAX_DEAD_BATCHES

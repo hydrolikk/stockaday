@@ -47,6 +47,12 @@ class PriceProvider(Protocol):
         """Daily bars and actions for start..end inclusive; start=None means full history."""
         ...
 
+    def fetch_sessions(self, symbols: Sequence[str], days: Sequence[date]) -> PriceBatch:
+        """Bars of a few recent finished sessions from another source than the daily history,
+        for when that has none yet. The close is the provider's own for the latest two sessions;
+        a volume may be too low. Stand-ins until fetch() has the day. No actions."""
+        ...
+
 
 @dataclass(frozen=True)
 class NewsArticle:

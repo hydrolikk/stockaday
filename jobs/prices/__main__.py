@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
             job.status = "partial"
         h = None
         if not args.no_health and not args.tickers and args.limit is None:
-            h = health.check(conn)
+            h = health.check(conn, now)
             job.stats["health"] = h.stats()
 
     print(f"Prices {args.mode} for {today}")
@@ -60,6 +60,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     if result.not_tried:
         print(f"  not tried            {result.not_tried:>6}  (the provider stopped answering)")
+    for session, n in sorted(result.rebuilt.items()):
+        print(f"  rebuilt              {n:>6}  for {session}, from hourly prices")
     print(f"  rows written         {result.rows_written:>6}")
     print(f"  benchmark rows       {result.benchmark_rows:>6}")
     if h is not None:

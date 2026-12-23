@@ -145,6 +145,23 @@ def upsert_benchmark(conn: psycopg.Connection[Any], symbol: str, bars: pd.DataFr
     return n
 
 
+def missing_sessions(
+    conn: psycopg.Connection[Any], security_ids: Collection[int], days: Collection[date]
+) -> list[tuple[int, date, float]]:
+    """(stock, day, its last close before) where a stock that was trading has no bar that day."""
+    return conn.execute(
+        "SELECT s.id, d.day, before.close FROM unnest(%(ids)s::int[]) s(id)"
+        " CROSS JOIN unnest(%(days)s::date[]) d(day)"
+        " CROSS JOIN LATERAL (SELECT close FROM daily_prices p WHERE p.security_id = s.id"
+        "   AND p.session_date < d.day AND p.session_date >= d.day - 10"
+        "   ORDER BY session_date DESC LIMIT 1) before"
+        " WHERE NOT EXISTS (SELECT 1 FROM daily_prices p"
+        "   WHERE p.security_id = s.id AND p.session_date = d.day)"
+        " ORDER BY s.id, d.day",
+        {"ids": list(security_ids), "days": list(days)},
+    ).fetchall()
+
+
 def record_success(
     conn: psycopg.Connection[Any], security_ids: Collection[int], full: bool
 ) -> None:

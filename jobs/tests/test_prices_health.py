@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 import psycopg
@@ -107,3 +107,10 @@ def test_sanity_limit_grows_with_the_number_of_stocks(conn: psycopg.Connection[A
         )
     h = health.check(conn)  # 1% of 2,160 stocks: 21
     assert not h.failures and "21 stocks fail sanity checks" in h.warnings
+
+
+def test_warns_when_the_index_itself_is_a_session_behind(conn: psycopg.Connection[Any]) -> None:
+    setup(conn, 10, 10)  # up to Friday 11 December
+    assert not health.check(conn, datetime(2026, 12, 14, 15, 0, tzinfo=UTC)).warnings
+    h = health.check(conn, datetime(2026, 12, 15, 2, 0, tzinfo=UTC))  # Monday's session is over
+    assert h.ok and "no S&P 500 level for 2026-12-14" in h.warnings[0]
