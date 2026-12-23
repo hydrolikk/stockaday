@@ -529,7 +529,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   page starts at the same left edge, under the logo; long text keeps a readable width (about 70 to
   75 characters). Only the log in, register, password reset and preview password forms are centred.
 - **Corner radii:** 8 px for buttons, inputs and other controls (`--radius-control`), 12 px for
-  boxes (`--radius`), pills only for statuses and filters.
+  boxes (`--radius`) except the vote box (4 px), pills only for statuses and filters.
 - **Buttons** (`.btn` in `globals.css`, which the modules compose): every button, and every link that
   looks like one, takes a light tint of its own text colour under the mouse, so it shows on filled
   and outlined buttons in every theme, and shrinks to 97% while pressed. Ordinary transitions take
@@ -773,7 +773,8 @@ Registered users call the stock of the day twice: will it close higher or lower 
   says voting opens shortly. Visitors see Register and Log in instead of the buttons. Off when
   accounts are off (the demo): no box, no header link, `/leaderboard` is 404.
 - **The box** sits under the stock header on `/` (`web/components/VoteBox.tsx`), one of the few
-  boxes on the stock page (§5.4). "Up or down?", then the close the votes are scored against
+  boxes on the stock page (§5.4): one box with nearly square corners and none inside it, its parts
+  set apart by hairlines. "Up or down?", then the close the votes are scored against
   ("Will KO close above or below $94.18, its close on 11 Dec 2026?", the stock's last close before
   the pick date) and a status pill with the time left to vote ("Closes in 5 h 12 min", counting
   down to midnight UTC from the server's clock; "Voting closed" after it). Under them a panel per
