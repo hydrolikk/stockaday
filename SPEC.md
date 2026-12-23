@@ -442,7 +442,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - **Middleware** (code that runs before every request) redirects to `/login` unless a valid session cookie is present.
 - **Login:** `/login` checks `SITE_PASSWORD` and sets an HttpOnly cookie, signed with `SESSION_SECRET` and valid for 30 days.
 - **No indexing:** `robots.txt` disallows everything, and every page sends an `X-Robots-Tag: noindex` header (until `PUBLIC_SITE=1`, §5.8).
-- **Usage analytics:** Vercel Web Analytics (`@vercel/analytics`, the `<Analytics />` component in the root layout) counts page views, visitors, referrers, countries and devices, with no cookies. The numbers are on the Vercel project's Analytics tab, which is turned on there; `/admin` (§5.6) covers accounts and data health, not traffic. The middleware lets `/_vercel/*` through, so the login page is counted too. With one shared password, it counts browsers, not people.
+- **Usage analytics:** Vercel Web Analytics (`@vercel/analytics`, the `<Analytics />` component in the root layout) counts page views, visitors, referrers, countries and devices, with no cookies. The numbers are on the Vercel project's Analytics tab, which is turned on there; `/admin` (§5.6) covers accounts and data health, not traffic. The counter skips the password, so the login page and the open Lifestyle pages (§5.10) are counted for everyone: the middleware lets through the project's own four addresses (`/<id>/script.js`, `view`, `event`, `session`), which Vercel sets at build time in `NEXT_PUBLIC_VERCEL_OBSERVABILITY_CLIENT_CONFIG` (`web/lib/visitCounter.ts`), and the older `/_vercel/*`. With one shared password, it counts browsers, not people.
 
 ### 5.2 Routes
 

@@ -13,8 +13,8 @@ test.describe("password gate", () => {
     });
   }
 
-  test("Vercel's analytics paths are not behind the password", async ({ page }) => {
-    // On Vercel they serve the Web Analytics script and collect page views; locally, 404.
+  test("Vercel's own paths are not behind the password", async ({ page }) => {
+    // The older addresses of Web Analytics (today's: visit-counter.spec.ts); locally, 404.
     const res = await page.request.get("/_vercel/insights/script.js", { maxRedirects: 0 });
     expect(res.status()).not.toBe(307);
   });
