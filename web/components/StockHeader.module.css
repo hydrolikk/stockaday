@@ -7,5 +7,4 @@
 .price { text-align: right; }
 .close { font-size: clamp(1.4rem, 3.5vw, 2rem); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .change { color: var(--text-primary); }
-.asOf { font-size: 0.8rem; color: var(--text-muted); }
 @media (max-width: 640px) { .price { text-align: left; } }

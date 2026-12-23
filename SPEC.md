@@ -465,7 +465,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 2. **`StockHeader`:**
    - Name, ticker, sector, last close and 1-day change.
    - A "Delisted on …" banner when the stock is inactive.
-   - An "as of" session date.
+   - No date with the price (on the homepage it would sit under the pick's own date and look like a mismatch): the line above the price chart shows the session.
    - **`SectionMenu`**, under the header and the vote: Chart, Analytics, Financials, Risk, Peers, Insiders, News (without the sections the stock lacks), a thin row that stays at the top of the screen while the page scrolls and marks the section being read with the header tabs' yellow bar. It scrolls sideways on phones like the header's tabs (`useStrip.ts`). The links are plain anchors. Where the page has the vote box, a "Back to vote" button at the row's end appears once the box has scrolled away, until both votes are cast.
 3. **`PriceChart`:**
    - A line chart of split-adjusted close.
