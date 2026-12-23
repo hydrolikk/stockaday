@@ -5,7 +5,7 @@ import { formatPercentile } from "@/lib/analytics";
 import {
   type Cell, type RatiosMetrics, type RatiosSeries, STATEMENT_ITEMS,
   type StatementRow, cellText, filingUrl, formatItem, formatRatioValue, noteText, periodLabel,
-  sectorStanding, shownGroups, sourceText,
+  ratioUnit, sectorStanding, shortPeriodLabel, shortRatioValue, shownGroups, sourceText,
 } from "@/lib/ratios";
 import base from "./AnalyticsSection.module.css";
 import styles from "./FinancialRatios.module.css";
@@ -25,6 +25,11 @@ function Shell({ id, title, wide, children }: {
   );
 }
 
+/** A text and its shorter form for phones; the stylesheet shows one of the two. */
+function Fit({ full, short }: { full: React.ReactNode; short: React.ReactNode }) {
+  return <><span className={styles.full}>{full}</span><span className={styles.short}>{short}</span></>;
+}
+
 function sectorCell(
   sector: RatiosMetrics["sector"], id: string, format: Parameters<typeof formatRatioValue>[1],
   ticker: string, sectorName: string | null,
@@ -32,10 +37,10 @@ function sectorCell(
   const s = sector?.[id];
   if (!s || s[0] == null) {
     const n = s?.[1] ?? 0;
-    return { text: "n/a", why: `Not available: ${n} ${n === 1 ? "company" : "companies"} in the sector ${n === 1 ? "has" : "have"} a value; at least 5 are needed.` };
+    return { text: "n/a", short: "n/a", why: `Not available: ${n} ${n === 1 ? "company" : "companies"} in the sector ${n === 1 ? "has" : "have"} a value; at least 5 are needed.` };
   }
   const rank = s[2] == null ? "" : ` ${ticker} is at the ${formatPercentile(s[2])} percentile.`;
-  return { text: formatRatioValue(s[0], format), why: `Median of ${s[1]} ${sectorName ?? ""} companies, latest fiscal year.${rank}` };
+  return { text: formatRatioValue(s[0], format), short: shortRatioValue(s[0], format), why: `Median of ${s[1]} ${sectorName ?? ""} companies, latest fiscal year.${rank}` };
 }
 
 function RatioTable({ m, ticker, sectorName }: { m: RatiosMetrics; ticker: string; sectorName: string | null }) {
@@ -50,9 +55,18 @@ function RatioTable({ m, ticker, sectorName }: { m: RatiosMetrics; ticker: strin
             <th scope="col" className={styles.name}>Ratio</th>
             {periods.map((p) => {
               const [head, sub] = periodLabel(p.kind, p.end, p.fiscal_year);
-              return <th scope="col" key={`${p.kind}-${p.end}`}>{head}<span className={styles.sub}>{sub}</span></th>;
+              const [shortHead, shortSub] = shortPeriodLabel(p.kind, p.end, p.fiscal_year);
+              return (
+                <th scope="col" key={`${p.kind}-${p.end}`}>
+                  <Fit full={head} short={shortHead} />
+                  <span className={styles.sub}><Fit full={sub} short={shortSub} /></span>
+                </th>
+              );
             })}
-            <th scope="col">Sector median<span className={styles.sub}>{sectorName ?? "No sector"}</span></th>
+            <th scope="col">
+              <Fit full="Sector median" short="Sector" />
+              <span className={styles.sub}><Fit full={sectorName ?? "No sector"} short="median" /></span>
+            </th>
           </tr>
         </thead>
         {groups.map((g) => (
@@ -67,6 +81,7 @@ function RatioTable({ m, ticker, sectorName }: { m: RatiosMetrics; ticker: strin
               const cells: Cell[] = m.values?.[r.id] ?? [];
               const sec = sectorCell(m.sector, r.id, r.format, ticker, sectorName);
               const st = sectorStanding(r, m.sector?.[r.id], sectorName);
+              const unit = ratioUnit(r);
               return (
                 <tr key={r.id} data-testid={`ratio-${r.id}`}>
                   <th scope="row" className={styles.name}>
@@ -75,7 +90,10 @@ function RatioTable({ m, ticker, sectorName }: { m: RatiosMetrics; ticker: strin
                         data-testid={`standing-${r.id}`} title={st?.text}
                         role={st ? "img" : undefined} aria-label={st?.text}
                         aria-hidden={st ? undefined : true} />
-                      <Link href={HOW} title={r.formula}>{r.label}</Link>
+                      <span>
+                        <Link href={HOW} title={r.formula}>{r.label}</Link>
+                        {unit && <span className={styles.unit}>{`\u00a0${unit}`}</span>}
+                      </span>
                     </span>
                   </th>
                   {cells.map((c, i) => {
@@ -83,11 +101,14 @@ function RatioTable({ m, ticker, sectorName }: { m: RatiosMetrics; ticker: strin
                     return (
                       <td key={i} title={t.why ?? undefined} className={t.why ? styles.missing : undefined}
                         data-status={c[1]}>
-                        {t.why ? <abbr title={t.why}>{t.text}</abbr> : t.text}
+                        {t.why ? <abbr title={t.why}>{t.text}</abbr>
+                          : <Fit full={t.text} short={shortRatioValue(c[0], r.format)} />}
                       </td>
                     );
                   })}
-                  <td className={styles.sector} title={sec.why} data-testid={`sector-${r.id}`}>{sec.text}</td>
+                  <td className={styles.sector} title={sec.why} data-testid={`sector-${r.id}`}>
+                    {sec.short === sec.text ? sec.text : <Fit full={sec.text} short={sec.short} />}
+                  </td>
                 </tr>
               );
             })}
@@ -96,8 +117,8 @@ function RatioTable({ m, ticker, sectorName }: { m: RatiosMetrics; ticker: strin
       </table>
     </div>
     <p className={`${base.fine} ${styles.legend}`} data-testid="standing-legend">
-      The dot next to each ratio compares {ticker} with the other companies in its sector, in
-      the latest fiscal year:{" "}
+      The dot next to each ratio compares {ticker} with the other companies in its sector
+      {sectorName ? ` (${sectorName})` : ""}, in the latest fiscal year:{" "}
       <span className={styles.dot} data-standing="good" aria-hidden="true" /> better than most,{" "}
       <span className={styles.dot} data-standing="same" aria-hidden="true" /> about the same,{" "}
       <span className={styles.dot} data-standing="bad" aria-hidden="true" /> worse than most.
@@ -130,12 +151,14 @@ function Numbers({ rows, urls, cik }: { rows: StatementRow[]; urls: Record<strin
               <th scope="col" className={styles.name}>Item</th>
               {rows.map((r) => {
                 const [head, sub] = periodLabel(r.kind, r.end, r.fiscalYear);
+                const [shortHead, shortSub] = shortPeriodLabel(r.kind, r.end, r.fiscalYear);
                 const url = link(r.accessionNo);
                 return (
                   <th scope="col" key={`${r.kind}-${r.end}`}>
-                    {head}
+                    <Fit full={head} short={shortHead} />
                     <span className={styles.sub}>
-                      {url ? <a href={url} target="_blank" rel="noopener noreferrer">{r.kind === "TTM" ? "10-Q" : "10-K"}</a> : sub}
+                      {url ? <a href={url} target="_blank" rel="noopener noreferrer">{r.kind === "TTM" ? "10-Q" : "10-K"}</a>
+                        : <Fit full={sub} short={shortSub} />}
                     </span>
                   </th>
                 );
@@ -151,7 +174,8 @@ function Numbers({ rows, urls, cik }: { rows: StatementRow[]; urls: Record<strin
                   if (v == null) return <td key={r.end} className={styles.missing}>—</td>;
                   const src = r.sources[it.id];
                   const url = link(src?.accession_no ?? r.accessionNo);
-                  const text = formatItem(v, it.id);
+                  const money = formatItem(v, it.id);
+                  const text = <Fit full={money} short={money.replace("$", "")} />;
                   return (
                     <td key={r.end} title={sourceText(src)}>
                       {url ? <a href={url} target="_blank" rel="noopener noreferrer">{text}</a> : text}

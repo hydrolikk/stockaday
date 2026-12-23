@@ -1,5 +1,6 @@
-/* Financial ratios (SPEC §6.4). On phones the tables scroll sideways with the name column
-   fixed; the newest columns come first, so they open on the most recent figures. */
+/* Financial ratios (SPEC §6.4). On phones every column fits: short headers, and the unit once
+   beside the name instead of in every cell. With still less room (enlarged text), the tables
+   scroll sideways, the name column fixed, from the newest figures on. */
 .scroll {
   overflow-x: auto; margin: 4px 0 8px; -webkit-overflow-scrolling: touch;
   border: 1px solid var(--grid); border-radius: 6px;
@@ -8,7 +9,7 @@
 .table th, .table td {
   text-align: right; padding: 5px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap;
 }
-.table thead th { font-weight: 600; color: var(--text-secondary); vertical-align: bottom; }
+.table thead th { font-weight: 600; color: var(--text-secondary); vertical-align: bottom; white-space: normal; }
 .table tbody tr:last-child td, .table tbody tr:last-child th { border-bottom: none; }
 .sub { display: block; font-size: 0.72rem; font-weight: 400; color: var(--text-muted); }
 .name {
@@ -34,10 +35,7 @@
 }
 .smalls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
 
-@media (max-width: 760px) {
-  .name { min-width: 8.5rem; max-width: 9.5rem; }
-  .table th, .table td { padding: 5px 8px; }
-}
+.short, .unit { display: none; }
 
 /* Sector standing next to each ratio (SPEC §6.4): green better, grey about the same, red worse. */
 .label { display: flex; align-items: flex-start; gap: 0.45rem; }
@@ -51,3 +49,33 @@
 .dot[data-standing="bad"] { background: var(--loss); }
 .dot[data-standing="none"] { background: transparent; }
 .legend .dot { margin: 0 0.2rem 0 0.1rem; }
+
+@media (max-width: 760px) {
+  .full { display: none; }
+  .short, .unit { display: inline; }
+  .unit { color: var(--text-muted); }
+  .table { font-size: 0.82rem; }
+  .table th, .table td { padding: 5px 5px 5px 2px; }
+  .table thead th { width: 11%; vertical-align: top; font-size: 0.76rem; }
+  .sub { font-size: 0.7rem; }
+  .table .name { min-width: 0; padding: 5px 5px 5px 8px; line-height: 1.3; }
+  .table thead .name { width: auto; }
+  .label { gap: 0.35rem; }
+  .label .dot { width: 0.5rem; height: 0.5rem; margin-top: 0.4em; }
+  .group td { padding: 0; }
+  .table .group th { font-size: 0.74rem; }
+}
+@media (max-width: 411px) {
+  .table { font-size: 0.76rem; }
+  .table th, .table td { padding: 5px 3px 5px 1px; }
+  .table thead th { font-size: 0.7rem; }
+  .sub { font-size: 0.64rem; }
+  .table .name { padding: 5px 3px 5px 5px; }
+  .table .group th { font-size: 0.7rem; letter-spacing: 0; }
+}
+@media (max-width: 359px) {
+  .table, .table thead th { font-size: 0.68rem; }
+  .table th, .table td { padding: 5px 2px 5px 1px; }
+  .table .name { padding: 5px 2px 5px 4px; }
+  .table .group th { font-size: 0.64rem; }
+}

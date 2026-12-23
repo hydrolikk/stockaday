@@ -1364,7 +1364,7 @@ The table gives each item's main tags. `jobs/financials/concepts.py` is the auth
 - **DuPont card:** per year, the three factors and ROE, as a small chart.
 - **Leverage card:** "Actual ROE" and "Estimated ROE without debt" as paired bars per year, with one sentence on the latest year and the assumptions under the chart.
 - **"Show the numbers":** an expandable statement table with each concept for each period. Each value links to its filing on sec.gov and names its XBRL tag, so anyone can check a ratio against the 10-K.
-- **Phones:** the table scrolls sideways, with the ratio-name column fixed. It opens on the most recent columns.
+- **Phones (≤ 760 px):** every column fits, in both tables, from 320 px up. Headings are short ("Latest · Sep 2026", "FY25 · Dec 2025", "Sector median"), the unit (%, $ or days) stands once beside the ratio's name instead of in every cell, multiples lose their "×", and values keep at most four digits (−1717, 13.7, 42K). The sector's name is in the line that explains the dots. If there is still not enough room (enlarged text, or four-digit losses in most periods on a small phone), the table scrolls sideways with the name column and group titles fixed, from the most recent columns on.
 
 **Not included**
 - Segment ratios: segment figures are not in SEC's companyfacts data.

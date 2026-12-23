@@ -135,6 +135,25 @@ export function formatRatioValue(v: Num | undefined, format: RatioFormat): strin
   }
 }
 
+/**
+ * The unit a phone shows once beside the ratio's name, as its narrow cells leave it out (SPEC
+ * §6.4). None for multiples, nor when the name says it ("Days sales outstanding").
+ */
+export function ratioUnit(def: RatioDef): string | null {
+  if (def.format === "days") return /^days /i.test(def.label) ? null : "days";
+  return { pct: "%", times: null, usd: "$" }[def.format];
+}
+
+/** A ratio value for a phone's narrow cell: no unit, at most four digits (−1717, 13.7, 42K). */
+export function shortRatioValue(v: Num | undefined, format: RatioFormat): string {
+  if (!ok(v)) return "—";
+  const abs = Math.abs(format === "pct" ? v * 100 : v);
+  if (abs >= 999_950) return signed(v, `${(abs / 1e6).toFixed(1)}M`);
+  if (abs >= 9_999.5) return signed(v, `${(abs / 1e3).toFixed(0)}K`);
+  const digits = format === "days" || abs >= 99.95 ? 0 : format === "pct" || abs >= 9.995 ? 1 : 2;
+  return signed(v, abs.toFixed(digits));
+}
+
 /** Statement money in compact form: $312.4B, −$1.1B, $504.0M. Shares as a count: 4.30B. */
 export function formatItem(v: Num | undefined, item: string): string {
   if (!ok(v)) return "—";
@@ -190,6 +209,11 @@ const monthYear = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso
 export function periodLabel(kind: "FY" | "TTM", end: string, fiscalYear: number): [string, string] {
   if (kind === "TTM") return ["Latest (TTM)", `12 months to ${monthYear(end)}`];
   return [`FY${fiscalYear}`, `Year to ${monthYear(end)}`];
+}
+
+/** The same heading for a phone: ["Latest", "Sep 2026"], ["FY25", "Jun 2025"]. */
+export function shortPeriodLabel(kind: "FY" | "TTM", end: string, fiscalYear: number): [string, string] {
+  return [kind === "TTM" ? "Latest" : `FY${String(fiscalYear).slice(-2)}`, monthYear(end)];
 }
 
 /** "net_income: includes minority interests" -> "Net income: includes minority interests." */
