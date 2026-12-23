@@ -65,17 +65,23 @@
   .group td { padding: 0; }
   .table .group th { font-size: 0.74rem; }
 }
+/* With pixels to spare: some browsers round every character to a whole pixel. */
 @media (max-width: 411px) {
   .table { font-size: 0.76rem; }
-  .table th, .table td { padding: 5px 3px 5px 1px; }
-  .table thead th { font-size: 0.7rem; }
-  .sub { font-size: 0.64rem; }
+  .table th, .table td { padding: 5px 3px 5px 0; }
+  .table thead th { font-size: 0.68rem; }
+  .sub { font-size: 0.62rem; }
+  .label { gap: 0.3rem; }
   .table .name { padding: 5px 3px 5px 5px; }
   .table .group th { font-size: 0.7rem; letter-spacing: 0; }
 }
 @media (max-width: 359px) {
-  .table, .table thead th { font-size: 0.68rem; }
-  .table th, .table td { padding: 5px 2px 5px 1px; }
-  .table .name { padding: 5px 2px 5px 4px; }
+  .table { font-size: 0.68rem; }
+  .table th, .table td { padding: 5px 2px 5px 0; }
+  .table thead th { font-size: 0.62rem; }
+  .sub { font-size: 0.6rem; }
+  .label { gap: 0.25rem; }
+  .label .dot { width: 0.4rem; height: 0.4rem; }
+  .table .name { padding: 5px 2px 5px 3px; }
   .table .group th { font-size: 0.64rem; }
 }
