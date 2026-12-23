@@ -12,6 +12,7 @@ import psycopg
 import pytest
 
 from jobs import health, nightly
+from jobs.prices.service import MAX_FULL_PER_NIGHT
 from jobs.revalidate import RevalidateError, revalidate
 
 TODAY = date(2026, 12, 15)
@@ -119,6 +120,9 @@ def test_steps_run_in_order_and_a_failure_does_not_stop_the_rest() -> None:
     assert ran.index("pick") < ran.index("news") and ran[-1] == "health"
     assert ran.index("prices") < ran.index("pick")
     assert dict(nightly.STEPS)["prices"] == ["nightly", "--no-health"]
+    # A night's new listings get their full price history the same night, with room for splits.
+    assert dict(nightly.STEPS)["universe"] == ["--max-new", "800"]
+    assert nightly.MAX_NEW_LISTINGS < MAX_FULL_PER_NIGHT
 
 
 def test_summary_lists_steps_job_runs_and_partial_runs(conn: psycopg.Connection[Any]) -> None:

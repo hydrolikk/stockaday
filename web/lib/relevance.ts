@@ -22,9 +22,10 @@ const plain = (s: string) =>
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * Tells whether a headline names the company: by its ticker ("(KO)", "NYSE:KO", or the bare
- * symbol from three letters up), by the first two words of its name (one, if it has only one), or
- * by the first word before "stock" or "shares" ("Gildan Stock Slides", for Gildan Activewear).
+ * Tells whether a headline names the company: by its ticker ("(KO)", "NYSE:KO", "NasdaqGS: AAPL",
+ * or the bare symbol from three letters up), by the first two words of its name (one, if it has
+ * only one), or by the first word before "stock" or "shares" ("Gildan Stock Slides", for Gildan
+ * Activewear).
  */
 export function namesCompany(securityName: string, ticker: string): (title: string) => boolean {
   let words = plain(companyName(securityName)).trim().split(" ");
@@ -37,7 +38,7 @@ export function namesCompany(securityName: string, ticker: string): (title: stri
   const name = ` ${words.slice(0, n).join(" ")} `;
   const short = COMMON.has(words[0]) ? null : new RegExp(`^ ${words[0]} (?:stock|shares) `);
   const t = escape(ticker);
-  const symbol = new RegExp(`\\(${t}\\)|(?:NYSE|\\$)\\s*:?\\s*${t}\\b${/^[A-Z]{3,}$/.test(ticker) ? `|\\b${t}\\b` : ""}`);
+  const symbol = new RegExp(`\\(${t}\\)|(?:NYSE|N(?:ASDAQ|asdaq)(?:[A-Z]{2})?|\\$)\\s*:?\\s*${t}\\b${/^[A-Z]{3,}$/.test(ticker) ? `|\\b${t}\\b` : ""}`);
   return (title) => {
     const text = plain(title);
     // A one-word name must be capitalised: "Visa", not "visa".

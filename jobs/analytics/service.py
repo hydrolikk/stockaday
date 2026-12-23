@@ -168,6 +168,7 @@ class StockWork:
     cik: int | None = None
     last_close: float | None = None
     return_12m: float = math.nan
+    liquid: bool = False  # enough trading lately to be listed as another stock's peer
 
 
 def _per_stock(
@@ -181,13 +182,16 @@ def _per_stock(
     today: date,
     sigma_market: float,
     news_days: set[pd.Timestamp],
-) -> tuple[pd.Series, pd.Series, StockWork | None]:
+) -> tuple[pd.Series, pd.Series, pd.Series, StockWork | None]:
+    """Its returns, its total-return index, whether it was liquid on each session (§6.3), and
+    its cards (None for a delisted stock)."""
     close = pd.Series(g["close"].to_numpy(float), index=pd.DatetimeIndex(g["d"]))
     volume = pd.Series(g["volume"].to_numpy(float), index=close.index)
     tr = m.total_return_index(close, divs)
     r = m.simple_returns(m.on_calendar(tr, inp.calendar))
+    liquid = m.liquid(close, volume)
     if not sec.active:
-        return r, tr, None
+        return r, tr, liquid, None
     latest = inp.calendar[-1]
     metrics: dict[str, Any] = {}
     series: dict[str, Any] = {}
@@ -279,6 +283,7 @@ def _per_stock(
     return (
         r,
         tr,
+        liquid,
         StockWork(
             int(sec.id),
             str(sec.ticker),
@@ -290,6 +295,7 @@ def _per_stock(
             None if pd.isna(sec.cik) else int(float(str(sec.cik))),
             float(close.iloc[-1]) if len(close) else None,
             float(pt["return_12m"]) if pt.get("return_12m") is not None else math.nan,
+            bool(len(liquid) and liquid.iloc[-1]),
         ),
     )
 
@@ -339,7 +345,7 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
         sec = securities.loc[sid]
         cik = sec["cik"]
         events = by_cik.get(int(float(str(cik))), no_events) if not pd.isna(cik) else no_events
-        r, tr, w = _per_stock(
+        r, tr, liquid, w = _per_stock(
             inp,
             sec,
             g,
@@ -353,7 +359,9 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
         )
         indexes[sid] = tr
         if not (pd.isna(sec.sector) or sec.sector in NO_SECTOR):
-            returns_by_sector[str(sec.sector)][sid] = r
+            returns_by_sector[str(sec.sector)][sid] = r.where(
+                liquid.reindex(r.index, fill_value=False)
+            )
         if w is not None:
             work.append(w)
             active_returns[sid] = r
@@ -392,7 +400,7 @@ def run(conn: psycopg.Connection[Any], today: date) -> AnalyticsResult:
     breadth = tm.breadth(indexes, inp.calendar)
     result.breadth_sessions = len(breadth)
 
-    # 7. Correlations with every other active stock.
+    # 7. Correlations with every other active stock that trades enough.
     _correlations(work, active_returns, securities, inp.calendar, rm)
 
     # 6. Financial ratios, then their sector medians.
@@ -439,8 +447,9 @@ def _correlations(
     company = {
         int(str(sid)): int(float(str(c))) for sid, c in securities["cik"].items() if not pd.isna(c)
     }
-    raw = corr.peers(frame, company)
-    adjusted = corr.peers(corr.market_residuals(frame, rm), company)
+    candidates = {w.sid for w in work if w.liquid and w.sid in frame.columns}
+    raw = corr.peers(frame, company, candidates=candidates)
+    adjusted = corr.peers(corr.market_residuals(frame, rm), company, candidates=candidates)
     tickers = securities["ticker"].to_dict()
     start = day(frame.index[0]) if len(frame.index) else None
     end = day(frame.index[-1]) if len(frame.index) else None
@@ -458,7 +467,7 @@ def _correlations(
             "status": "ok",
             "start": start,
             "end": end,
-            "stocks": int(frame.shape[1]),
+            "stocks": len(candidates | {w.sid}),  # itself included
             "raw": {"most": rows(hi), "least": rows(lo)},
             "adjusted": {"most": rows(a_hi), "least": rows(a_lo)},
         }

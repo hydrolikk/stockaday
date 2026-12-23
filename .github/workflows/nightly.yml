@@ -18,7 +18,7 @@ permissions:
 jobs:
   nightly:
     runs-on: ubuntu-latest
-    timeout-minutes: 330 # news alone may use 120 minutes
+    timeout-minutes: 350 # news alone may use 150 minutes; GitHub stops a job at 360
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}

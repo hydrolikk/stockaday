@@ -71,6 +71,7 @@ class Company:
     name: str
     sector: str | None
     industry: str | None
+    exchange: str = "NYSE"
     market_cap: float | None = None
     pe_ttm: float | None = None
     beta: float | None = None
@@ -106,6 +107,7 @@ class Opposite:
     ticker: str
     name: str
     sector: str | None
+    exchange: str
     rho: float
     moves: list[Move] = field(default_factory=list)
 
@@ -225,7 +227,7 @@ def _moves(
 def _company(conn: psycopg.Connection[Any], dates: _Dates, sid: int, full: bool) -> Company | None:
     row = conn.execute(
         "SELECT s.ticker, s.name, s.sector, c.sic_description, s.cik, k.market_cap, k.pe_ttm,"
-        " a.metrics FROM securities s LEFT JOIN sec_companies c ON c.cik = s.cik"
+        " a.metrics, s.exchange FROM securities s LEFT JOIN sec_companies c ON c.cik = s.cik"
         " LEFT JOIN key_stats k ON k.security_id = s.security_id"
         " LEFT JOIN analytics_latest a ON a.security_id = s.security_id"
         " WHERE s.security_id = %s",
@@ -233,8 +235,8 @@ def _company(conn: psycopg.Connection[Any], dates: _Dates, sid: int, full: bool)
     ).fetchone()
     if row is None:
         return None
-    ticker, name, sector, industry, cik, cap, pe, metrics = row
-    c = Company(sid, ticker, name, sector, industry, _num(cap), _num(pe))
+    ticker, name, sector, industry, cik, cap, pe, metrics, exchange = row
+    c = Company(sid, ticker, name, sector, industry, exchange, _num(cap), _num(pe))
     m = metrics or {}
     vol = m.get("volatility") or {}
     if vol.get("status") == "ok":
@@ -352,11 +354,12 @@ def _peers(conn: psycopg.Connection[Any], dates: _Dates, c: Company) -> Focus:
             n += 1
     for sid, _t, rho, _obs in (raw.get("least") or [])[:OPPOSITES]:
         row = conn.execute(
-            "SELECT ticker, name, sector FROM securities WHERE security_id = %s", (sid,)
+            "SELECT ticker, name, sector, exchange FROM securities WHERE security_id = %s",
+            (sid,),
         ).fetchone()
         if row:
             mv = _moves(conn, dates, int(sid), row[2])
-            f.opposites.append(Opposite(row[0], row[1], row[2], float(rho), mv))
+            f.opposites.append(Opposite(row[0], row[1], row[2], row[3], float(rho), mv))
     return f
 
 
@@ -435,7 +438,7 @@ def _ratio(v: float | None, pct: bool) -> str:
 
 
 def _company_lines(c: Company, full: bool) -> list[str]:
-    head = f"{c.name} (NYSE: {c.ticker}), link /stock/{c.ticker}"
+    head = f"{c.name} ({c.exchange}: {c.ticker}), link /stock/{c.ticker}"
     lines = [
         head,
         f"Sector: {c.sector or 'unknown'}; SEC industry: {c.industry or 'unknown'}",
@@ -488,7 +491,7 @@ def render(w: Week) -> str:
     """The facts block of the prompt, as plain text."""
     lines = [f"Prices as of the close on {w.end.isoformat()}.", "", "S&P 500:"]
     lines += [f"- {m.label}: {_pct(m.market)}" for m in w.market]
-    lines += ["", "Sectors (equal-weighted indexes of our NYSE stocks), 3 months / 6 months:"]
+    lines += ["", "Sectors (equal-weighted indexes of our stocks), 3 months / 6 months:"]
     lines += [f"- {s}: {_pct(a)} / {_pct(b)}" for s, a, b in w.sectors] or ["- n/a"]
     lines += [
         "",
@@ -506,7 +509,7 @@ def render(w: Week) -> str:
             for o in f.opposites:
                 mv = {m.label: m.stock for m in o.moves}
                 lines.append(
-                    f"- {o.name} (NYSE: {o.ticker}, link /stock/{o.ticker}),"
+                    f"- {o.name} ({o.exchange}: {o.ticker}, link /stock/{o.ticker}),"
                     f" {o.sector or 'unknown'},"
                     f" correlation {o.rho:.2f}: 3 months {_pct(mv.get('3 months'))},"
                     f" 6 months {_pct(mv.get('6 months'))}"

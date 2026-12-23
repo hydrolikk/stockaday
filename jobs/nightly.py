@@ -6,9 +6,9 @@ else broke. The run exits 1 if any step failed, which fails the workflow and mak
 send its email. A summary of this run's job_runs rows (partial runs included) is printed and,
 on GitHub Actions, written to the workflow summary.
 
-`pick` runs right after `prices`, before the slow `news` step (up to two hours): tomorrow's
-row is then stored well before midnight UTC, and the news backfill, which serves featured
-stocks first, fetches the new pick's year of headlines the same night.
+`pick` runs right after `prices`, before the slow `news` step (up to two and a half hours):
+tomorrow's row is then stored well before midnight UTC, and the news backfill, which serves
+featured stocks first, fetches the new pick's year of headlines the same night.
 """
 
 from __future__ import annotations
@@ -28,11 +28,14 @@ import psycopg
 
 from jobs import db
 
-NEWS_MAX_MINUTES = 120
-INSIDERS_MAX_MINUTES = 20  # the first year of Form 4s takes a few nights (SPEC §6.8)
+NEWS_MAX_MINUTES = 150  # about 100 for every stock's latest headlines, the rest for backfill
+INSIDERS_MAX_MINUTES = 30  # the first year of Form 4s takes a few weeks (SPEC §6.8)
+# New listings added per night: a new exchange (3,200 Nasdaq companies) arrives over a few
+# nights, so that prices, SEC and news keep up within the workflow's time limit (SPEC §2.1).
+MAX_NEW_LISTINGS = 800
 
 STEPS: list[tuple[str, list[str]]] = [
-    ("universe", []),
+    ("universe", ["--max-new", str(MAX_NEW_LISTINGS)]),
     ("prices", ["nightly", "--no-health"]),  # health runs last, over everything
     ("pick", []),
     ("votes", []),  # scores the up-or-down votes and awards their XP

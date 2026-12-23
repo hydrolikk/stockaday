@@ -23,7 +23,7 @@ FALLBACK_STATUSES = frozenset({"foreign_filer", "multi_class", "missing"})
 REFRESH_AFTER_DAYS = 7  # fetch again after this, for stocks that need the fallback
 PROFILE_REFRESH_DAYS = 30  # every other stock, for its sector and industry
 USE_FOR_DAYS = 30  # an older answer is not used
-MAX_FETCHES = 400  # per run: fallback stocks first, then the rest over about a week
+MAX_FETCHES = 1000  # per run: fallback stocks first, then never-asked ones, then the oldest
 
 
 @dataclass(frozen=True)

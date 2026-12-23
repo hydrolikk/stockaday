@@ -300,3 +300,22 @@ def test_refetch_facts_marks_companies(conn: psycopg.Connection[Any]) -> None:
     sec = fake()
     result = run(conn, sec.client(), SecConfig(), TODAY + timedelta(days=1), now=NOW)
     assert result.facts_fetched == 4 and count(conn, pending) == 0
+
+
+def test_known_filings_are_not_written_again(conn: psycopg.Connection[Any]) -> None:
+    universe(conn)
+    sec = fake()
+    run(conn, sec.client(), SecConfig(), TODAY, now=NOW)
+
+    def versions() -> dict[str, str]:
+        return dict(conn.execute("SELECT accession_no, xmin::text FROM filings").fetchall())
+
+    before = versions()
+    acc = "0001628280-26-067403"
+    conn.execute("UPDATE filings SET title = 'old wording' WHERE accession_no = %s", (acc,))
+    conn.commit()
+    again = run(conn, sec.client(), SecConfig(), TODAY, now=NOW + timedelta(days=1))
+    assert again.new_filings == 0 and again.new_form4 == 0
+    after = versions()
+    assert {a for a in before if before[a] != after[a]} == {acc}  # only the changed one
+    assert count(conn, "SELECT title FROM filings WHERE accession_no = %s", acc) != "old wording"

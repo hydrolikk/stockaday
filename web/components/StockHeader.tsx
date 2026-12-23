@@ -25,7 +25,7 @@ export function StockHeader({ stock, stats, action, intro }: {
           </h1>
           <p className={styles.meta}>
             <span className={styles.ticker}>{stock.ticker}</span>
-            <span aria-hidden="true"> · </span>NYSE
+            <span aria-hidden="true"> · </span>{stock.exchange}
             {stock.sector && (<><span aria-hidden="true"> · </span>{stock.sector}</>)}
           </p>
           {action}

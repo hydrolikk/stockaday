@@ -12,7 +12,7 @@ export default async function NotFound() {
       <main className="container">
         <h1 className="page-title">Stock not found</h1>
         <p>
-          That ticker is not an NYSE common stock in our universe.
+          That ticker is not one of the NYSE and Nasdaq companies we follow.
           {premium && " Search by ticker or name:"}
         </p>
         {premium && <div style={{ margin: "16px 0 24px" }}><SearchBox label="Search for a stock" /></div>}

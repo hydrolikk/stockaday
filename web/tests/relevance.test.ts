@@ -72,6 +72,9 @@ describe("naming the company", () => {
     expect(names("Zoetis Inc. Class A Common Stock", "ZTS", "ZTS Q1 deep dive")).toBe(true);
     expect(names("C3.ai, Inc. Class A Common Stock", "AI", "The AI trade cools")).toBe(false);
     expect(names("C3.ai, Inc. Class A Common Stock", "AI", "Three things to know (NYSE:AI)")).toBe(true);
+    for (const how of ["(NASDAQ:AI)", "NasdaqGS: AI", "Nasdaq: AI"]) {
+      expect(names("C3.ai, Inc. - Class A Common Stock", "AI", `Three things to know ${how}`)).toBe(true);
+    }
   });
 
   it("not by a word many names share, nor by an ordinary word", () => {

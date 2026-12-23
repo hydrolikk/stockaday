@@ -27,7 +27,7 @@ Dev server: `npm run dev --prefix web` → http://localhost:3000 (reads the repo
 
 Jobs (each lands in the milestone that builds it; see SPEC §8):
 ```bash
-uv run --project jobs python -m jobs.universe
+uv run --project jobs python -m jobs.universe            # NYSE and Nasdaq listings; --max-new 800 as nightly does
 uv run --project jobs python -m jobs.prices backfill     # resumable
 uv run --project jobs python -m jobs.prices nightly
 uv run --project jobs python -m jobs.sec

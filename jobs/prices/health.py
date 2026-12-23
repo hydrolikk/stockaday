@@ -12,10 +12,11 @@ from jobs.prices.service import BENCHMARK
 
 COVERAGE_FAIL = 0.95
 COVERAGE_WARN = 0.99
-SANITY_FAIL_STOCKS = 20
+SANITY_FAIL_STOCKS = 20  # or 1% of the stocks, whichever is more
+SANITY_FAIL_SHARE = 0.01
 # The storage budget (SPEC §3.6). Neon's Launch plan bills storage instead of capping it, so
 # this is the size we choose to stay under, not a hard limit: the warning fires at 80%.
-DB_STORAGE_LIMIT_MB = 3000
+DB_STORAGE_LIMIT_MB = 6000
 DB_SIZE_WARN_BYTES = int(DB_STORAGE_LIMIT_MB * 0.8) * 1024 * 1024
 NEW_LISTING_GRACE_DAYS = 3
 
@@ -104,8 +105,9 @@ def check(conn: psycopg.Connection[Any]) -> Health:
         {"d": h.latest_session},
     ).fetchall()
     h.sanity = [f"{t} ({why})" for t, why in bad]
-    if len(bad) > SANITY_FAIL_STOCKS:
-        h.failures.append(f"{len(bad)} stocks fail sanity checks (limit {SANITY_FAIL_STOCKS})")
+    limit = max(SANITY_FAIL_STOCKS, int(h.expected * SANITY_FAIL_SHARE))
+    if len(bad) > limit:
+        h.failures.append(f"{len(bad)} stocks fail sanity checks (limit {limit})")
     elif bad:
         h.warnings.append(f"{len(bad)} stocks fail sanity checks")
 

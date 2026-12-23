@@ -410,3 +410,17 @@ def test_backfill_saves_progress_inside_a_window_and_resumes(
     assert sorted(h for _, h in stored(conn)) == sorted(a.headline for a in news)
     assert result.backfill_completed == 1
     assert status(conn)[0] == TODAY - timedelta(days=365)
+
+
+def test_stocks_a_short_night_left_out_come_first_in_the_next(
+    conn: psycopg.Connection[Any],
+) -> None:
+    seed(conn, ("AA", "BB", "CC"))
+    with conn.transaction():
+        conn.execute(
+            "INSERT INTO news_fetch_status (security_id, backfilled_from, fetched_through)"
+            " VALUES (1, '2025-12-01', '2026-12-13'), (2, '2025-12-01', '2026-12-11')"
+        )
+    p = FakeNewsProvider()
+    run(conn, p, NewsConfig(backfill=False), date(2026, 12, 14))
+    assert [c[0] for c in p.calls] == ["CC", "BB", "AA"]  # new, then waiting longest
