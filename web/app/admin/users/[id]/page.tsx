@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { isPaying, planLabel } from "@/lib/access";
+import { canBeStreamer, isPaying, planLabel } from "@/lib/access";
 import { formatDate } from "@/lib/format";
 import { displayName } from "@/lib/nickname";
+import { PLATFORM_LABEL, channelUrl } from "@/lib/streamRules";
+import { myStreams } from "@/lib/streams";
 import { protectedAccount, userDetail } from "@/lib/userAdmin";
 import { TITLE_MAX } from "@/lib/userAdminRules";
 import { getViewer } from "@/lib/viewer";
@@ -13,7 +15,7 @@ import { MAX_LEVEL, formatXp, levelFor, levelStart } from "@/lib/xp";
 import { setApproved, setPremiumOverride } from "../../actions";
 import { AdminForm } from "../AdminForm";
 import {
-  deleteAction, levelAction, renameAction, signOutAction, suspendAction, titleAction,
+  deleteAction, levelAction, renameAction, signOutAction, streamerAction, suspendAction, titleAction,
 } from "../actions";
 import styles from "../../admin.module.css";
 
@@ -34,6 +36,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
   const level = levelFor(d.xp);
   const name = displayName(d.nickname, d.playerNo);
   const id = a.userId;
+  const channels = await myStreams(id);
 
   const facts: [string, React.ReactNode][] = [
     ["Email", a.email],
@@ -44,6 +47,12 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
     ["Stripe customer", a.stripeCustomerId
       ? <a key="s" href={`https://dashboard.stripe.com/customers/${encodeURIComponent(a.stripeCustomerId)}`} target="_blank" rel="noreferrer">{a.stripeCustomerId}</a>
       : "—"],
+    ["Channels", channels.length ? channels.map((c, i) => (
+      <span key={c.platform}>
+        {i > 0 && " · "}
+        <a href={channelUrl(c)} target="_blank" rel="nofollow noopener noreferrer">{PLATFORM_LABEL[c.platform]}: {c.channel}</a>
+      </span>
+    )) : "—"],
     ["Joined", day(a.createdAt)],
     ["Last seen", day(a.lastSeenAt)],
     ["Level", `${level.level} · ${a.customTitle ?? level.name}`],
@@ -106,6 +115,24 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
               </AdminForm>
             )}
           </section>
+
+          {!isAdmin && (
+            <section className={`open-section ${styles.tool}`} data-testid="streamer-tool">
+              <h2 className="section-title">Streamer plan</h2>
+              <p>
+                {a.streamer ? "They have everything members have, without paying. It ends if they unlink their last channel."
+                  : isPaying(a) ? "They pay for a membership. Once it ends, you can switch them to Streamer if they have a linked channel."
+                  : channels.length ? "They linked a channel, which they proved is theirs by signing in to it. As a streamer they get everything members have, without paying."
+                  : "They have no linked channel yet. Once they link their Twitch or Kick channel on their account page, you can switch them here."}
+              </p>
+              {(a.streamer || canBeStreamer(a, channels.length, isAdmin)) && (
+                <AdminForm action={streamerAction} userId={id} testId="streamer-form">
+                  <input type="hidden" name="on" value={a.streamer ? "0" : "1"} />
+                  <button type="submit" className={styles.button}>{a.streamer ? "End the Streamer plan" : "Switch to Streamer"}</button>
+                </AdminForm>
+              )}
+            </section>
+          )}
 
           <section className={`open-section ${styles.tool}`}>
             <h2 className="section-title">Access</h2>

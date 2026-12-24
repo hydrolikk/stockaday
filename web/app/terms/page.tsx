@@ -69,6 +69,9 @@ export default function Terms() {
         <li>We may change the price. A new price applies only from your next billing period, and we
           will tell you by email before it does.</li>
         <li>If a payment fails, we may pause the membership until it is settled.</li>
+        <li>We may give an account with a linked Twitch or Kick channel the Streamer plan: the same
+          access, free. It is our choice who gets it, it ends if you unlink your last channel, and
+          we may end it at any time.</li>
       </ul>
 
       <h2>4. Acceptable use</h2>

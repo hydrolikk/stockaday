@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { accountsSql } from "@/lib/accountsDb";
+import { setStreamer } from "@/lib/streams";
 import { getViewer } from "@/lib/viewer";
 
 // Admin changes (SPEC §5.6). Every action checks the admin again: a server action is a public
@@ -55,5 +56,12 @@ export async function setPremiumOverride(form: FormData): Promise<void> {
   await accountsSql()`
     UPDATE app_users SET premium_override = ${form.get("value") === "true"}, updated_at = now()
     WHERE user_id = ${String(form.get("userId") ?? "")}`;
+  done();
+}
+
+/** The list's switch; the user's own page has one that also shows errors (users/actions.ts). */
+export async function toggleStreamer(form: FormData): Promise<void> {
+  await requireAdmin();
+  await setStreamer(String(form.get("userId") ?? ""), form.get("value") === "true");
   done();
 }

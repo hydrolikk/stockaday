@@ -1,8 +1,8 @@
 // Who may see what (SPEC §5.6). Pure, unit-tested.
 //
 // Free visitors (signed in or not) see the stock of the day: the home page and that stock's
-// page, plus the about and pricing pages. Members (a paying subscription, free access granted
-// by an admin, or an admin) see every stock, the search and the past picks.
+// page, plus the about and pricing pages. Members (a paying subscription, free access or the
+// Streamer plan given by an admin, or an admin) see every stock, the search and the past picks.
 
 export interface Account {
   userId: string;
@@ -10,6 +10,8 @@ export interface Account {
   name: string | null;
   approved: boolean;
   premiumOverride: boolean;
+  /** The Streamer plan: a member's access without paying, while a Twitch or Kick channel is linked. */
+  streamer: boolean;
   stripeCustomerId: string | null;
   subscriptionStatus: string | null;
   currentPeriodEnd: string | null;
@@ -56,13 +58,21 @@ export function isPaying(a: Pick<Account, "subscriptionStatus"> | null): boolean
   return !!a?.subscriptionStatus && PAYING_STATUSES.has(a.subscriptionStatus);
 }
 
-export function hasPremium(a: Pick<Account, "subscriptionStatus" | "premiumOverride"> | null, admin: boolean): boolean {
-  return admin || !!a?.premiumOverride || isPaying(a);
+type Plan = Pick<Account, "subscriptionStatus" | "premiumOverride" | "streamer">;
+
+export function hasPremium(a: Plan | null, admin: boolean): boolean {
+  return admin || !!a?.premiumOverride || !!a?.streamer || isPaying(a);
+}
+
+/** Whether an admin may switch the account to the Streamer plan: a linked channel, and not paying. */
+export function canBeStreamer(a: Pick<Account, "subscriptionStatus">, channels: number, admin: boolean): boolean {
+  return !admin && channels > 0 && !isPaying(a);
 }
 
 /** The plan as the account page and the admin dashboard name it. */
-export function planLabel(a: Pick<Account, "subscriptionStatus" | "premiumOverride"> | null, admin: boolean): string {
+export function planLabel(a: Plan | null, admin: boolean): string {
   if (admin) return "Admin";
+  if (a?.streamer && !isPaying(a)) return "Streamer";
   if (a?.premiumOverride) return "Member (free access)";
   switch (a?.subscriptionStatus) {
     case "active": return "Member";

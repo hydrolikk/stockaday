@@ -93,6 +93,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <NicknameForm nickname={player.nickname} fallback={player.fallback} />
           <Streaming
             links={streams} enabled={PLATFORMS.filter((p) => streamClient(p))} result={stream} name={player.name}
+            plan={planLabel(a, v.admin) === "Streamer"}
           />
           <section className="open-section" id="level" aria-labelledby="level-heading">
             <h2 id="level-heading" className="section-title">Your level</h2>

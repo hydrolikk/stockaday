@@ -56,7 +56,8 @@ export default function Privacy() {
           and the platform&rsquo;s ID for it. You link it by signing in to Twitch or Kick, which tells
           us only who you are there; we use that once to read the channel and then cancel the
           access, so we keep no password or token. The channel&rsquo;s icon then shows publicly
-          next to your leaderboard name and on your player page, linking to the channel. Unlinking
+          next to your leaderboard name and on your player page, linking to the channel. We may also
+          use it to give you the free Streamer plan, which lasts while a channel is linked. Unlinking
           it, from your account page, deletes it.</li>
         <li><strong>Watchlist:</strong> for members, the stocks you add to your watchlist, when you
           added them and which ones you compare. Only you see it, and it is deleted with your

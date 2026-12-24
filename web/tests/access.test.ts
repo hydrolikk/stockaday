@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { canViewStock, hasPremium, isAdmin, isAdminEmail, isPaying, maySubscribe, planLabel } from "@/lib/access";
+import { canBeStreamer, canViewStock, hasPremium, isAdmin, isAdminEmail, isPaying, maySubscribe, planLabel } from "@/lib/access";
 import { signValue, verifyValue } from "@/lib/auth";
 
-const acct = (o: { subscriptionStatus?: string | null; premiumOverride?: boolean; approved?: boolean } = {}) => ({
+const acct = (o: { subscriptionStatus?: string | null; premiumOverride?: boolean; streamer?: boolean; approved?: boolean } = {}) => ({
   subscriptionStatus: o.subscriptionStatus ?? null, premiumOverride: o.premiumOverride ?? false,
+  streamer: o.streamer ?? false,
   approved: o.approved ?? false,
 });
 
@@ -32,10 +33,11 @@ describe("access (SPEC §5.6)", () => {
     expect(isPaying(null)).toBe(false);
   });
 
-  it("premium: paying, free access, or admin", () => {
+  it("premium: paying, free access, streamer, or admin", () => {
     expect(hasPremium(null, false)).toBe(false);
     expect(hasPremium(null, true)).toBe(true);
     expect(hasPremium(acct({ premiumOverride: true }), false)).toBe(true);
+    expect(hasPremium(acct({ streamer: true }), false)).toBe(true);
     expect(hasPremium(acct({ subscriptionStatus: "active" }), false)).toBe(true);
     expect(hasPremium(acct({ subscriptionStatus: "canceled" }), false)).toBe(false);
   });
@@ -47,6 +49,18 @@ describe("access (SPEC §5.6)", () => {
     expect(planLabel(acct({ subscriptionStatus: "past_due" }), false)).toBe("Member (payment due)");
     expect(planLabel(acct({ subscriptionStatus: "canceled" }), false)).toBe("Free (subscription ended)");
     expect(planLabel(null, false)).toBe("Free");
+    expect(planLabel(acct({ streamer: true }), false)).toBe("Streamer");
+    expect(planLabel(acct({ streamer: true, subscriptionStatus: "canceled" }), false)).toBe("Streamer");
+    expect(planLabel(acct({ streamer: true, subscriptionStatus: "active" }), false)).toBe("Member");
+    expect(planLabel(acct({ streamer: true }), true)).toBe("Admin");
+  });
+
+  it("only a free account with a linked channel can become a streamer", () => {
+    expect(canBeStreamer(acct(), 1, false)).toBe(true);
+    expect(canBeStreamer(acct({ subscriptionStatus: "canceled" }), 2, false)).toBe(true);
+    expect(canBeStreamer(acct(), 0, false)).toBe(false);
+    expect(canBeStreamer(acct({ subscriptionStatus: "active" }), 1, false)).toBe(false);
+    expect(canBeStreamer(acct(), 1, true)).toBe(false);
   });
 
   it("free visitors see only today's pick", () => {
