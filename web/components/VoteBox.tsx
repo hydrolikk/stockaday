@@ -9,6 +9,7 @@ import {
 } from "@/lib/voteDates";
 import type { Direction, HorizonVote, VoteState } from "@/lib/votes";
 import { XP } from "@/lib/xp";
+import { CallMark } from "./CallMark";
 import { LevelLine } from "./Level";
 import { LevelUp } from "./LevelUp";
 import { PageLink } from "./PageLink";
@@ -28,7 +29,6 @@ function reducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-const arrow = (d: Direction) => (d === "up" ? "▲" : "▼");
 const word = (d: Direction) => (d === "up" ? "Up" : "Down");
 
 /** The clock for the countdown: the server's reading first (so the page hydrates as rendered). */
@@ -54,9 +54,9 @@ function CrowdBar({ vote }: { vote: HorizonVote }) {
       aria-label={`The crowd: ${split.up}% say up, ${split.down}% say down, ${votes}. You said ${vote.myVote}.`}
     >
       <div className={styles.crowdLabels} aria-hidden="true">
-        <span><i className={styles.upMark}>▲</i> {split.up}% Up</span>
+        <span>{split.up}% Up</span>
         <span className={styles.muted}>{votes}</span>
-        <span>{split.down}% Down <i className={styles.downMark}>▼</i></span>
+        <span>{split.down}% Down</span>
       </div>
       <div className={styles.bar} style={{ "--up": `${split.up}%` } as CSSProperties} aria-hidden="true">
         {split.up > 0 && <span className={styles.barUp} />}
@@ -179,7 +179,7 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced, title
                     <div>
                       <h3 className={styles.horizon}>{label}</h3>
                       <p className={styles.call}>
-                        <span className={`${styles.badge} ${styles[v.myVote]}`} aria-hidden="true">{arrow(v.myVote)}</span>
+                        <span className={`${styles.badge} ${styles[v.myVote]}`}><CallMark direction={v.myVote} size={15} /></span>
                         <span>
                           You said{" "}
                           <strong className={v.myVote === "up" ? styles.upMark : styles.downMark}>{word(v.myVote)}</strong>
@@ -222,7 +222,7 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced, title
                           key={d} type="button" disabled={pending || ended} onClick={() => vote(v.horizon, d)}
                           className={`${styles.vote} ${styles[d]} ${picked ? styles.picked : ""}`}
                         >
-                          <span aria-hidden="true">{arrow(d)}</span> {word(d)}
+                          <CallMark direction={d} size={22} /> {word(d)}
                         </button>
                       );
                     })}

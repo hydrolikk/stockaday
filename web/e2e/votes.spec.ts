@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { login, signInAs, withTodayPickLock } from "./helpers";
 
 // Votes and the leaderboard (SPEC §5.11), on the fake players in seed.sql.
@@ -76,6 +76,19 @@ test.describe("votes and leaderboard", () => {
         expect(b.y).toBeGreaterThan(a.y + a.height - 1);
       }
       expect((await week.getByRole("button", { name: "Up" }).boundingBox())!.height).toBeGreaterThanOrEqual(56);
+      // Up and Down are drawn with the logo's candles, climbing or falling; no arrow characters.
+      const heights = (mark: Locator) => mark.evaluate((svg) =>
+        [...svg.querySelectorAll("g g")].map((g) => g.getBoundingClientRect())
+          .sort((p, q) => p.left - q.left).map((r) => Math.round(r.height)));
+      const climbs = async (mark: Locator) => {
+        const [first, second, third, ...rest] = await heights(mark);
+        expect(rest).toHaveLength(0);
+        expect(Math.sign(second - first)).toBe(Math.sign(third - second));
+        return third > first;
+      };
+      expect(await climbs(week.getByRole("button", { name: "Up", exact: true }).locator("svg"))).toBe(true);
+      expect(await climbs(week.getByRole("button", { name: "Down", exact: true }).locator("svg"))).toBe(false);
+      await expect(box).not.toContainText(/[▲▼]/);
       await box.scrollIntoViewIfNeeded();
       await box.screenshot({ path: `e2e/screenshots/vote-open-${info.project.name}.png` });
 
@@ -93,6 +106,10 @@ test.describe("votes and leaderboard", () => {
       const barHalf = (panel: typeof week, half: "first" | "last") =>
         panel.locator("[style*='--up'] > span")[half]().evaluate((el) => getComputedStyle(el).backgroundColor);
       expect(await written(week)).toBe(await barHalf(week, "first"));
+      // Beside it, the same candles in a solid circle of that colour.
+      const circle = (panel: typeof week) => panel.locator("span:has(> svg[data-call])");
+      await expect(circle(week)).toHaveCSS("background-color", await written(week));
+      expect(await climbs(circle(week).locator("svg"))).toBe(true);
       await expect(week.getByText("You", { exact: true })).toHaveCount(0);
       await expect(week.getByTestId("vote-earned-7")).toHaveText("+10 XP");
       // What being right adds is just under the XP earned; the dates and their reason are gone.
@@ -110,7 +127,7 @@ test.describe("votes and leaderboard", () => {
         "aria-label", /^The crowd: \d+% say up, \d+% say down, \d+ votes?\. You said up\.$/);
       await expect(line).toContainText("40 XP to level 2");
       await expect(line.getByTestId("level-line-streak")).toHaveText("1-day streak");
-      await expect(split).toContainText(/▲ \d+% Up.*\d+ votes?.*\d+% Down ▼/);
+      await expect(split).toHaveText(/^\d+% Up\d+ votes?\d+% Down$/);
       await expect(long).toHaveAttribute("data-state", "open");
       await expect(box).toHaveAttribute("data-state", "open");
       await page.waitForTimeout(1100); // the bar settles
@@ -121,6 +138,8 @@ test.describe("votes and leaderboard", () => {
       await expect(long).toHaveAttribute("data-state", "voted");
       await expect(long).toContainText("You said Down");
       expect(await written(long)).toBe(await barHalf(long, "last"));
+      await expect(circle(long)).toHaveCSS("background-color", await written(long));
+      expect(await climbs(circle(long).locator("svg"))).toBe(false);
       expect(await written(long)).not.toBe(await written(week));
       await expect(page.getByTestId("vote-split-90")).toHaveAttribute("aria-label", /You said down\.$/);
       await expect(box).toHaveAttribute("data-state", "voted");
