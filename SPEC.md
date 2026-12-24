@@ -1405,7 +1405,7 @@ The table gives each item's main tags. `jobs/financials/concepts.py` is the auth
   - Days: `45 days`.
   - Money: compact (`$312.4B`).
 - **Help:** each ratio name has a tooltip with its formula and links to `/about#ratios`.
-- **DuPont card:** per year, the three factors and ROE, as a small chart.
+- **DuPont card:** per year, the three factors and ROE, as four small bar charts. A value stands across the zero line from its bar: under a bar that goes up, above one that goes down, so it never meets the bar or the year, and the years are at the bottom, under both. When a chart's values are too wide for their columns (from −100% on, with four years on a phone), they are written as in the phone's ratio table: at most four digits, with the unit beside the title.
 - **Leverage card:** "Actual ROE" and "Estimated ROE without debt" as paired bars per year, with one sentence on the latest year and the assumptions under the chart.
 - **"Show the numbers":** an expandable statement table with each concept for each period. Each value links to its filing on sec.gov and names its XBRL tag, so anyone can check a ratio against the 10-K.
 - **Phones (≤ 760 px):** every column fits, in both tables, from 320 px up. Headings are short ("Latest · Sep 2026", "FY25 · Dec 2025", "Sector median"), the unit (%, $ or days) stands once beside the ratio's name instead of in every cell, multiples lose their "×", and values keep at most four digits (−1717, 13.7, 42K). The sector's name is in the line that explains the dots. If there is still not enough room (enlarged text, or four-digit losses in every period), the table scrolls sideways with the name column and group titles fixed, from the most recent columns on.

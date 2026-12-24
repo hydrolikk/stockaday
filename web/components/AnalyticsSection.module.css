@@ -59,6 +59,7 @@
 
 .small { margin: 0; min-width: 0; }
 .small figcaption { font-size: 0.78rem; color: var(--text-secondary); }
+.small figcaption span { color: var(--text-muted); }
 
 @media (max-width: 760px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
