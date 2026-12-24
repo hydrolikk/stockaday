@@ -29,7 +29,8 @@ export function Streaming({ links, enabled, result, name, plan }: {
       {plan && (
         <p className={styles.hint} data-testid="streamer-plan">
           You are on the <strong>Streamer</strong> plan: everything members have, free. It ends if you
-          unlink {links.length > 1 ? "both channels" : "your channel"}.
+          unlink {links.length > 1 ? "both channels" : "your channel"}, and your stream pictures are
+          deleted.
         </p>
       )}
       {flash && <p className={styles.saved} role="status" data-testid="stream-flash">{flash}</p>}

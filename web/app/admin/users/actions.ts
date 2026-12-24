@@ -8,6 +8,8 @@ import {
   unsuspend, userDetail,
 } from "@/lib/userAdmin";
 import { checkReason, checkTitle } from "@/lib/userAdminRules";
+import { isSide } from "@/lib/pictureRules";
+import { removePicture } from "@/lib/streamPictures";
 import { setStreamer } from "@/lib/streams";
 import { setNickname } from "@/lib/votes";
 import { getViewer } from "@/lib/viewer";
@@ -78,6 +80,15 @@ export async function streamerAction(_p: AdminReply, form: FormData): Promise<Ad
   const on = form.get("on") === "1";
   const err = await setStreamer(t.d.account.userId, on);
   return err ? fail(err) : done(t.d.account.userId, on ? "Switched to Streamer." : "The Streamer plan is off.");
+}
+
+export async function removePictureAction(_p: AdminReply, form: FormData): Promise<AdminReply> {
+  const t = await target(form);
+  if ("error" in t) return t.error!;
+  const side = form.get("side");
+  if (!isSide(side)) return fail("No such picture.");
+  await removePicture(t.d.account.userId, side);
+  return done(t.d.account.userId, `The ${side} picture is removed.`);
 }
 
 export async function suspendAction(_p: AdminReply, form: FormData): Promise<AdminReply> {

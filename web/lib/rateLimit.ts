@@ -29,6 +29,9 @@ export const boardLimit = (): Limit => ({ scope: "board", max: envInt("RATE_LIMI
 /** Watchlist changes (add, remove, compare): per IP and minute. */
 export const watchLimit = (): Limit => ({ scope: "watch", max: envInt("RATE_LIMIT_WATCH", 60), windowSec: 60 });
 
+/** A streamer's picture changes: per IP and minute. */
+export const pictureLimit = (): Limit => ({ scope: "picture", max: 20, windowSec: 60 });
+
 const LOOPBACK = /^(127\.|::1$|::ffff:127\.)/;
 
 export interface Verdict { ok: boolean; retryAfter: number }

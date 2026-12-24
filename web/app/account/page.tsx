@@ -17,6 +17,7 @@ import { emailVerifiedNow, fakeAuth } from "@/lib/session";
 import { billingConfigured } from "@/lib/stripe";
 import { myStreams, streamClient } from "@/lib/streams";
 import { PLATFORMS } from "@/lib/streamRules";
+import { picturesOf } from "@/lib/streamPictures";
 import { getViewer, signupsOpen } from "@/lib/viewer";
 import { playerName, playerStreaks, playerXp } from "@/lib/votes";
 import { openBillingPortal, startCheckout } from "./actions";
@@ -25,6 +26,7 @@ import { NicknameForm } from "./NicknameForm";
 import { PrivateBoards } from "./PrivateBoards";
 import { SignOutButton } from "./SignOutButton";
 import { Streaming } from "./Streaming";
+import { StreamPictures } from "./StreamPictures";
 import { VerifyEmail } from "./VerifyEmail";
 
 export const dynamic = "force-dynamic";
@@ -40,9 +42,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const canSubscribe = !v.premium && billingConfigured() && maySubscribe(a, await signupsOpen(), v.admin)
     && (verified || v.admin);
   const achievements = await achievementsFor(a.userId, todayUtc()); // first: it may award XP
-  const [player, xp, streaks, boards, origin, streams] = await Promise.all([
+  const [player, xp, streaks, boards, origin, streams, pictures] = await Promise.all([
     playerName(a.userId), playerXp(a.userId), playerStreaks(a.userId, todayUtc()), myBoards(a.userId),
-    requestOrigin(), myStreams(a.userId),
+    requestOrigin(), myStreams(a.userId), a.streamer ? picturesOf(a.userId) : null,
   ]);
   const earned = achievements.filter((x) => x.earned);
   const renews = isPaying(a) && a.currentPeriodEnd ? formatDate(a.currentPeriodEnd.slice(0, 10)) : null;
@@ -95,6 +97,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             links={streams} enabled={PLATFORMS.filter((p) => streamClient(p))} result={stream} name={player.name}
             plan={planLabel(a, v.admin) === "Streamer"}
           />
+          {pictures && <StreamPictures pictures={pictures} shown={a.showPictures} />}
           <section className="open-section" id="level" aria-labelledby="level-heading">
             <h2 id="level-heading" className="section-title">Your level</h2>
             <LevelCard xp={xp} streaks={streaks} rulesHref="/leaderboard?h=xp#levels" title={player.title} />

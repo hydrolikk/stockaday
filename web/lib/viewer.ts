@@ -21,6 +21,7 @@ const OPEN: Viewer = { accounts: false, user: null, account: null, admin: false,
 type Row = {
   user_id: string; email: string; name: string | null; approved: boolean; premium_override: boolean;
   streamer?: boolean; // absent until migration 0034 has run
+  show_pictures?: boolean; // absent until migration 0035 has run
   stripe_customer_id: string | null; subscription_status: string | null;
   current_period_end: Date | null; created_at: Date; last_seen_at: Date;
   custom_title: string | null; suspended_at: Date | null; suspended_reason: string | null;
@@ -30,7 +31,8 @@ type Row = {
 export function toAccount(r: Row): Account {
   return {
     userId: r.user_id, email: r.email, name: r.name, approved: r.approved,
-    premiumOverride: r.premium_override, streamer: r.streamer ?? false, stripeCustomerId: r.stripe_customer_id,
+    premiumOverride: r.premium_override, streamer: r.streamer ?? false,
+    showPictures: r.show_pictures ?? true, stripeCustomerId: r.stripe_customer_id,
     subscriptionStatus: r.subscription_status,
     currentPeriodEnd: r.current_period_end?.toISOString() ?? null,
     createdAt: r.created_at.toISOString(), lastSeenAt: r.last_seen_at.toISOString(),

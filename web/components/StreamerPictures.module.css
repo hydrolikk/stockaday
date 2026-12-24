@@ -1,0 +1,20 @@
+/* A streamer's pictures, on each side of the 1048px of content (StreamerPictures.tsx). Fixed, so
+   they stay in view while the page scrolls; the top leaves room for the header. Above the header's
+   layer, so the loading placeholder and the section menu's full-width background never cover them.
+   lib/pictureRules.ts works out the same space for the account page. */
+.slot {
+  display: none; position: fixed; z-index: 21; top: 124px; bottom: 16px; margin: 0; max-width: 480px;
+  container-type: size;
+}
+.left { composes: slot; left: 16px; right: calc(50% + 548px); margin-left: auto; }
+.right { composes: slot; left: calc(50% + 548px); right: 16px; }
+.box { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+/* As large as the space allows, in the picture's own shape: never cropped, never stretched. The
+   caption takes the last 22px. */
+.picture { display: block; flex: none; width: min(100cqw, (100cqh - 22px) * var(--shape)); height: auto; }
+.by {
+  flex: none; box-sizing: border-box; height: 22px; max-width: 100%; padding-top: 6px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; line-height: 16px; color: var(--text-secondary);
+}
+@media (min-width: 1440px) { .slot { display: block; } }
+@media print { .slot { display: none; } }

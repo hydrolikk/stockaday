@@ -109,7 +109,7 @@ test.describe("streamer plan", () => {
     await expect(them.getByTestId("already-member")).toContainText("free with the Streamer plan");
     await them.goto("/account");
     await expect(them.getByTestId("plan")).toHaveText("Streamer");
-    await expect(them.getByTestId("streamer-plan")).toContainText("It ends if you unlink your channel.");
+    await expect(them.getByTestId("streamer-plan")).toContainText("It ends if you unlink your channel, and your stream pictures are deleted.");
     await them.screenshot({ path: `e2e/screenshots/streamer-account-${info.project.name}.png`, fullPage: true });
 
     // With two channels, the plan lasts until the last one goes.

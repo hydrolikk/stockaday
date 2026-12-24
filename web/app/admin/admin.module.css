@@ -58,3 +58,5 @@
 .tools > .dangerZone { border-top-color: var(--loss); }
 .dangerButton { composes: button; border-color: var(--loss); color: var(--loss); }
 .suspended { composes: badge; border-color: var(--loss); color: var(--loss); font-weight: 700; }
+.streamPicture { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.streamPicture img { display: block; width: 60px; height: 120px; object-fit: contain; border: 1px solid var(--border); border-radius: 6px; }

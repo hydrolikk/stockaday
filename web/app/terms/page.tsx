@@ -72,6 +72,11 @@ export default function Terms() {
         <li>We may give an account with a linked Twitch or Kick channel the Streamer plan: the same
           access, free. It is our choice who gets it, it ends if you unlink your last channel, and
           we may end it at any time.</li>
+        <li>Streamers may show pictures of their choice on the sides of their own screen. They are
+          responsible for them: use only pictures you have the right to use, nothing illegal,
+          hateful or misleading, and follow the rules of your streaming platform and the law on
+          sponsored content. Sponsors you show are yours: we don&rsquo;t endorse them. We may remove
+          a picture that breaks these terms.</li>
       </ul>
 
       <h2>4. Acceptable use</h2>

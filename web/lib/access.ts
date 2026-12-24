@@ -12,6 +12,8 @@ export interface Account {
   premiumOverride: boolean;
   /** The Streamer plan: a member's access without paying, while a Twitch or Kick channel is linked. */
   streamer: boolean;
+  /** A streamer's switch for the pictures on the sides of their pages. */
+  showPictures: boolean;
   stripeCustomerId: string | null;
   subscriptionStatus: string | null;
   currentPeriodEnd: string | null;
