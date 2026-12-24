@@ -3,8 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import copy from "@/lib/ratio-definitions.json";
 import {
-  type Cell, RATIO_GROUPS, RATIO_IDS, STATEMENT_ITEMS, cellText, filingUrl, formatItem, formatRatioValue, noteText,
-  periodLabel, ratioDef, ratioUnit, sectorStanding, shortPeriodLabel, shortRatioValue, sourceText, shownGroups,
+  type Cell, RATIO_GROUPS, RATIO_IDS, STATEMENT_ITEMS, cellText, filingUrl, fitValues, formatItem, formatRatioValue, noteText,
+  periodLabel, ratioDef, ratioUnit, sectorStanding, shortPeriodLabel, shortRatioValue, sourceText, splitAtZero, shownGroups,
 } from "@/lib/ratios";
 
 // The file the Python job reads (jobs/financials/ratios.py checks its ids against it).
@@ -46,6 +46,30 @@ describe("formats", () => {
     [14326e6, "revenue", "$14.3B"], [-1133e6, "net_income", "−$1.1B"], [3e6, "debt", "$3.0M"],
     [4.4249e12, "total_assets", "$4.4T"], [950, "cash", "$950"], [4301.9e6, "shares", "4.30B"],
   ] as const)("item %s %s", (v, item, want) => expect(formatItem(v, item)).toBe(want));
+});
+
+describe("small bar charts", () => {
+  it("write values in full where they fit, else with four digits and the unit beside the title", () => {
+    const phone = 38.25; // a column with four years on a 360 px phone
+    expect(fitValues([-0.618, -0.6, null, 0.124], "pct", phone)).toEqual({ texts: ["−61.8%", "−60.0%", "n/a", "12.4%"], unit: null });
+    expect(fitValues([-12.348, -0.412, 1.008, null], "pct", phone)).toEqual({ texts: ["−1235", "−41.2", "101", "n/a"], unit: "%" });
+    expect(fitValues([-12.348, -0.412], "pct", 128)).toEqual({ texts: ["−1234.8%", "−41.2%"], unit: null });
+    expect(fitValues([3615.03, 1.18], "times", phone)).toEqual({ texts: ["3615", "1.18"], unit: null });
+  });
+
+  it("keep room for the values across the zero line from the bars", () => {
+    // Profits only: the line stands 13 above the bottom, for the values under it.
+    expect(splitAtZero([1, 2], 82, 13)).toEqual({ above: 69, scale: 34.5, naBelow: true });
+    // Losses only: the values are above the line, and so is "n/a".
+    expect(splitAtZero([-1, -3, null], 82, 13)).toEqual({ above: 13, scale: 23, naBelow: false });
+    // Both, one side tiny: it still has room for the text, and the bars reach the end of the other.
+    expect(splitAtZero([-12, 0.1], 82, 13)).toEqual({ above: 13, scale: 5.75, naBelow: true });
+    expect(splitAtZero([12, -0.1], 82, 13)).toEqual({ above: 69, scale: 5.75, naBelow: true });
+    // Both sides taller than a line of text: nothing is lost.
+    expect(splitAtZero([1, -1], 82, 13)).toEqual({ above: 41, scale: 41, naBelow: true });
+    // Nothing to draw.
+    expect(splitAtZero([null, 0], 82, 13)).toEqual({ above: 69, scale: 0, naBelow: true });
+  });
 });
 
 describe("cells and labels", () => {

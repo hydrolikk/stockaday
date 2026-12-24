@@ -1,5 +1,5 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
-import { NO_SECTION_MENU, login } from "./helpers";
+import { NO_SECTION_MENU, login, withDb } from "./helpers";
 
 /** Fails at the first width where a table hides something at its side. */
 async function fitAt(page: Page, tables: Locator[], widths: number[]) {
@@ -145,6 +145,92 @@ test.describe("M9: financial ratios", () => {
 
     await page.goto("/stock/FRGN");
     await expect(page.getByTestId("ratios-na")).toContainText("foreign filers report under IFRS");
+  });
+
+  test("DuPont: a value stands across the line from its bar and touches nothing, also with losses", async ({ page }, info) => {
+    // Its own stock per project, as the made-up years below replace its real ones for a moment.
+    const phone = info.project.name === "phone";
+    const ticker = phone ? "BRK.B" : "BRK.A";
+    type Year = [margin: number | null, turnover: number | null, leverage: number | null, roe: number | null];
+    const cell = (v: number | null) => (v == null ? [null, "nm", "negative_equity"] : [v, "ok", null]);
+    const show = (db: Parameters<Parameters<typeof withDb>[0]>[0], years: Year[]) => {
+      const rows = years.map((y, i) => [`${2026 - years.length + i}-12-31`, 2026 - years.length + i, ...y.map(cell)]);
+      return db`UPDATE analytics_latest SET series = jsonb_set(series, '{ratios,dupont}', ${db.json(rows)})
+                WHERE security_id = (SELECT security_id FROM securities WHERE ticker = ${ticker})`;
+    };
+    /** Per chart: each year's value, whether it is under the line, where its bar goes; and what touches. */
+    const read = () => page.getByTestId("card-dupont").evaluate((card) => [...card.querySelectorAll("svg")].map((svg) => {
+      const line = svg.querySelector("line")!.getBoundingClientRect().top;
+      const box = (el: Element) => el.getBoundingClientRect();
+      // The ink of a line of text is a little less tall than its box.
+      const texts = [...svg.querySelectorAll("text")].map((t) => {
+        const b = box(t);
+        return { text: t.textContent!, left: b.left, right: b.right, top: b.top + 3, bottom: b.bottom - 3 };
+      });
+      const bars = [...svg.querySelectorAll("path")].map((p) => ({ text: "a bar", ...box(p).toJSON() as DOMRect }))
+        .filter((b) => b.height > 0);
+      const all = [...texts, ...bars];
+      const edge = box(svg);
+      return {
+        values: [...svg.querySelectorAll("g")].map((g) => {
+          const value = box(g.querySelector("text")!);
+          const bar = g.querySelector("path");
+          return [g.querySelector("text")!.textContent, (value.top + value.bottom) / 2 > line ? "under" : "above",
+            !bar || box(bar).height === 0 ? "none" : box(bar).bottom > line + 1 ? "down" : "up"];
+        }),
+        yearsLowest: [...svg.querySelectorAll("g")].every((g) =>
+          [...g.children].every((c) => c === g.lastElementChild || box(c).bottom < box(g.lastElementChild!).bottom)),
+        touching: all.flatMap((a, i) => all.slice(i + 1).flatMap((b) =>
+          a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ? [`${a.text} and ${b.text}`] : [])),
+        outside: texts.filter((t) => t.left < edge.left - 1 || t.right > edge.right + 1 || t.top < edge.top - 1).map((t) => t.text),
+      };
+    }));
+    const clean = async (what: string) => {
+      for (const width of phone ? [412, 344, 360] : [800, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect.poll(async () => (await read()).map((c) => [c.touching, c.outside, c.yearsLowest]), `${what} at ${width} px`)
+          .toEqual(Array(4).fill([[], [], true]));
+      }
+    };
+    await withDb(async (db) => {
+      const [before] = await db<{ dupont: Year[] }[]>`
+        SELECT series->'ratios'->'dupont' AS dupont FROM analytics_latest
+        WHERE security_id = (SELECT security_id FROM securities WHERE ticker = ${ticker})`;
+      try {
+        // Two loss years: the margin and the return go down from the line, their values above it.
+        await show(db, [[-0.618, 0.29, 1.18, -0.212], [-0.6, 0.45, 1.26, -0.344]]);
+        await login(page, `/stock/${ticker}`);
+        await page.evaluate(() => document.fonts.ready);
+        await page.getByTestId("card-dupont").scrollIntoViewIfNeeded();
+        await clean("two loss years");
+        const [margin, turnover, , roe] = await read();
+        expect(margin.values).toEqual([["−61.8%", "above", "down"], ["−60.0%", "above", "down"]]);
+        expect(turnover.values).toEqual([["0.29×", "under", "up"], ["0.45×", "under", "up"]]);
+        expect(roe.values).toEqual([["−21.2%", "above", "down"], ["−34.4%", "above", "down"]]);
+        await page.getByTestId("card-dupont").screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/dupont-losses-${info.project.name}.png` });
+
+        // Four years, losses then a profit, very large values, and a year without a return on equity.
+        await show(db, [[-12.348, 0.03, 1.45, -0.412], [-14.872, 0.02, 3615.03, null], [-3.151, 0.21, 2.4, -1.153], [0.124, 0.35, 2.2, 0.082]]);
+        await page.reload();
+        await page.getByTestId("card-dupont").scrollIntoViewIfNeeded();
+        await clean("four years, large values");
+        await page.setViewportSize({ width: phone ? 360 : 1280, height: 900 });
+        const title = page.getByTestId("dupont-margin").locator("figcaption");
+        await expect(title).toHaveText(phone ? "Net margin\u00a0%" : "Net margin");
+        const charts = await read();
+        expect(charts[0].values).toEqual(phone
+          ? [["−1235", "above", "down"], ["−1487", "above", "down"], ["−315", "above", "down"], ["12.4", "under", expect.any(String)]]
+          : [["−1234.8%", "above", "down"], ["−1487.2%", "above", "down"], ["−315.1%", "above", "down"], ["12.4%", "under", expect.any(String)]]);
+        expect(charts[3].values[1]).toEqual(["n/a", "under", "none"]);
+        // Screen readers get the values in full.
+        await expect(page.getByTestId("dupont-margin").getByRole("img")).toHaveAttribute("aria-label",
+          "Net margin: FY2022 −1234.8%, FY2023 −1487.2%, FY2024 −315.1%, FY2025 12.4%");
+        await page.getByTestId("card-dupont").screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/dupont-large-${info.project.name}.png` });
+      } finally {
+        await db`UPDATE analytics_latest SET series = jsonb_set(series, '{ratios,dupont}', ${db.json(before.dupont)})
+                 WHERE security_id = (SELECT security_id FROM securities WHERE ticker = ${ticker})`;
+      }
+    });
   });
 
   test("the methodology page explains the ratios", async ({ page }, info) => {

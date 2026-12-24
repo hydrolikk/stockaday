@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { linear, nearestIndex, niceTicks } from "@/lib/analytics";
 import { formatDate, formatPercent } from "@/lib/format";
-import { type Cell, type RatioFormat, formatRatioValue } from "@/lib/ratios";
+import { type Cell, type RatioFormat, fitValues, formatRatioValue, splitAtZero } from "@/lib/ratios";
 import styles from "./AnalyticsSection.module.css";
 
 const FONT = 11;
@@ -363,34 +363,35 @@ export function TrendChart({ points, ticker }: {
 
 type YearValue = [string, number | null]; // label, value (null: n/a or n/m)
 
-/** One small bar chart per DuPont factor: bars per fiscal year, values written on the bars. */
+/** One small bar chart per DuPont factor: a bar per fiscal year, its value across the zero line from it
+    (under a bar that goes up, above one that goes down), and the years under them all. */
 export function SmallBars({ title, values, format, testId }: {
   title: string; values: YearValue[]; format: RatioFormat; testId?: string;
 }) {
   const { ref, width } = useWidth();
   const height = 104;
-  const m = { top: 16, right: 2, bottom: 18, left: 2 };
-  const nums = values.map(([, v]) => v).filter((v): v is number => v != null);
-  const lo = Math.min(0, ...nums);
-  const hi = Math.max(0, ...nums);
-  const y = linear(lo, hi === lo ? lo + 1 : hi, height - m.bottom, m.top);
+  const m = { top: 4, right: 2, bottom: 18, left: 2 };
+  const nums = values.map(([, v]) => v);
+  const { above, scale, naBelow } = splitAtZero(nums, height - m.top - m.bottom, 13);
+  const zero = m.top + above;
   const band = (width - m.left - m.right) / Math.max(1, values.length);
   const barW = Math.max(8, Math.min(28, band * 0.6));
   const cx = (i: number) => m.left + band * (i + 0.5);
+  const { texts, unit } = fitValues(nums, format, width > 0 ? band : Infinity);
   return (
     <figure className={styles.small} data-testid={testId}>
-      <figcaption>{title}</figcaption>
+      <figcaption>{title}{unit && <span>{`\u00a0${unit}`}</span>}</figcaption>
       <div ref={ref} className={styles.chartBox}>
         {width > 0 ? (
           <svg width={width} height={height} role="img"
             aria-label={`${title}: ${values.map(([l, v]) => `${l} ${v == null ? "n/a" : formatRatioValue(v, format)}`).join(", ")}`}>
-            <line x1={m.left} x2={width - m.right} y1={y(0)} y2={y(0)} stroke="var(--text-muted)" strokeWidth={1} />
+            <line x1={m.left} x2={width - m.right} y1={zero} y2={zero} stroke="var(--text-muted)" strokeWidth={1} />
             {values.map(([label, v], i) => (
               <g key={label}>
-                {v != null && <path d={barPath(cx(i) - barW / 2, barW, y(0), y(v))} fill="var(--series-1)" />}
-                <text x={cx(i)} y={v == null ? y(0) - 4 : v >= 0 ? y(v) - 4 : y(v) + 11} textAnchor="middle"
+                {v != null && <path d={barPath(cx(i) - barW / 2, barW, zero, zero - v * scale)} fill="var(--series-1)" />}
+                <text x={cx(i)} y={(v == null ? naBelow : v >= 0) ? zero + 11 : zero - 4} textAnchor="middle"
                   fontSize={10} fill="var(--text-secondary)" className="num">
-                  {v == null ? "n/a" : formatRatioValue(v, format)}
+                  {texts[i]}
                 </text>
                 <text x={cx(i)} y={height - 4} textAnchor="middle" fontSize={10} fill="var(--text-muted)">{label}</text>
               </g>

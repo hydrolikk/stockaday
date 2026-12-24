@@ -135,13 +135,14 @@ export function formatRatioValue(v: Num | undefined, format: RatioFormat): strin
   }
 }
 
+const UNIT: Record<RatioFormat, string | null> = { pct: "%", times: null, usd: "$", days: "days" };
+
 /**
  * The unit a phone shows once beside the ratio's name, as its narrow cells leave it out (SPEC
  * §6.4). None for multiples, nor when the name says it ("Days sales outstanding").
  */
 export function ratioUnit(def: RatioDef): string | null {
-  if (def.format === "days") return /^days /i.test(def.label) ? null : "days";
-  return { pct: "%", times: null, usd: "$" }[def.format];
+  return def.format === "days" && /^days /i.test(def.label) ? null : UNIT[def.format];
 }
 
 /** A ratio value for a phone's narrow cell: no unit, at most four digits (−1717, 13.7, 42K). */
@@ -152,6 +153,37 @@ export function shortRatioValue(v: Num | undefined, format: RatioFormat): string
   if (abs >= 9_999.5) return signed(v, `${(abs / 1e3).toFixed(0)}K`);
   const digits = format === "days" || abs >= 99.95 ? 0 : format === "pct" || abs >= 9.995 ? 1 : 2;
   return signed(v, abs.toFixed(digits));
+}
+
+/** About how wide a value is in the small charts: 10px text, digits of equal width. */
+const valueWidth = (text: string) =>
+  [...text].reduce((w, c) => w + (/\d/.test(c) ? 6.2 : ({ ".": 3, "−": 5.5, "%": 9, "×": 5 }[c] ?? 8.5)), 0);
+
+/**
+ * The values of one small chart, all written the same way. In full, or, when one is wider than its
+ * column, as a phone's narrow cells do: at most four digits, with the unit beside the title.
+ */
+export function fitValues(values: Num[], format: RatioFormat, column: number): { texts: string[]; unit: string | null } {
+  const texts = values.map((v) => (ok(v) ? formatRatioValue(v, format) : "n/a"));
+  if (texts.every((t) => valueWidth(t) + 2 <= column)) return { texts, unit: null };
+  return { texts: values.map((v) => (ok(v) ? shortRatioValue(v, format) : "n/a")), unit: UNIT[format] };
+}
+
+/**
+ * Shares a small chart's height between the two sides of its zero line, when each value is written
+ * across the line from its bar. The bars keep one scale; a side with values on it is at least `line`
+ * tall. "n/a" goes under the line, or above it when every value is a loss.
+ */
+export function splitAtZero(values: Num[], height: number, line: number): { above: number; scale: number; naBelow: boolean } {
+  const nums = values.filter(ok);
+  const losses = nums.some((v) => v < 0);
+  const naBelow = !losses || nums.some((v) => v >= 0);
+  const [up, down] = [Math.max(0, ...nums), Math.max(0, ...nums.map((v) => -v))];
+  if (up + down === 0) return { above: height - line, scale: 0, naBelow };
+  let scale = height / (up + down);
+  if (losses && up * scale < line) scale = (height - line) / down;
+  else if (naBelow && down * scale < line) scale = (height - line) / up;
+  return { above: Math.max(up * scale, losses ? line : 0), scale, naBelow };
 }
 
 /** Statement money in compact form: $312.4B, −$1.1B, $504.0M. Shares as a count: 4.30B. */
