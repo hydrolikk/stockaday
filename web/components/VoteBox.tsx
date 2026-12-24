@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState, useTransition } from "react";
 import { voteOnToday } from "@/app/voteActions";
-import { formatDate, formatDay, formatPrice } from "@/lib/format";
+import { formatDate, formatPrice } from "@/lib/format";
 import {
   HORIZON_ADJECTIVE, type Horizon, crowdSplit, formatTimeLeft, voteClosesAt, whyScoredOn,
 } from "@/lib/voteDates";
@@ -17,8 +17,8 @@ import styles from "./VoteBox.module.css";
 // The up-or-down votes on today's pick (SPEC §5.11): a panel per horizon (a week, 90 days), side by
 // side on wide screens. Before a vote: the two closes it compares, the time left to vote, the XP on
 // offer and big Up / Down buttons. A vote confirms with a check mark, then its panel is only the call,
-// the XP earned and still to win, and the crowd's split as a bar with the player's side marked. The player's level and
-// streak are one line at the foot. Visitors get Register and Log in links instead of the buttons.
+// the XP earned and still to win, and the crowd's split as a bar. The player's level and streak are
+// one line at the foot. Visitors get Register and Log in links instead of the buttons.
 
 const CONFIRM_MS = 1100;
 
@@ -43,14 +43,11 @@ function useNow(start: number): number {
   return now;
 }
 
-/** The crowd's split for one horizon, with the player's side marked. Shown only after voting. */
+/** The crowd's split for one horizon. Shown only after voting. */
 function CrowdBar({ vote }: { vote: HorizonVote }) {
   const split = crowdSplit(vote.up, vote.down);
   if (!split || !vote.myVote) return null;
   const votes = `${split.total.toLocaleString("en-US")} ${split.total === 1 ? "vote" : "votes"}`;
-  // The marker sits under the middle of the player's side, kept clear of the ends.
-  const middle = vote.myVote === "up" ? split.up / 2 : split.up + split.down / 2;
-  const marker = Math.min(90, Math.max(10, middle));
   return (
     <div
       className={styles.crowd} data-testid={`vote-split-${vote.horizon}`} role="img"
@@ -61,12 +58,9 @@ function CrowdBar({ vote }: { vote: HorizonVote }) {
         <span className={styles.muted}>{votes}</span>
         <span>{split.down}% Down <i className={styles.downMark}>▼</i></span>
       </div>
-      <div className={styles.track} aria-hidden="true">
-        <div className={styles.bar} style={{ "--up": `${split.up}%` } as CSSProperties}>
-          {split.up > 0 && <span className={styles.barUp} />}
-          {split.down > 0 && <span className={styles.barDown} />}
-        </div>
-        <span className={styles.you} style={{ left: `${marker}%` }}>You</span>
+      <div className={styles.bar} style={{ "--up": `${split.up}%` } as CSSProperties} aria-hidden="true">
+        {split.up > 0 && <span className={styles.barUp} />}
+        {split.down > 0 && <span className={styles.barDown} />}
       </div>
     </div>
   );
@@ -141,15 +135,15 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced, title
       <div className={`${styles.head} ${allVoted ? styles.headVoted : ""}`}>
         <div className={styles.headText}>
           <h2 className={styles.title}>{allVoted ? `Your calls on ${ticker}` : "Up or down?"}</h2>
-          <p className={styles.sub} data-testid="vote-reference">
-            {!reference ? (
-              <>Will {ticker} close higher or lower than it did before today?</>
-            ) : allVoted ? (
-              <>Scored against its close of {price} on {formatDay(reference.date)}.</>
-            ) : (
-              <>Will {ticker} close above or below {price}, its close on {formatDate(reference.date)}?</>
-            )}
-          </p>
+          {!allVoted && (
+            <p className={styles.sub} data-testid="vote-reference">
+              {reference ? (
+                <>Will {ticker} close above or below {price}, its close on {formatDate(reference.date)}?</>
+              ) : (
+                <>Will {ticker} close higher or lower than it did before today?</>
+              )}
+            </p>
+          )}
         </div>
         {allVoted ? (
           <PageLink href="/leaderboard#your-calls" className={styles.more}>View my calls</PageLink>
@@ -186,7 +180,10 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced, title
                       <h3 className={styles.horizon}>{label}</h3>
                       <p className={styles.call}>
                         <span className={`${styles.badge} ${styles[v.myVote]}`} aria-hidden="true">{arrow(v.myVote)}</span>
-                        <span>You said <strong>{word(v.myVote)}</strong></span>
+                        <span>
+                          You said{" "}
+                          <strong className={v.myVote === "up" ? styles.upMark : styles.downMark}>{word(v.myVote)}</strong>
+                        </span>
                       </p>
                     </div>
                     <div className={styles.gains}>

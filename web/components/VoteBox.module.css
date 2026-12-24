@@ -9,11 +9,10 @@
 .pitch { margin: 0; color: var(--text-secondary); font-size: 0.92rem; }
 .muted { color: var(--text-secondary); }
 .nowrap { white-space: nowrap; }
-/* With both votes cast: the title and the link share a line, the close is under them. */
+/* With both votes cast: only the title and the link, on one line. */
 .headVoted { gap: 2px 16px; align-items: baseline; }
-.headVoted .headText { display: contents; }
-.headVoted .title { flex: 1 1 auto; margin: 0; }
-.headVoted .sub { order: 1; flex: 1 0 100%; font-size: 0.88rem; }
+.headVoted .headText { flex: 1 1 auto; }
+.headVoted .title { margin: 0; }
 .more { flex: none; font-size: 0.9rem; font-weight: 700; }
 
 /* Time left to vote: a status pill with a beating dot. */
@@ -97,20 +96,9 @@
 .crowdLabels .muted { font-weight: 500; }
 .upMark { color: var(--gain); }
 .downMark { color: var(--loss); }
-.track { position: relative; padding-bottom: 22px; }
 .bar { display: flex; gap: 2px; height: 10px; border-radius: 999px; overflow: hidden; }
 .barUp { flex: 0 1 var(--up); background: var(--gain); animation: grow 900ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .barDown { flex: 1 1 0; background: var(--loss); }
-.you {
-  position: absolute; top: 16px; transform: translateX(-50%); padding: 1px 7px; border-radius: 999px;
-  font-size: 0.68rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
-  background: var(--text-primary); color: var(--surface-1);
-  animation: rise 360ms 650ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
-}
-.you::before {
-  content: ""; position: absolute; left: 50%; top: -4px; transform: translateX(-50%);
-  border: 4px solid transparent; border-top: 0; border-bottom-color: var(--text-primary);
-}
 
 /* Visitors: Register and Log in. */
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -125,13 +113,12 @@
 
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-@keyframes rise { from { transform: translate(-50%, 6px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.04); } }
 @keyframes grow { from { flex-basis: 50%; } }
 @keyframes beat { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .confirm, .badge, .xp, .you, .barUp, .clock::before, .vote.picked, .check circle, .check path {
+  .confirm, .badge, .xp, .barUp, .clock::before, .vote.picked, .check circle, .check path {
     animation: none; stroke-dashoffset: 0;
   }
 }
