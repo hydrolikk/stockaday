@@ -33,7 +33,7 @@ export function formatDate(iso: string): string {
 }
 
 /** "2026-12-11" -> "11 Dec", for a day whose year is plain. */
-export function formatDay(iso: string): string {
+function formatDay(iso: string): string {
   const [, m, d] = iso.split("-").map(Number);
   const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
     "Dec"][m - 1];

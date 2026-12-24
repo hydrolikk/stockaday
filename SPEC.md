@@ -795,12 +795,12 @@ Registered users call the stock of the day twice: will it close higher or lower 
   the rate limit, the horizon and today's date again, and refuses a pick date that is not today's:
   a page left open past midnight says voting has closed rather than vote on a pick it never showed
   (its buttons turn off when the countdown ends). After a vote its panel shows a check mark (about
-  one second), then shrinks to what matters: the call ("You said Up"), the XP earned (+10) with what a
-  right call adds under it ("+25 if right"), and the crowd's split for that horizon as a green and
-  red bar with the percentages, the number of votes (robots included) and a "You" marker on the
-  player's side (shown only after voting). The dates are left to the list of calls. With both votes
-  cast the box is "Your calls on KO", with "View my calls" (the list on `/leaderboard`) beside the
-  title, the close they are scored against on one line, and the two panels, also on load. A
+  one second), then shrinks to what matters: the call ("You said Up", with the side in the
+  bar's green or red), the XP earned (+10) with what a right call adds under it ("+25 if right"),
+  and the crowd's split for that horizon as a green and red bar with the percentages and the number
+  of votes (robots included; shown only after voting). The dates are left to the list of calls. With
+  both votes cast the box is "Your calls on KO", with "View my calls" (the list on `/leaderboard`)
+  beside the title, and the two panels, also on load. A
   signed-in player's level is one thin line at the foot: "Lv n", the title (not on phones), a
   progress bar, the XP to the next level and the current streak of days, linked to `/account`.
   Reduced motion: no animation.

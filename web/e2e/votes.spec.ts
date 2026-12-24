@@ -88,12 +88,20 @@ test.describe("votes and leaderboard", () => {
       await box.screenshot({ path: `e2e/screenshots/vote-confirm-${info.project.name}.png` });
       await expect(week).toHaveAttribute("data-state", "voted");
       await expect(week).toContainText("You said Up");
+      // The side is written in the colour it has in the bar, and nothing sits under the bar.
+      const written = (panel: typeof week) => panel.locator("strong").evaluate((el) => getComputedStyle(el).color);
+      const barHalf = (panel: typeof week, half: "first" | "last") =>
+        panel.locator("[style*='--up'] > span")[half]().evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(await written(week)).toBe(await barHalf(week, "first"));
+      await expect(week.getByText("You", { exact: true })).toHaveCount(0);
       await expect(week.getByTestId("vote-earned-7")).toHaveText("+10 XP");
       // What being right adds is just under the XP earned; the dates and their reason are gone.
-      const more = week.getByText("+25 if right");
-      const [earnedAt, moreAt] = [(await week.getByTestId("vote-earned-7").boundingBox())!, (await more.boundingBox())!];
-      expect(moreAt.y).toBeGreaterThanOrEqual(earnedAt.y + earnedAt.height);
-      expect(moreAt.x + moreAt.width).toBeCloseTo(earnedAt.x + earnedAt.width, 0);
+      // (Both measured in the same instant: the box is still easing to its new height.)
+      await expect(week.getByText("+25 if right")).toBeVisible();
+      const [earnedAt, moreAt] = await week.getByTestId("vote-earned-7").evaluate((el) =>
+        [el, el.nextElementSibling!].map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+      expect(moreAt.top).toBeGreaterThanOrEqual(earnedAt.bottom);
+      expect(moreAt.right).toBeCloseTo(earnedAt.right, 0);
       await expect(week).not.toContainText("From the close on");
       await expect(week).not.toContainText("Why this date?");
       await expect(long).toContainText("From the close on"); // still there before the vote
@@ -105,18 +113,19 @@ test.describe("votes and leaderboard", () => {
       await expect(split).toContainText(/▲ \d+% Up.*\d+ votes?.*\d+% Down ▼/);
       await expect(long).toHaveAttribute("data-state", "open");
       await expect(box).toHaveAttribute("data-state", "open");
-      await page.waitForTimeout(1100); // the bar and the marker settle
+      await page.waitForTimeout(1100); // the bar settles
       await box.screenshot({ path: `e2e/screenshots/vote-half-${info.project.name}.png` });
 
       // The 90-day vote: then the box is the two calls and a link to all of the player's.
       await long.getByRole("button", { name: "Down" }).click();
       await expect(long).toHaveAttribute("data-state", "voted");
       await expect(long).toContainText("You said Down");
+      expect(await written(long)).toBe(await barHalf(long, "last"));
+      expect(await written(long)).not.toBe(await written(week));
       await expect(page.getByTestId("vote-split-90")).toHaveAttribute("aria-label", /You said down\.$/);
       await expect(box).toHaveAttribute("data-state", "voted");
       await expect(box.getByRole("heading", { level: 2 })).toHaveText(`Your calls on ${ref.ticker}`);
-      await expect(box.getByTestId("vote-reference")).toContainText(
-        `Scored against its close of $${Number(ref.close).toFixed(2)} on `);
+      await expect(box.getByTestId("vote-reference")).toHaveCount(0); // only the title and the link are left
       await expect(box.getByTestId("vote-closes")).toHaveCount(0);
       await expect(box.getByRole("button")).toHaveCount(0);
       await expect(box.getByRole("link", { name: "View my calls" })).toHaveAttribute("href", "/leaderboard#your-calls");
@@ -125,7 +134,7 @@ test.describe("votes and leaderboard", () => {
       const [titleAt, linkAt] = await Promise.all([box.getByRole("heading", { level: 2 }), box.getByRole("link", { name: "View my calls" })]
         .map(async (l) => (await l.boundingBox())!));
       expect(linkAt.y).toBeLessThan(titleAt.y + titleAt.height);
-      for (const panel of [week, long]) expect((await panel.boundingBox())!.height).toBeLessThan(160);
+      for (const panel of [week, long]) expect((await panel.boundingBox())!.height).toBeLessThan(130);
       await box.screenshot({ path: `e2e/screenshots/vote-done-${info.project.name}.png` });
 
       // Already voted: the calls on load, and one stored vote per horizon.
