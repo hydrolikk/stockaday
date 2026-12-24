@@ -1,0 +1,28 @@
+/* The admin's preview bar (PreviewBar.tsx), at the bottom of the screen over the page. It stays in the
+   middle, so it never covers a streamer's side pictures. globals.css keeps the page's end, the
+   notices and a phone's event sheet above it (--preview-bar). */
+.bar {
+  position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 40; margin: 0 auto; width: fit-content; max-width: calc(100% - 16px);
+  box-sizing: border-box; display: flex; align-items: center; gap: 2px; padding: 4px 6px 4px 12px;
+  background: var(--surface-1); border: 1px solid var(--logo-yellow); border-radius: 4px;
+  font-size: 0.88rem; white-space: nowrap;
+}
+.pick { display: inline-flex; align-items: center; gap: 8px; margin-right: 4px; color: var(--text-secondary); }
+.pick select {
+  font: inherit; font-weight: 600; height: 36px; padding: 0 6px; border: 1px solid var(--border); border-radius: 4px;
+  background: var(--surface-0); color: var(--text-primary); cursor: pointer;
+}
+.link {
+  composes: btn from global;
+  display: inline-flex; align-items: center; height: 38px; padding: 0 8px; border: 0; background: none;
+  font: inherit; font-weight: 600; color: var(--text-primary); text-decoration: none; cursor: pointer;
+}
+.link:hover { text-decoration: underline; }
+@media (max-width: 400px) {
+  .bar { gap: 0; padding: 4px 2px 4px 10px; }
+  .pick { gap: 6px; margin-right: 2px; }
+  .pick select { padding: 0 3px; }
+}
+/* The smallest phones: the view alone says what the bar is. */
+@media (max-width: 355px) { .pick span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media print { .bar { display: none; } }

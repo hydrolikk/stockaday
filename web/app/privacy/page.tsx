@@ -105,8 +105,9 @@ export default function Privacy() {
         We use only cookies the site needs: a sign-in cookie that keeps you logged in; while you
         sign in with Google, a short-lived cookie that checks that the answer is for you; while you
         link a Twitch or Kick channel, a cookie that lasts at most 10 minutes and checks that the
-        answer from the platform is for you; and, while the site is in private testing, a cookie for the
-        access password. No advertising or
+        answer from the platform is for you; while the site is in private testing, a cookie for the access password; and, for
+        the site&rsquo;s own admins only, a cookie that remembers which kind of visitor they are seeing the
+        site as. No advertising or
         tracking cookies, and no third-party trackers. Your display preferences (colour theme and
         chart type), the last level the site showed you and the achievements it has already
         announced (so it can say &ldquo;Level up!&rdquo; or &ldquo;Achievement unlocked!&rdquo; once) are kept in your browser&rsquo;s local storage and are never sent to us.

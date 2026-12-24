@@ -8,10 +8,12 @@ import { canBeStreamer, isAdminEmail, isPaying, planLabel } from "@/lib/access";
 import { allPosts } from "@/lib/adminBlog";
 import { dataFreshness, jobHealth, listInvites, listUsers, userCounts } from "@/lib/admin";
 import { formatDate } from "@/lib/format";
+import { PREVIEWS } from "@/lib/preview";
 import { streamsOf } from "@/lib/streams";
-import { getViewer, signupsOpen } from "@/lib/viewer";
+import { getRealViewer, getViewer, signupsOpen } from "@/lib/viewer";
 import { addInvite, removeInvite, setApproved, setPremiumOverride, setSignupsOpen, toggleStreamer } from "./actions";
 import styles from "./admin.module.css";
+import { viewAs } from "./previewActions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Admin", robots: { index: false } };
@@ -39,8 +41,9 @@ function Toggle({ action, userId, value, on, off, label }: {
 }
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; deleted?: string }> }) {
-  const v = await getViewer();
+  const v = await getRealViewer();
   if (!v.admin) notFound();
+  const { preview } = await getViewer();
   const sp = await searchParams;
   const q = (sp.q ?? "").slice(0, 100);
   const deleted = sp.deleted?.slice(0, 200);
@@ -75,6 +78,22 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </div>
           ))}
         </div>
+
+        <section className="open-section">
+          <h2 className="section-title">See the site as</h2>
+          <form action={viewAs} className={styles.views} data-testid="view-as">
+            <input type="hidden" name="go" value="home" />
+            {PREVIEWS.map((p) => (
+              <button key={p.kind} type="submit" name="as" value={p.kind} aria-pressed={p.kind === preview} className={styles.view}>
+                {p.label} <span>{p.hint}</span>
+              </button>
+            ))}
+          </form>
+          <p className={`muted ${styles.viewsNote}`}>
+            In the signed-in views you keep your own name, votes and level, and your votes really count.
+            Payments are off. A bar at the bottom of every page lets you switch view, come back here or stop.
+          </p>
+        </section>
 
         <section className="open-section">
           <h2 className="section-title">Sign-ups</h2>

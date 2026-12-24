@@ -7,13 +7,15 @@ import { HeaderTabs } from "./HeaderTabs";
 import { Logo } from "./LogoMark";
 import { PageLink } from "./PageLink";
 import { PageLoading } from "./PageLoading";
+import { PreviewBar } from "./PreviewBar";
 import styles from "./SiteHeader.module.css";
 import { StreamerPictures } from "./StreamerPictures";
 
 // The header (SPEC §5.4, §5.6): the logo, then members' search, signed-in non-members' way to
 // become one, or visitors' Register and Log in, and the menu; under it, the tab strip. Members get
 // the archive (past picks) and their watchlist. With accounts off, everyone is a member and no
-// account links show. A streamer's own pictures come with it, on the sides of the page (§5.11).
+// account links show. A streamer's own pictures come with it, on the sides of the page (§5.11),
+// and the bar of an admin who is seeing the site as someone else.
 export async function SiteHeader() {
   const v = await getViewer();
   const tabs: Tab[] = [
@@ -71,6 +73,7 @@ export async function SiteHeader() {
         <PageLoading />
       </header>
       <StreamerPictures account={v.account} />
+      {v.preview && <PreviewBar as={v.preview} />}
     </>
   );
 }

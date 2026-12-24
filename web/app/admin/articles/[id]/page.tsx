@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { postById } from "@/lib/adminBlog";
 import { formatDate } from "@/lib/format";
-import { getViewer } from "@/lib/viewer";
+import { getRealViewer } from "@/lib/viewer";
 import { Article } from "../../../blog/Article";
 import styles from "../../admin.module.css";
 import { deletePost, savePost } from "../actions";
@@ -28,7 +28,7 @@ const NOTICES: Record<string, string> = {
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
 export default async function EditArticle({ params, searchParams }: Props) {
-  if (!(await getViewer()).admin) notFound();
+  if (!(await getRealViewer()).admin) notFound();
   const post = await postById(Number((await params).id));
   if (!post) notFound();
   const q = await searchParams;

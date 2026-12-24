@@ -1,7 +1,9 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { cache } from "react";
 import { type Account, hasPremium, isAdmin, sessionBlock } from "./access";
 import { accountsSql } from "./accountsDb";
+import { PREVIEW_COOKIE, type Preview, previewAs, previewKind } from "./preview";
 import { type SessionUser, accountsEnabled, getSessionUser } from "./session";
 
 // The visitor as one page render sees them (SPEC §5.6). With accounts off (the demo, or before
@@ -12,6 +14,8 @@ export interface Viewer {
   account: Account | null;
   admin: boolean;
   premium: boolean;
+  /** Set while an admin sees the site as someone else: the rest is then what that person would get. */
+  preview?: Preview;
   /** Signed in, but suspended or signed out everywhere by an admin: treated as a visitor. */
   blocked?: { kind: "suspended" | "signed-out"; reason: string | null };
 }
@@ -70,7 +74,11 @@ async function ensureAccount(u: SessionUser, admin: boolean): Promise<Account> {
   return toAccount(r);
 }
 
-export const getViewer = cache(async (): Promise<Viewer> => {
+/**
+ * Who is really here, whatever an admin is previewing. Only the admin pages ask this; every other
+ * page asks getViewer.
+ */
+export const getRealViewer = cache(async (): Promise<Viewer> => {
   if (!accountsEnabled()) return OPEN;
   const user = await getSessionUser();
   if (!user) return { accounts: true, user: null, account: null, admin: false, premium: false };
@@ -84,6 +92,14 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     };
   }
   return { accounts: true, user, account, admin, premium: hasPremium(account, admin) };
+});
+
+/** The visitor the page is for. An admin may be seeing the site as someone else (lib/preview.ts). */
+export const getViewer = cache(async (): Promise<Viewer> => {
+  const v = await getRealViewer();
+  if (!v.admin) return v; // the cookie means nothing for anyone else
+  const kind = previewKind((await cookies()).get(PREVIEW_COOKIE)?.value);
+  return kind ? previewAs(v, kind) : v;
 });
 
 export async function signupsOpen(): Promise<boolean> {

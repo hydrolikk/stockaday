@@ -13,11 +13,12 @@ import { getViewer } from "@/lib/viewer";
 export type PictureReply = { ok: boolean; message: string };
 const fail = (message: string): PictureReply => ({ ok: false, message });
 
-async function streamer(): Promise<{ id: string } | { error: PictureReply }> {
+/** An admin seeing the site as a streamer can try it with pictures of their own. */
+async function streamer(): Promise<{ id: string; preview: boolean } | { error: PictureReply }> {
   const v = await getViewer();
   if (!v.account?.streamer) return { error: fail("Stream pictures are for streamers.") };
   if (!(await hit(pictureLimit(), await headers())).ok) return { error: fail(TOO_MANY) };
-  return { id: v.account.userId };
+  return { id: v.account.userId, preview: !!v.preview };
 }
 
 export async function uploadPicture(form: FormData): Promise<PictureReply> {
@@ -30,7 +31,7 @@ export async function uploadPicture(form: FormData): Promise<PictureReply> {
   const bytes = Buffer.from(await file.arrayBuffer());
   const image = readImage(bytes);
   if (!image) return fail("That file can't be read as a picture. Use a JPG, PNG or WebP.");
-  const error = await savePicture(who.id, side, image, bytes);
+  const error = await savePicture(who.id, side, image, bytes, who.preview);
   if (error) return fail(error);
   revalidatePath("/account");
   return { ok: true, message: `The ${side} picture is saved.` };

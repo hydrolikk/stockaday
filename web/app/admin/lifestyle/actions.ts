@@ -5,11 +5,11 @@ import { redirect } from "next/navigation";
 import { accountsSql } from "@/lib/accountsDb";
 import { allCategories } from "@/lib/adminLifestyle";
 import { type Category, IMAGE_KINDS, type ImageKind, slugFor } from "@/lib/lifestyleRules";
-import { getViewer } from "@/lib/viewer";
+import { getRealViewer } from "@/lib/viewer";
 
 // Editing the Lifestyle page (SPEC §5.10). Every action checks the admin again.
 async function requireAdmin(): Promise<void> {
-  if (!(await getViewer()).admin) throw new Error("Not allowed.");
+  if (!(await getRealViewer()).admin) throw new Error("Not allowed.");
 }
 
 const back = (q: string, id?: number | string) =>
