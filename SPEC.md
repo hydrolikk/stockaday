@@ -435,7 +435,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - A fallback timer also refreshes cached pages every hour.
 - `/stock/[ticker]` declares an empty `generateStaticParams`. Nothing is built ahead, but without it Next.js renders the dynamic route on every request and ignores `revalidate`.
 - **Revalidation endpoint:** `POST /api/revalidate` with `Authorization: Bearer <REVALIDATE_SECRET>`. It is not behind the password, since it has its own secret, and it refuses any secret shorter than 16 characters. It calls `revalidatePath("/", "layout")`. `python -m jobs.revalidate` calls it, using `SITE_URL`.
-- The website reads market data only through `web/lib/db.ts`, with the read-only role. Its one write path is the account tables (§5.6, including votes, private leaderboards and watchlists), through `web/lib/accountsDb.ts` and the `web_app` role.
+- The website reads market data only through `web/lib/db.ts`, with the read-only role. Its one write path is the account tables (§5.6, including votes, private leaderboards, watchlists and streamers' pictures), through `web/lib/accountsDb.ts` and the `web_app` role.
 - With accounts on, `/stock/[ticker]` is rendered per request (who may see it depends on the visitor), so the page cache and revalidation no longer apply to it.
 
 ### 5.1 Access control
@@ -583,7 +583,8 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   admin switches an account to it, never the player, and only a free account (not paying) with a
   linked Twitch or Kick channel (§5.11), which its owner proved by signing in to the platform.
   `setStreamer` (`web/lib/streams.ts`) checks both in the UPDATE itself. Unlinking the last channel
-  ends it at once; linking one again does not bring it back. `/account` says so to the player.
+  ends it at once and deletes the streamer's pictures (§5.11), and so does an admin ending it;
+  linking one again does not bring it back. `/account` says so to the player.
 - **Admin rights need a confirmed email** (`isAdmin` in `web/lib/access.ts`): being on the list is
   not enough, or anyone could register a listed address that has no account yet. An unconfirmed
   one is an ordinary account; the site does not say it is on the list.
@@ -647,7 +648,7 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   - set a level: an `xp_adjustments` row (one per player, may be negative) puts their XP at the
     start of that level. It sits apart from `xp_events`, so the nightly rebuild keeps it, and it
     counts in `player_xp` and in `xp_ledger` on the day it was set;
-  - switch them to the Streamer plan or back;
+  - switch them to the Streamer plan or back, and see and remove a streamer's pictures (§5.11);
   - give or remove free access and approval (a paid plan only ever comes from Stripe);
   - suspend, with an optional reason the player sees, or lift it: the site treats them as a
     visitor (no votes, member pages or account), hides them from the leaderboards and their
@@ -664,7 +665,7 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
   invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items`, `lifestyle_categories` (§5.10) and
   `pick_votes`, `private_boards`, `private_board_members` and `private_board_invites` (§5.11)
-  and `watchlist` (§5.12), `xp_adjustments`, `stream_links`, insert `achievement_awards` (§5.11), and delete `app_users` (an admin deleting an account),
+  and `watchlist` (§5.12), `xp_adjustments`, `stream_links`, `stream_pictures`, insert `achievement_awards` (§5.11), and delete `app_users` (an admin deleting an account),
   and read `pick_results`, `stock_of_the_day`, `xp_events`, `player_stats`,
   `player_xp` and `xp_ledger`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
   `/api/test/*` through. At launch, `PUBLIC_SITE=1` removes the password gate.
@@ -933,6 +934,26 @@ Registered users call the stock of the day twice: will it close higher or lower 
   sign-in is skipped and a made-up channel is linked, for the e2e tests. The leaderboards and the
   player's profile show a small Twitch or Kick icon next to the name, opening the channel in a new
   tab (`rel="nofollow noopener"`).
+- **Stream pictures** (`web/lib/streamPictures.ts`, rules in `web/lib/pictureRules.ts`; migration
+  0035). A streamer (§5.6) can put a picture on the left and one on the right of the page, for the
+  people watching their stream: a schedule, a sponsor, a joke. **Only the streamer's own screen
+  gets them**, on every page with the header (`StreamerPictures`), so nobody else's page changes.
+  - **Fit.** The sides are what the window leaves beside the 1,048 px of content, up to 480 px wide
+    each, from under the header to the bottom. A picture takes as much of that as its shape allows:
+    whole, never cropped or stretched. It stays in place while the page scrolls, above the section
+    menu's full-width bar and the loading placeholder. Under 1,440 px of window nothing shows.
+    Under each, "Added by" and the channel, so a streamer's sponsor does not pass for ours.
+  - **Panel** on `/account`, for streamers: add, replace and remove each picture, and a switch that
+    hides both without deleting them (`app_users.show_pictures`). It gives the space in the current
+    window, measured live, and recommends 800 × 1600 px; a picture with too few pixels for the
+    space gets a warning. `e2e/stream-pictures.spec.ts` checks that space against the real one.
+  - **Files.** JPG, PNG or WebP, still pictures only. The browser redraws a picture to at most
+    960 × 2300 px and 700 KB before sending it (WebP where it can), which also drops a photo's
+    place and date. The server reads the type and size from the bytes themselves and keeps the file
+    in `stream_pictures (user_id, side, mime, width, height, bytes)`, at most 1.4 MB per streamer.
+    `/api/stream-picture/<side>` serves it to its owner, or to an admin with `?user=`; anyone else
+    gets a 404. Changes count against 20 a minute per IP. Both go when the plan ends or the account
+    is deleted.
 - **Robot players** (`jobs/bots/`, `python -m jobs.bots [--date]`; migration 0024). To make the
   game look used, 100 robot accounts vote on each day's pick, run by `pick-guard` once today's row
   exists. They are always labelled: `app_users.is_bot`, and a robot icon ("Robot player") next to

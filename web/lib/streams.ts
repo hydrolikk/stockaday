@@ -2,6 +2,7 @@ import "server-only";
 import { PAYING_STATUSES } from "./access";
 import { accountsSql } from "./accountsDb";
 import { fakeAuth } from "./session";
+import { dropPicturesIfEnded } from "./streamPictures";
 import { OAUTH, type Platform, type StreamLink, channelFrom } from "./streamRules";
 
 // Streaming channels (SPEC §5.11): the stored links and the token exchange. The website signs
@@ -55,7 +56,7 @@ export async function saveStream(userId: string, platform: Platform, channelId: 
   }
 }
 
-/** Unlinks a channel. Without any channel left, the Streamer plan ends too (SPEC §5.6). */
+/** Unlinks a channel. Without any channel left, the Streamer plan ends too (SPEC §5.6), and its pictures go. */
 export async function removeStream(userId: string, platform: Platform): Promise<void> {
   const sql = accountsSql();
   try {
@@ -70,6 +71,7 @@ export async function removeStream(userId: string, platform: Platform): Promise<
     if ((err as { code?: string }).code !== "42703") throw err; // undefined_column: before migration 0034
     await sql`DELETE FROM stream_links WHERE user_id = ${userId} AND platform = ${platform}`;
   }
+  await dropPicturesIfEnded(userId);
 }
 
 /**
@@ -84,6 +86,7 @@ export async function setStreamer(userId: string, on: boolean): Promise<string |
         OR (EXISTS (SELECT 1 FROM stream_links s WHERE s.user_id = u.user_id)
             AND coalesce(subscription_status, '') <> ALL (${[...PAYING_STATUSES]}::text[])))
       RETURNING 1`;
+    if (!on) await dropPicturesIfEnded(userId);
     return rows.length ? null : "Only a free account with a linked Twitch or Kick channel can be a streamer.";
   } catch (err) {
     if ((err as { code?: string }).code !== "42703") throw err; // undefined_column: before migration 0034

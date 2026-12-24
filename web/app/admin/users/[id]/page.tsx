@@ -7,6 +7,7 @@ import { canBeStreamer, isPaying, planLabel } from "@/lib/access";
 import { formatDate } from "@/lib/format";
 import { displayName } from "@/lib/nickname";
 import { PLATFORM_LABEL, channelUrl } from "@/lib/streamRules";
+import { picturesOf } from "@/lib/streamPictures";
 import { myStreams } from "@/lib/streams";
 import { protectedAccount, userDetail } from "@/lib/userAdmin";
 import { TITLE_MAX } from "@/lib/userAdminRules";
@@ -15,7 +16,7 @@ import { MAX_LEVEL, formatXp, levelFor, levelStart } from "@/lib/xp";
 import { setApproved, setPremiumOverride } from "../../actions";
 import { AdminForm } from "../AdminForm";
 import {
-  deleteAction, levelAction, renameAction, signOutAction, streamerAction, suspendAction, titleAction,
+  deleteAction, levelAction, removePictureAction, renameAction, signOutAction, streamerAction, suspendAction, titleAction,
 } from "../actions";
 import styles from "../../admin.module.css";
 
@@ -36,7 +37,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
   const level = levelFor(d.xp);
   const name = displayName(d.nickname, d.playerNo);
   const id = a.userId;
-  const channels = await myStreams(id);
+  const [channels, pictures] = await Promise.all([myStreams(id), a.streamer ? picturesOf(id) : null]);
 
   const facts: [string, React.ReactNode][] = [
     ["Email", a.email],
@@ -120,7 +121,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
             <section className={`open-section ${styles.tool}`} data-testid="streamer-tool">
               <h2 className="section-title">Streamer plan</h2>
               <p>
-                {a.streamer ? "They have everything members have, without paying. It ends if they unlink their last channel."
+                {a.streamer ? "They have everything members have, without paying. It ends if they unlink their last channel, and their stream pictures are deleted."
                   : isPaying(a) ? "They pay for a membership. Once it ends, you can switch them to Streamer if they have a linked channel."
                   : channels.length ? "They linked a channel, which they proved is theirs by signing in to it. As a streamer they get everything members have, without paying."
                   : "They have no linked channel yet. Once they link their Twitch or Kick channel on their account page, you can switch them here."}
@@ -131,6 +132,18 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
                   <button type="submit" className={styles.button}>{a.streamer ? "End the Streamer plan" : "Switch to Streamer"}</button>
                 </AdminForm>
               )}
+              {pictures?.map((p) => (
+                <div key={p.side} className={styles.streamPicture} data-testid={`admin-picture-${p.side}`}>
+                  <a href={`/api/stream-picture/${p.side}?user=${encodeURIComponent(id)}&v=${p.version}`} target="_blank" rel="noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a private file, already small */}
+                    <img src={`/api/stream-picture/${p.side}?user=${encodeURIComponent(id)}&v=${p.version}`} alt={`Their ${p.side} picture`} />
+                  </a>
+                  <AdminForm action={removePictureAction} userId={id}>
+                    <input type="hidden" name="side" value={p.side} />
+                    <button type="submit" className={styles.button}>Remove the {p.side} picture</button>
+                  </AdminForm>
+                </div>
+              ))}
             </section>
           )}
 

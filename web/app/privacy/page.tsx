@@ -59,6 +59,11 @@ export default function Privacy() {
           next to your leaderboard name and on your player page, linking to the channel. We may also
           use it to give you the free Streamer plan, which lasts while a channel is linked. Unlinking
           it, from your account page, deletes it.</li>
+        <li><strong>Stream pictures:</strong> for players on the Streamer plan, up to two pictures you
+          choose to show on the sides of the page. Your browser makes them smaller before sending
+          them, which removes details such as where a photo was taken. Only your own screen shows
+          them, and we can see them to check that they follow the terms. We delete them when you
+          remove them, when your Streamer plan ends, or with your account.</li>
         <li><strong>Watchlist:</strong> for members, the stocks you add to your watchlist, when you
           added them and which ones you compare. Only you see it, and it is deleted with your
           account.</li>
@@ -70,7 +75,7 @@ export default function Privacy() {
         <li><strong>Moderation:</strong> if we suspend your account, when and the reason we give you;
           when we last signed your account out everywhere; and any custom title or level we set for
           you, which shows with your leaderboard name.</li>
-        <li><strong>Abuse protection:</strong> to limit repeated sign-in, search, vote, private leaderboard and watchlist attempts, we keep
+        <li><strong>Abuse protection:</strong> to limit repeated sign-in, search, vote, private leaderboard, watchlist and stream picture attempts, we keep
           a one-way hash of your IP address and a counter for a few minutes. The hash cannot be
           turned back into the address, and it is deleted within a day.</li>
         <li><strong>Emails you send us</strong>, if you write to us.</li>
