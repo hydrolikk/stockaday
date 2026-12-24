@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { isAdminEmail, isPaying, planLabel } from "@/lib/access";
+import { StreamIcons } from "@/components/StreamIcons";
+import { canBeStreamer, isAdminEmail, isPaying, planLabel } from "@/lib/access";
 import { allPosts } from "@/lib/adminBlog";
 import { dataFreshness, jobHealth, listInvites, listUsers, userCounts } from "@/lib/admin";
 import { formatDate } from "@/lib/format";
+import { streamsOf } from "@/lib/streams";
 import { getViewer, signupsOpen } from "@/lib/viewer";
-import { addInvite, removeInvite, setApproved, setPremiumOverride, setSignupsOpen } from "./actions";
+import { addInvite, removeInvite, setApproved, setPremiumOverride, setSignupsOpen, toggleStreamer } from "./actions";
 import styles from "./admin.module.css";
 
 export const dynamic = "force-dynamic";
@@ -45,9 +47,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const [counts, open, invites, users, jobs, fresh, posts] = await Promise.all([
     userCounts(), signupsOpen(), listInvites(), listUsers(q), jobHealth(), dataFreshness(), allPosts(),
   ]);
+  const streams = await streamsOf(users.map((u) => u.userId));
   const drafts = posts.filter((p) => p.status === "draft").length;
   const tiles: [string, number][] = [
     ["Accounts", counts.total], ["Paying members", counts.paying], ["Free access", counts.free_access],
+    ["Streamers", counts.streamers],
     ["Waiting approval", counts.waiting], ["New this week", counts.new_7d], ["Robot players", counts.bots],
   ];
   return (
@@ -126,17 +130,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <tr>
                   <th scope="col">Email</th><th scope="col">Plan</th><th scope="col">Renews</th>
                   <th scope="col">Joined</th><th scope="col">Last seen</th>
-                  <th scope="col">Approved</th><th scope="col">Free access</th>
+                  <th scope="col">Streamer</th><th scope="col">Approved</th><th scope="col">Free access</th>
                 </tr>
               </thead>
               <tbody>
                 {users.length === 0 && (
-                  <tr><td colSpan={7} className="muted">{q ? "No match." : "No accounts yet."}</td></tr>
+                  <tr><td colSpan={8} className="muted">{q ? "No match." : "No accounts yet."}</td></tr>
                 )}
                 {users.map((u) => (
                   <tr key={u.userId} data-email={u.email}>
                     <td className={styles.email}>
                       <Link href={`/admin/users/${encodeURIComponent(u.userId)}`} data-testid="user-link">{u.email}</Link>
+                      <StreamIcons links={streams.get(u.userId)} name={u.email} />
                       {u.suspendedAt && <> <span className={styles.suspended}>Suspended</span></>}
                       {u.name && <div className="muted">{u.name}</div>}
                     </td>
@@ -144,6 +149,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     <td>{isPaying(u) && u.currentPeriodEnd ? formatDate(u.currentPeriodEnd.slice(0, 10)) : "—"}</td>
                     <td>{formatDate(u.createdAt.slice(0, 10))}</td>
                     <td>{ago(u.lastSeenAt)}</td>
+                    <td>
+                      {u.streamer || canBeStreamer(u, streams.get(u.userId)?.length ?? 0, isAdminEmail(u.email, process.env.ADMIN_EMAILS))
+                        ? <Toggle action={toggleStreamer} userId={u.userId} value={u.streamer} on="On · remove" off="Switch"
+                            label={`${u.streamer ? "End the Streamer plan of" : "Switch to Streamer:"} ${u.email}`} />
+                        : "—"}
+                    </td>
                     <td>
                       <Toggle action={setApproved} userId={u.userId} value={u.approved}
                         on="Yes · revoke" off="Approve" label={`${u.approved ? "Revoke approval for" : "Approve"} ${u.email}`} />

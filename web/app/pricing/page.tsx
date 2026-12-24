@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { maySubscribe } from "@/lib/access";
+import { maySubscribe, planLabel } from "@/lib/access";
 import { billingConfigured } from "@/lib/stripe";
 import { getViewer, signupsOpen } from "@/lib/viewer";
 import styles from "../account/account.module.css";
@@ -19,7 +19,7 @@ export default async function PricingPage() {
   const open = await signupsOpen();
   let action: React.ReactNode;
   if (v.premium) {
-    action = <p data-testid="already-member">You are a member. <Link href="/account">Your account</Link></p>;
+    action = <p data-testid="already-member">{planLabel(v.account, v.admin) === "Streamer" ? "You have all of this free with the Streamer plan." : "You are a member."} <Link href="/account">Your account</Link></p>;
   } else if (!v.user) {
     action = (
       <div className={styles.actions}>

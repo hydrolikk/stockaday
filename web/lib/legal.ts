@@ -1,6 +1,6 @@
 // Who runs the site and how to reach them, for the legal pages (SPEC §5.8). They come from the
 // environment so no personal details sit in the public repository.
-export const LEGAL_UPDATED = "2026-12-20";
+export const LEGAL_UPDATED = "2026-12-24";
 
 export interface LegalInfo {
   /** The person or company that runs the site. */

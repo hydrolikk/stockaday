@@ -20,6 +20,7 @@
 .input { font: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); width: 9ch; letter-spacing: 0.15em; min-height: 44px; box-sizing: border-box; }
 .linkButton { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
 .hint { margin: 0; color: var(--text-secondary); font-size: 0.88rem; max-width: 70ch; }
+.hint + .hint { margin-top: 10px; }
 .hint + .nicknameRow { margin-top: 10px; }
 .nicknameRow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .textInput { font: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); min-height: 44px; box-sizing: border-box; flex: 1 1 200px; max-width: 280px; }

@@ -106,7 +106,8 @@ The code is in place and off. In this order:
 
 ## 6a. Twitch and Kick (players link their channel, SPEC §5.11)
 
-Each platform's "Link" button on `/account` shows only once its two keys are in Vercel.
+Each platform's "Link" button on `/account` shows only once its two keys are in Vercel. The
+Streamer plan (SPEC §5.6) needs a linked channel, so nobody can have it before this is done.
 - [ ] Twitch: dev.twitch.tv/console (two-factor sign-in required) → Applications → Register.
       Name "Stock A Day", OAuth Redirect URL `https://stockaday.app/api/stream/twitch/callback`,
       category "Website Integration", client type "Confidential". Copy the Client ID into

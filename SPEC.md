@@ -578,7 +578,12 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   Other pages show a paywall with the stock's name and a link to `/pricing`. The rules are pure
   functions in `web/lib/access.ts`.
 - **Member:** a Stripe subscription in `active`, `trialing` or `past_due`; free access granted
-  by an admin (`premium_override`); or an admin (`ADMIN_EMAILS`, comma-separated).
+  by an admin (`premium_override`); the Streamer plan; or an admin (`ADMIN_EMAILS`, comma-separated).
+- **Streamer plan** (`app_users.streamer`, migration 0034): what members have, without paying. An
+  admin switches an account to it, never the player, and only a free account (not paying) with a
+  linked Twitch or Kick channel (§5.11), which its owner proved by signing in to the platform.
+  `setStreamer` (`web/lib/streams.ts`) checks both in the UPDATE itself. Unlinking the last channel
+  ends it at once; linking one again does not bring it back. `/account` says so to the player.
 - **Admin rights need a confirmed email** (`isAdmin` in `web/lib/access.ts`): being on the list is
   not enough, or anyone could register a listed address that has no account yet. An unconfirmed
   one is an ordinary account; the site does not say it is on the list.
@@ -630,17 +635,19 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   onto `app_users` (`web/lib/billing.ts`, pure). An event for an older subscription never ends
   access a newer one gives.
 - **Admin dashboard** (`/admin`, admins only, 404 for anyone else): counts, the sign-up switch,
-  invitations (inviting an existing account approves it), users with search, plan, renewal, last
-  seen, approve and free-access toggles, and data health (last run of each job, failures in 7 days,
+  invitations (inviting an existing account approves it), users with search, channel icons, plan,
+  renewal, last seen, streamer, approve and free-access toggles, and data health (last run of each job, failures in 7 days,
   latest price session and stored pick). Every server action checks the admin again.
 - **One user** (`/admin/users/[id]`, migration 0021): their email, sign-in and leaderboard names,
-  type (free, member with free access, paying, admin), renewal and Stripe customer, joined and
+  type (free, streamer, member with free access, paying, admin), renewal and Stripe customer,
+  linked channels, joined and
   last seen, level and XP, votes, private leaderboards and watchlist size. The admin can:
   - set or clear the leaderboard name (the player's own rules), and a custom title (`custom_title`,
     up to 40 characters) shown in place of the level's name on the badge, level card and profile;
   - set a level: an `xp_adjustments` row (one per player, may be negative) puts their XP at the
     start of that level. It sits apart from `xp_events`, so the nightly rebuild keeps it, and it
     counts in `player_xp` and in `xp_ledger` on the day it was set;
+  - switch them to the Streamer plan or back;
   - give or remove free access and approval (a paid plan only ever comes from Stripe);
   - suspend, with an optional reason the player sees, or lift it: the site treats them as a
     visitor (no votes, member pages or account), hides them from the leaderboards and their
@@ -921,7 +928,7 @@ Registered users call the stock of the day twice: will it close higher or lower 
   `helix/users`: id and login, no scope; Kick `public/v1/channels`: id and slug, scopes `user:read
   channel:read`), revokes the token at once, and stores only the channel's id and name. A channel
   belongs to one account (`UNIQUE (platform, channel_id)`); linking it again moves nothing and says
-  so. Unlinking deletes the row. A platform shows only when its keys are set (`TWITCH_CLIENT_ID`
+  so. Unlinking deletes the row, and the last one ends the Streamer plan (§5.6). A platform shows only when its keys are set (`TWITCH_CLIENT_ID`
   and `TWITCH_CLIENT_SECRET`, `KICK_CLIENT_ID` and `KICK_CLIENT_SECRET`); with `AUTH_FAKE=1` the
   sign-in is skipped and a made-up channel is linked, for the e2e tests. The leaderboards and the
   player's profile show a small Twitch or Kick icon next to the name, opening the channel in a new

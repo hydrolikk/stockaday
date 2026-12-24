@@ -8,6 +8,7 @@ import {
   unsuspend, userDetail,
 } from "@/lib/userAdmin";
 import { checkReason, checkTitle } from "@/lib/userAdminRules";
+import { setStreamer } from "@/lib/streams";
 import { setNickname } from "@/lib/votes";
 import { getViewer } from "@/lib/viewer";
 
@@ -69,6 +70,14 @@ export async function levelAction(_p: AdminReply, form: FormData): Promise<Admin
   const level = Number(form.get("level"));
   const err = await setLevel(t.d.account.userId, level);
   return err ? fail(err) : done(t.d.account.userId, `Set to level ${level}.`);
+}
+
+export async function streamerAction(_p: AdminReply, form: FormData): Promise<AdminReply> {
+  const t = await target(form);
+  if ("error" in t) return t.error!;
+  const on = form.get("on") === "1";
+  const err = await setStreamer(t.d.account.userId, on);
+  return err ? fail(err) : done(t.d.account.userId, on ? "Switched to Streamer." : "The Streamer plan is off.");
 }
 
 export async function suspendAction(_p: AdminReply, form: FormData): Promise<AdminReply> {

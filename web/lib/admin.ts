@@ -17,7 +17,7 @@ export async function listUsers(q: string): Promise<Account[]> {
   return rows.map(toAccount);
 }
 
-export interface UserCounts { total: number; paying: number; free_access: number; waiting: number; new_7d: number; bots: number }
+export interface UserCounts { total: number; paying: number; free_access: number; streamers: number; waiting: number; new_7d: number; bots: number }
 
 /** People's accounts only: the robot players (SPEC §5.11) are counted apart. */
 
@@ -26,10 +26,12 @@ export async function userCounts(): Promise<UserCounts> {
     SELECT count(*) FILTER (WHERE NOT is_bot)::int AS total,
       count(*) FILTER (WHERE subscription_status IN ('active','trialing','past_due'))::int AS paying,
       count(*) FILTER (WHERE premium_override)::int AS free_access,
+      -- Through JSON, so the page also works before migration 0034 adds the column.
+      count(*) FILTER (WHERE to_jsonb(u) ->> 'streamer' = 'true')::int AS streamers,
       count(*) FILTER (WHERE NOT approved AND NOT is_bot)::int AS waiting,
       count(*) FILTER (WHERE created_at > now() - interval '7 days' AND NOT is_bot)::int AS new_7d,
       count(*) FILTER (WHERE is_bot)::int AS bots
-    FROM app_users`;
+    FROM app_users u`;
   return r;
 }
 

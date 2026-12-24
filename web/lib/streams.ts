@@ -1,4 +1,5 @@
 import "server-only";
+import { PAYING_STATUSES } from "./access";
 import { accountsSql } from "./accountsDb";
 import { fakeAuth } from "./session";
 import { OAUTH, type Platform, type StreamLink, channelFrom } from "./streamRules";
@@ -54,8 +55,40 @@ export async function saveStream(userId: string, platform: Platform, channelId: 
   }
 }
 
+/** Unlinks a channel. Without any channel left, the Streamer plan ends too (SPEC §5.6). */
 export async function removeStream(userId: string, platform: Platform): Promise<void> {
-  await accountsSql()`DELETE FROM stream_links WHERE user_id = ${userId} AND platform = ${platform}`;
+  const sql = accountsSql();
+  try {
+    await sql.begin(async (tx) => {
+      await tx`DELETE FROM stream_links WHERE user_id = ${userId} AND platform = ${platform}`;
+      await tx`
+        UPDATE app_users SET streamer = false, updated_at = now()
+        WHERE user_id = ${userId} AND streamer
+          AND NOT EXISTS (SELECT 1 FROM stream_links WHERE user_id = ${userId})`;
+    });
+  } catch (err) {
+    if ((err as { code?: string }).code !== "42703") throw err; // undefined_column: before migration 0034
+    await sql`DELETE FROM stream_links WHERE user_id = ${userId} AND platform = ${platform}`;
+  }
+}
+
+/**
+ * Switches an account to the Streamer plan, or back to Free. Returns an error, or null. The
+ * conditions are in the UPDATE, so a channel unlinked in the meantime never leaves the plan on.
+ */
+export async function setStreamer(userId: string, on: boolean): Promise<string | null> {
+  try {
+    const rows = await accountsSql()`
+      UPDATE app_users u SET streamer = ${on}, updated_at = now()
+      WHERE user_id = ${userId} AND NOT is_bot AND (NOT ${on}
+        OR (EXISTS (SELECT 1 FROM stream_links s WHERE s.user_id = u.user_id)
+            AND coalesce(subscription_status, '') <> ALL (${[...PAYING_STATUSES]}::text[])))
+      RETURNING 1`;
+    return rows.length ? null : "Only a free account with a linked Twitch or Kick channel can be a streamer.";
+  } catch (err) {
+    if ((err as { code?: string }).code !== "42703") throw err; // undefined_column: before migration 0034
+    return "The Streamer plan starts after the next nightly update.";
+  }
 }
 
 const TIMEOUT = 10_000;

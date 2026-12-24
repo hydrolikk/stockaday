@@ -5,8 +5,9 @@ import styles from "./account.module.css";
 
 // Linking a Twitch or Kick channel (SPEC §5.11). The player signs in to the platform, which
 // proves the channel is theirs; its icon then shows next to their name on the leaderboard.
-export function Streaming({ links, enabled, result, name }: {
+export function Streaming({ links, enabled, result, name, plan }: {
   links: StreamLink[]; enabled: Platform[]; result: string | undefined; name: string;
+  plan: boolean; // on the Streamer plan
 }) {
   const shown = PLATFORMS.filter((p) => enabled.includes(p) || links.some((l) => l.platform === p));
   if (!shown.length) return null;
@@ -25,6 +26,12 @@ export function Streaming({ links, enabled, result, name }: {
         your profile. You sign in to the platform to prove the channel is yours; we keep only the
         channel name.
       </p>
+      {plan && (
+        <p className={styles.hint} data-testid="streamer-plan">
+          You are on the <strong>Streamer</strong> plan: everything members have, free. It ends if you
+          unlink {links.length > 1 ? "both channels" : "your channel"}.
+        </p>
+      )}
       {flash && <p className={styles.saved} role="status" data-testid="stream-flash">{flash}</p>}
       {error && <p className={styles.formError} role="alert" data-testid="stream-flash">{error}</p>}
       <ul className={styles.streams}>
