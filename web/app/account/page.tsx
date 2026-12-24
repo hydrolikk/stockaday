@@ -59,6 +59,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               {v.premium ? "Welcome aboard: every stock is now open to you." : "Thanks! Your payment is being confirmed; refresh in a moment."}
             </p>
           )}
+          {checkout === "preview" && v.preview && (
+            <p className={styles.notice} role="status" data-testid="flash">
+              Stripe opens here for a real visitor. Payments are off while you preview the site.
+            </p>
+          )}
           {justVerified && verified && (
             <p className={styles.notice} data-testid="flash">Thanks, your email address is confirmed.</p>
           )}

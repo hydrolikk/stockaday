@@ -639,6 +639,19 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   invitations (inviting an existing account approves it), users with search, channel icons, plan,
   renewal, last seen, streamer, approve and free-access toggles, and data health (last run of each job, failures in 7 days,
   latest price session and stored pick). Every server action checks the admin again.
+- **Seeing the site as someone else** (`web/lib/preview.ts`): four buttons on `/admin` show an admin
+  the site as a guest, a free account that just registered, a paying member or a streamer, starting
+  at the homepage. A bar at the bottom of every page (`PreviewBar.tsx`) names the view, switches it
+  on the same page, links to `/admin` and stops. It keeps to the middle, clear of a streamer's side
+  pictures, and the page's end, the notices and a phone's event sheet leave room for it.
+  - The view is a cookie (`sad_view_as`, until the browser closes) read only for a signed-in admin,
+    who already has every plan's access: for anyone else it does nothing.
+  - `getViewer` then answers as that visitor, so pages, search, paywalls and server actions all
+    follow. The admin area alone asks `getRealViewer`, and stays open in every view.
+  - The signed-in views keep the admin's own account (name, votes, level, watchlist) and change only
+    its plan, in memory: `app_users` is not touched. What the admin does there is real, such as a
+    vote. Checkout and the billing portal never open Stripe. As a streamer, the admin can add side
+    pictures of their own (§5.11), which show only in that view.
 - **One user** (`/admin/users/[id]`, migration 0021): their email, sign-in and leaderboard names,
   type (free, streamer, member with free access, paying, admin), renewal and Stripe customer,
   linked channels, joined and
@@ -952,9 +965,9 @@ Registered users call the stock of the day twice: will it close higher or lower 
     960 × 2300 px and 700 KB before sending it (WebP where it can), which also drops a photo's
     place and date. The server reads the type and size from the bytes themselves and keeps the file
     in `stream_pictures (user_id, side, mime, width, height, bytes)`, at most 1.4 MB per streamer.
-    `/api/stream-picture/<side>` serves it to its owner, or to an admin with `?user=`; anyone else
-    gets a 404. Changes count against 20 a minute per IP. Both go when the plan ends or the account
-    is deleted.
+    `/api/stream-picture/<side>` serves it to its owner (an admin only while seeing the site as a
+    streamer, §5.6), or to an admin with `?user=`; anyone else gets a 404. Changes count against 20
+    a minute per IP. Both go when the plan ends or the account is deleted.
 - **Robot players** (`jobs/bots/`, `python -m jobs.bots [--date]`; migration 0024). To make the
   game look used, 100 robot accounts vote on each day's pick, run by `pick-guard` once today's row
   exists. They are always labelled: `app_users.is_bot`, and a robot icon ("Robot player") next to

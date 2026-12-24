@@ -12,7 +12,7 @@ import { isSide } from "@/lib/pictureRules";
 import { removePicture } from "@/lib/streamPictures";
 import { setStreamer } from "@/lib/streams";
 import { setNickname } from "@/lib/votes";
-import { getViewer } from "@/lib/viewer";
+import { getRealViewer } from "@/lib/viewer";
 
 // The admin's changes to one user (SPEC §5.6). Every action checks the admin again: a server
 // action is a public endpoint, whatever page rendered its form.
@@ -20,7 +20,7 @@ import { getViewer } from "@/lib/viewer";
 export type AdminReply = { ok: boolean; message: string };
 
 async function target(form: FormData) {
-  const v = await getViewer();
+  const v = await getRealViewer();
   if (!v.admin || !v.user) throw new Error("Not allowed.");
   const d = await userDetail(String(form.get("userId") ?? ""));
   if (!d) return { error: { ok: false, message: "No such user." } as AdminReply };

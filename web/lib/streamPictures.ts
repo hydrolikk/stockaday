@@ -32,13 +32,18 @@ export async function pictureFile(userId: string, side: Side): Promise<{ mime: s
   }
 }
 
-/** Saves or replaces one picture. The plan is checked in the statement itself. Returns an error, or null. */
-export async function savePicture(userId: string, side: Side, image: ImageInfo, bytes: Buffer): Promise<string | null> {
+/**
+ * Saves or replaces one picture. The plan is checked in the statement itself, except for an admin
+ * trying it in a preview. Returns an error, or null.
+ */
+export async function savePicture(
+  userId: string, side: Side, image: ImageInfo, bytes: Buffer, preview = false,
+): Promise<string | null> {
   try {
     const rows = await accountsSql()`
       INSERT INTO stream_pictures (user_id, side, mime, width, height, bytes)
       SELECT user_id, ${side}, ${image.mime}, ${image.width}, ${image.height}, ${bytes}
-      FROM app_users WHERE user_id = ${userId} AND streamer
+      FROM app_users WHERE user_id = ${userId} AND (streamer OR ${preview})
       ON CONFLICT (user_id, side) DO UPDATE SET mime = excluded.mime, width = excluded.width,
         height = excluded.height, bytes = excluded.bytes, updated_at = now()
       RETURNING 1`;

@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { isSide } from "@/lib/pictureRules";
 import { pictureFile } from "@/lib/streamPictures";
-import { getViewer } from "@/lib/viewer";
+import { getRealViewer, getViewer } from "@/lib/viewer";
 
 // GET /api/stream-picture/left?v=… -> the signed-in streamer's own picture (SPEC §5.11). An admin
 // may add &user=<id> to see a user's. The address changes with the picture, so browsers keep it.
@@ -9,7 +9,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { side } = await params;
   const v = await getViewer();
   const asked = request.nextUrl.searchParams.get("user");
-  const owner = asked && v.admin ? asked : v.account?.streamer && !asked ? v.account.userId : null;
+  const owner = asked && (await getRealViewer()).admin ? asked : v.account?.streamer && !asked ? v.account.userId : null;
   const file = owner && isSide(side) ? await pictureFile(owner, side) : null;
   if (!file) return new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   return new NextResponse(new Uint8Array(file.bytes), {

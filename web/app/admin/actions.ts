@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { accountsSql } from "@/lib/accountsDb";
 import { setStreamer } from "@/lib/streams";
-import { getViewer } from "@/lib/viewer";
+import { getRealViewer } from "@/lib/viewer";
 
 // Admin changes (SPEC §5.6). Every action checks the admin again: a server action is a public
 // endpoint, whatever page rendered its form.
 async function requireAdmin(): Promise<string> {
-  const v = await getViewer();
+  const v = await getRealViewer();
   if (!v.admin || !v.user) throw new Error("Not allowed.");
   return v.user.email;
 }

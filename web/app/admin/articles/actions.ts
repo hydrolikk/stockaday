@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { accountsSql } from "@/lib/accountsDb";
 import { SLUG_RE, slugify } from "@/lib/markdown";
-import { getViewer } from "@/lib/viewer";
+import { getRealViewer } from "@/lib/viewer";
 
 // Writing articles (SPEC §5.7). Every action checks the admin again.
 async function requireAdmin(): Promise<void> {
-  if (!(await getViewer()).admin) throw new Error("Not allowed.");
+  if (!(await getRealViewer()).admin) throw new Error("Not allowed.");
 }
 
 const editor = (id: number, q: string) => `/admin/articles/${id}?${q}`;

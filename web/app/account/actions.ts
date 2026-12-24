@@ -15,12 +15,14 @@ import { getViewer, signupsOpen } from "@/lib/viewer";
 import { setNickname } from "@/lib/votes";
 
 // Subscribe and manage billing (SPEC §5.6). Both re-read the viewer: a server action is a
-// public endpoint, whatever page showed its button.
+// public endpoint, whatever page showed its button. An admin seeing the site as someone else
+// never reaches Stripe.
 
 export async function startCheckout(): Promise<void> {
   const v = await getViewer();
   if (!v.accounts) redirect("/");
   if (!v.user || !v.account) redirect("/auth/sign-up?next=/pricing");
+  if (v.preview) redirect("/account?checkout=preview");
   if (v.premium) redirect("/account");
   if (!billingConfigured() || !maySubscribe(v.account, await signupsOpen(), v.admin)) {
     redirect("/pricing");
@@ -58,6 +60,7 @@ export async function startCheckout(): Promise<void> {
 
 export async function openBillingPortal(): Promise<void> {
   const v = await getViewer();
+  if (v.preview) redirect("/account?checkout=preview");
   const customer = v.account?.stripeCustomerId;
   if (!customer) redirect("/account");
   if (fakeStripe()) {

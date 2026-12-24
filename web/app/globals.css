@@ -168,6 +168,8 @@ button, input, select, textarea { font-family: inherit; }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
+/* Room for the admin's preview bar (components/PreviewBar.tsx) under the page and what sits at its bottom. */
+body:has([data-preview-bar]) { --preview-bar: 60px; padding-bottom: var(--preview-bar); }
 .container { max-width: var(--max-width); margin: 0 auto; padding: 0 16px; }
 .card {
   background: var(--surface-1);

@@ -8,7 +8,7 @@ import { affiliateIds } from "@/lib/affiliate";
 import { sponsorsSet } from "@/lib/sponsors";
 import type { LifestyleItem } from "@/lib/lifestyle";
 import { type Category, IMAGE_KINDS, type ImageKind, nameInText } from "@/lib/lifestyleRules";
-import { getViewer } from "@/lib/viewer";
+import { getRealViewer } from "@/lib/viewer";
 import styles from "../admin.module.css";
 import { DeleteButton } from "../articles/DeleteButton";
 import own from "./lifestyle.module.css";
@@ -121,7 +121,7 @@ function Fields({ item, idPrefix, category, categories }: {
 }
 
 export default async function LifestyleAdmin({ searchParams }: { searchParams: Promise<Search> }) {
-  if (!(await getViewer()).admin) notFound();
+  if (!(await getRealViewer()).admin) notFound();
   const [items, { list: categories, editable }, q] = await Promise.all([allItems(), allCategories(), searchParams]);
   const ids = affiliateIds();
   const sponsors = sponsorsSet();

@@ -3,6 +3,17 @@
 .tileValue { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tileLabel { color: var(--text-secondary); font-size: 0.85rem; }
 .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+/* Seeing the site as someone else. */
+.views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.view {
+  composes: btn from global;
+  font: inherit; font-weight: 700; text-align: left; padding: 10px 12px; border-radius: 4px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+}
+.view span { display: block; margin-top: 2px; font-size: 0.8rem; font-weight: 400; color: var(--text-secondary); }
+.view[aria-pressed="true"] { border-color: var(--logo-yellow); }
+.viewsNote { margin: 10px 0 0; font-size: 0.85rem; max-width: 80ch; }
+@media (max-width: 760px) { .views { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .input { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); min-width: 0; flex: 1 1 220px; }
 .button {
   composes: btn from global;

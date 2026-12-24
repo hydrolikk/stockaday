@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { allPosts } from "@/lib/adminBlog";
 import { formatDate } from "@/lib/format";
-import { getViewer } from "@/lib/viewer";
+import { getRealViewer } from "@/lib/viewer";
 import styles from "../admin.module.css";
 import { createPost } from "./actions";
 
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Articles · Admin", robots: { index:
 const day = (iso: string | null) => (iso ? formatDate(iso.slice(0, 10)) : "—");
 
 export default async function ArticlesAdmin({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
-  if (!(await getViewer()).admin) notFound();
+  if (!(await getRealViewer()).admin) notFound();
   const posts = await allPosts();
   const { deleted } = await searchParams;
   return (

@@ -11,7 +11,7 @@ import { picturesOf } from "@/lib/streamPictures";
 import { myStreams } from "@/lib/streams";
 import { protectedAccount, userDetail } from "@/lib/userAdmin";
 import { TITLE_MAX } from "@/lib/userAdminRules";
-import { getViewer } from "@/lib/viewer";
+import { getRealViewer } from "@/lib/viewer";
 import { MAX_LEVEL, formatXp, levelFor, levelStart } from "@/lib/xp";
 import { setApproved, setPremiumOverride } from "../../actions";
 import { AdminForm } from "../AdminForm";
@@ -27,7 +27,7 @@ export const metadata: Metadata = { title: "User · Admin", robots: { index: fal
 const day = (iso: string | null) => (iso ? formatDate(iso.slice(0, 10)) : "—");
 
 export default async function AdminUserPage({ params }: { params: Promise<{ id: string }> }) {
-  const v = await getViewer();
+  const v = await getRealViewer();
   if (!v.admin || !v.user) notFound();
   const d = await userDetail(decodeURIComponent((await params).id));
   if (!d) notFound();
