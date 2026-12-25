@@ -76,7 +76,10 @@ export default function Privacy() {
         <li><strong>Moderation:</strong> if we suspend your account, when and the reason we give you;
           when we last signed your account out everywhere; and any custom title or level we set for
           you, which shows with your leaderboard name.</li>
-        <li><strong>Abuse protection:</strong> to limit repeated sign-in, search, vote, private leaderboard, watchlist and stream picture attempts, we keep
+        <li><strong>Name reports:</strong> when a player reports another&rsquo;s leaderboard name: who
+          reported it, the name, what is wrong with it, when, and what we decided. Only we see who
+          reported a name.</li>
+        <li><strong>Abuse protection:</strong> to limit repeated sign-in, search, vote, private leaderboard, watchlist, stream picture and name report attempts, we keep
           a one-way hash of your IP address and a counter for a few minutes. The hash cannot be
           turned back into the address, and it is deleted within a day.</li>
         <li><strong>Emails you send us</strong>, if you write to us.</li>
@@ -151,6 +154,7 @@ export default function Privacy() {
           delete it under the terms; deleting it removes them, your sign-in and your watchlist at
           once. <Link href="/delete-account">How to delete your account</Link>. A private
           leaderboard: until its owner deletes it or the account; your membership: until you leave or are removed.</li>
+        <li>Name reports: until the account that made the report, or the one it is about, is deleted.</li>
         <li>Our database keeps a short history of its changes, so that we can repair it after a mistake: what
           you delete leaves it within 7 days.</li>
         <li>Billing records: as long as tax law requires (often 6 to 10 years), at Stripe.</li>

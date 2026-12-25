@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { checkBoardName } from "@/lib/boardRules";
+import { isOffensive } from "@/lib/nameFilter";
 import {
   acceptInvite, cancelInvite, createBoard, declineInvite, deleteBoard, invitePlayer, joinByCode,
   leaveBoard, removeMember, renameBoard, resetJoinCode,
@@ -36,10 +37,16 @@ const boardId = (form: FormData) => {
   return Number.isSafeInteger(n) && n > 0 ? n : null;
 };
 
+function boardName(form: FormData) {
+  const check = checkBoardName(String(form.get("name") ?? "").slice(0, 200));
+  return check.ok && isOffensive(check.value)
+    ? { ok: false as const, error: "That name has a word we don't allow. Pick another." } : check;
+}
+
 export async function createBoardAction(_prev: BoardReply, form: FormData): Promise<BoardReply> {
   const p = await player();
   if ("message" in p) return p;
-  const check = checkBoardName(String(form.get("name") ?? "").slice(0, 200));
+  const check = boardName(form);
   if (!check.ok) return { ok: false, message: check.error };
   const r = await createBoard(p.id, check.value);
   return r.ok ? done("Created. Invite players or share the join link.") : { ok: false, message: r.error };
@@ -48,7 +55,7 @@ export async function createBoardAction(_prev: BoardReply, form: FormData): Prom
 export async function renameBoardAction(_prev: BoardReply, form: FormData): Promise<BoardReply> {
   const p = await player();
   if ("message" in p) return p;
-  const check = checkBoardName(String(form.get("name") ?? "").slice(0, 200));
+  const check = boardName(form);
   if (!check.ok) return { ok: false, message: check.error };
   const r = await renameBoard(p.id, check.value);
   return r.ok ? done("Saved.") : { ok: false, message: r.error };

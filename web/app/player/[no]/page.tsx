@@ -18,6 +18,8 @@ import { getViewer } from "@/lib/viewer";
 import { leaderboard, playerStreaks, playerXp, xpBoard } from "@/lib/votes";
 import { streamsOf } from "@/lib/streams";
 import { levelFor } from "@/lib/xp";
+import { hasReported } from "@/lib/nameReports";
+import { ReportName } from "./ReportName";
 import styles from "./player.module.css";
 
 // A player's public profile (SPEC §5.11), reached from their name on a board. Read at request
@@ -64,9 +66,10 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
   const current: Season = seasonOf(today);
 
   const achievements = await achievementsFor(p.userId, today); // first: it may award XP
-  const [xp, streaks, streams, h2h, ...boards] = await Promise.all([
+  const [xp, streaks, streams, h2h, reported, ...boards] = await Promise.all([
     playerXp(p.userId), playerStreaks(p.userId, today), streamsOf([p.userId]),
     me && !own ? headToHead(me, p.userId, today) : null,
+    p.nickname && !own && !p.bot ? hasReported(me, p.userId, p.nickname) : null, // null: no name to report
     xpBoard(p.userId, current), xpBoard(p.userId, null),
     ...HORIZONS.flatMap((h) => [leaderboard(p.userId, h, current), leaderboard(p.userId, h, null)]),
   ]);
@@ -113,6 +116,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
               {p.bot && <p className={styles.sub} data-testid="bot-label">Robot player: an automated account.</p>}
               <p className={styles.sub}>Player since {MONTH.format(new Date(`${p.memberSince}T00:00:00Z`))}</p>
             </div>
+            {reported !== null && <ReportName playerNo={p.playerNo} name={p.name} signedIn={me !== null} reported={reported} />}
             {own && (
               <p className={styles.ownNote} data-testid="own-note">
                 This is how other players see you. <Link href="/account">Your account</Link>

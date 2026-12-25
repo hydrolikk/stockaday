@@ -622,7 +622,7 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   (`RATE_LIMIT_AUTH`, default 10) for POSTs to Neon Auth's sign-in, sign-up, email-code and
   reset endpoints and the e2e test routes; `search` (`RATE_LIMIT_SEARCH`, default 60) for
   `/api/search`; `vote` (`RATE_LIMIT_VOTE`, default 20) for votes and leaderboard name changes
-  (§5.11); `board` (`RATE_LIMIT_BOARD`, default 30) for private leaderboard changes; `watch` (`RATE_LIMIT_WATCH`, default 60) for watchlist changes (§5.12). Over the limit: 429 with `Retry-After`, and the forms say "Too many tries".
+  (§5.11); `report` (10) for name reports; `board` (`RATE_LIMIT_BOARD`, default 30) for private leaderboard changes; `watch` (`RATE_LIMIT_WATCH`, default 60) for watchlist changes (§5.12). Over the limit: 429 with `Retry-After`, and the forms say "Too many tries".
   Rows older than a day are deleted as requests go. Without `ACCOUNTS_DATABASE_URL` or on a
   database error, nothing is limited. In e2e, localhost is not counted.
 - **Our side of a user:** `app_users` (migration 0011), keyed by the Neon Auth user id, created on
@@ -636,7 +636,7 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   once), and maps `checkout.session.completed` and `customer.subscription.created/updated/deleted`
   onto `app_users` (`web/lib/billing.ts`, pure). An event for an older subscription never ends
   access a newer one gives.
-- **Admin dashboard** (`/admin`, admins only, 404 for anyone else): counts, the sign-up switch,
+- **Admin dashboard** (`/admin`, admins only, 404 for anyone else): counts, reported names (§5.11), the sign-up switch,
   invitations (inviting an existing account approves it), users with search, channel icons, plan,
   renewal, last seen, streamer, approve and free-access toggles, and data health (last run of each job, failures in 7 days,
   latest price session and stored pick). Every server action checks the admin again.
@@ -675,8 +675,8 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   `admin`; under the e2e fake sign-in they are skipped.
 - **Deleting an account** (`web/lib/deleteAccount.ts`): its owner from the bottom of `/account`, or an
   admin. Stripe cancels any subscription at once; then, in one transaction, the `app_users` row goes
-  and takes the votes, XP, streaks, achievements, private leaderboards, watchlist, channels and
-  pictures with it, any invitation to that email goes, and Neon Auth removes the sign-in. If Stripe or
+  and takes the votes, XP, streaks, achievements, private leaderboards, watchlist, channels,
+  pictures and name reports (made by them or about them) with it, any invitation to that email goes, and Neon Auth removes the sign-in. If Stripe or
   Neon Auth refuses, nothing is deleted here (a subscription already cancelled stays cancelled).
   - The owner types their email to confirm. Neon Auth deletes a sign-in at its owner's request
     (`deleteUser`) only within a day of signing in, so after 23 hours the page asks to log in again
@@ -696,7 +696,7 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   (`web/lib/authClient.ts`); only a call that got no answer shows "Could not reach the server".
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
   invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items`, `lifestyle_categories` (§5.10) and
-  `pick_votes`, `private_boards`, `private_board_members` and `private_board_invites` (§5.11)
+  `pick_votes`, `name_reports`, `private_boards`, `private_board_members` and `private_board_invites` (§5.11)
   and `watchlist` (§5.12), `xp_adjustments`, `stream_links`, `stream_pictures`, insert `achievement_awards` (§5.11), and delete `app_users` (deleting an account),
   and read `pick_results`, `stock_of_the_day`, `xp_events`, `player_stats`,
   `player_xp` and `xp_ledger`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
@@ -906,6 +906,22 @@ Registered users call the stock of the day twice: will it close higher or lower 
   digits, spaces, `-` and `_`, unique regardless of case, with staff-like names and
   "Player <n>" refused (`web/lib/nickname.ts`). Until set, the player shows as
   "Player <player_no>". The board never shows emails or account names.
+- **Word filter** (`web/lib/nameFilter.ts`, pure and tested): a player cannot pick a leaderboard name, nor
+  name a private leaderboard, with an English or French slur, insult or vulgar word. It reads
+  through digits (`sh1t`), stretched letters, mixed capitals and letters spelled out (`f u c k`).
+  Most words count only when they stand alone, so Scunthorpe, Therapist or "Class 455" pass. It
+  checks names as they are picked, not those already in use, and not what an admin types.
+- **Name reports** (`name_reports`, migration 0036, `web/lib/nameReports.ts`). A profile has "Report this
+  name" under the player's name, for a name they chose: not for "Player <n>", a robot or yourself.
+  A visitor logs in first. The reporter says that the name is offensive or pretends to be someone else;
+  one report per reporter and name, and the player is not told who made it.
+  - `/admin` lists the reported names, most reported first, with the reasons and who reported them.
+    "Remove the name" puts "Player <n>" back, and nobody can pick that name again (whatever its
+    case) while the reports exist; "Keep the name" closes them. If the player has changed it
+    since, the list says so and offers "Dismiss".
+  - Setting or clearing a player's name by hand (`/admin/users/[id]`) settles the open reports of the old
+    one, and gives a removed name back when the admin types it.
+  - The rows go with either account.
 - **Player profiles** (`/player/<player_no>`, `web/lib/profile.ts`, noindex, not in the sitemap).
   A name on a board links to that player's profile; your own name links to `/account`. Your own
   profile says "This is how other players see you". The profile shows: the name, an initial
@@ -1051,7 +1067,7 @@ Registered users call the stock of the day twice: will it close higher or lower 
 - **Private leaderboards** (for streamers and friends; `web/lib/privateBoards.ts`, rules in
   `web/lib/boardRules.ts`). Any signed-in player may create one (at most one each) from
   "Private leaderboards" on `/account`: a name of 3–40 letters, digits, spaces and `' . ! & - _`,
-  with names that pass for the site refused. The owner invites players by leaderboard name (any
+  with names that pass for the site or fail the word filter (above) refused. The owner invites players by leaderboard name (any
   case; "Player <n>" for one without a name; at most 100 waiting invitations), cancels
   invitations, removes members, renames or deletes the board, and shares a join link
   (`/leaderboard/join/<code>`, 12 characters, noindex) that any signed-in player can open to join

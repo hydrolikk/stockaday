@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { nameSetByAdmin } from "@/lib/nameReports";
 import { checkNickname } from "@/lib/nickname";
 import {
   clearAdjustment, deleteUser, protectedAccount, setCustomTitle, setLevel, signOutEverywhere, suspend,
@@ -50,6 +51,7 @@ export async function renameAction(_p: AdminReply, form: FormData): Promise<Admi
     nickname = c.value;
   }
   if (!(await setNickname(t.d.account.userId, nickname))) return fail("Another player has that name.");
+  await nameSetByAdmin(t.d.account.userId, t.d.nickname, nickname);
   return done(t.d.account.userId, nickname ? `Name set to ${nickname}.` : "Name cleared.");
 }
 

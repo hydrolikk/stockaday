@@ -7,6 +7,8 @@ import { maySubscribe } from "@/lib/access";
 import { closeAccount, removeOwnSignIn } from "@/lib/deleteAccount";
 import { TOO_OLD, recentSignIn, sameEmail } from "@/lib/deletionRules";
 import { legalInfo } from "@/lib/legal";
+import { isOffensive } from "@/lib/nameFilter";
+import { wasRemoved } from "@/lib/nameReports";
 import { checkNickname } from "@/lib/nickname";
 import { requestOrigin } from "@/lib/origin";
 import { TOO_MANY, authLimit, hit, voteLimit } from "@/lib/rateLimit";
@@ -101,6 +103,8 @@ export async function saveNickname(_prev: NicknameReply, form: FormData): Promis
   }
   const check = checkNickname(raw);
   if (!check.ok) return { ok: false, message: check.error, value: raw };
+  if (isOffensive(check.value)) return { ok: false, message: "That name has a word we don't allow. Pick another.", value: raw };
+  if (await wasRemoved(check.value)) return { ok: false, message: "That name was removed after a report. Pick another.", value: raw };
   if (!(await setNickname(v.user.id, check.value))) {
     return { ok: false, message: "Another player has that name. Pick another.", value: raw };
   }
