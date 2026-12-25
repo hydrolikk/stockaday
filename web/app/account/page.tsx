@@ -97,6 +97,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               </form>
             )}
             {v.premium && <Link href="/past-picks" className={styles.secondary}>Past picks</Link>}
+            {a.notifications && <Link href="/notifications" className={styles.secondary}>Notifications</Link>}
             <SignOutButton fake={fakeAuth()} className={styles.secondary} />
           </div>
           <NicknameForm nickname={player.nickname} fallback={player.fallback} />

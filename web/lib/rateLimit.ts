@@ -32,6 +32,9 @@ export const watchLimit = (): Limit => ({ scope: "watch", max: envInt("RATE_LIMI
 /** A streamer's picture changes: per IP and minute. */
 export const pictureLimit = (): Limit => ({ scope: "picture", max: 20, windowSec: 60 });
 
+/** Notifications read and switched on or off: per IP and minute. */
+export const noticeLimit = (): Limit => ({ scope: "notice", max: 30, windowSec: 60 });
+
 /** Reports of a player's name: per IP and minute. */
 export const reportLimit = (): Limit => ({ scope: "report", max: 10, windowSec: 60 });
 

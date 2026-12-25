@@ -68,6 +68,9 @@ export default function Privacy() {
         <li><strong>Watchlist:</strong> for members, the stocks you add to your watchlist, when you
           added them and which ones you compare. Only you see it, and it is deleted with your
           account.</li>
+        <li><strong>Notifications:</strong> which kinds you turned on or off, and how far you have read
+          the list, so the bell knows what is new. The list itself is not stored: each time, it is
+          worked out from your calls, XP, invitations and watchlist.</li>
         <li><strong>Usage statistics:</strong> pages viewed, referrer, country, browser and device
           type, counted by Vercel Web Analytics without cookies and without identifying you.</li>
         <li><strong>Error reports:</strong> when the site breaks, a report of the error with the page
@@ -79,7 +82,7 @@ export default function Privacy() {
         <li><strong>Name reports:</strong> when a player reports another&rsquo;s leaderboard name: who
           reported it, the name, what is wrong with it, when, and what we decided. Only we see who
           reported a name.</li>
-        <li><strong>Abuse protection:</strong> to limit repeated sign-in, search, vote, private leaderboard, watchlist, stream picture and name report attempts, we keep
+        <li><strong>Abuse protection:</strong> to limit repeated sign-in, search, vote, private leaderboard, watchlist, notification, stream picture and name report attempts, we keep
           a one-way hash of your IP address and a counter for a few minutes. The hash cannot be
           turned back into the address, and it is deleted within a day.</li>
         <li><strong>Emails you send us</strong>, if you write to us.</li>

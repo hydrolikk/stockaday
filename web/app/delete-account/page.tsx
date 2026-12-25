@@ -66,7 +66,7 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
         <li>Your sign-in: your email address, name and password, and the link to your Google account if you use it.</li>
         <li>Your votes, XP, level, achievements, leaderboard name and public player page.</li>
         <li>The private leaderboards you created, for all their members, and your place in others.</li>
-        <li>Your watchlist, your linked Twitch and Kick channels and your stream pictures.</li>
+        <li>Your watchlist, your notification settings, your linked Twitch and Kick channels and your stream pictures.</li>
         <li>The reports you made of other players&rsquo; names, and those about yours.</li>
         <li>Your membership, if you have one: it is cancelled and you are not charged again.</li>
       </ul>

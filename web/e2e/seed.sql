@@ -318,8 +318,10 @@ INSERT INTO pick_votes (user_id, pick_date, horizon_days, direction) VALUES
 
 -- The closes behind each score (made up, in line with its outcome). The players have all seen
 -- these results (results_seen_at is the seeding time), so no test meets the results reveal unless
--- it winds that back.
-UPDATE pick_results r SET start_close = d.close, resolved_at = r.end_session + interval '23 hours',
+-- it winds that back. The two of this month were scored one and two days ago, whatever today is.
+UPDATE pick_results r SET start_close = d.close,
+  resolved_at = CASE r.pick_date WHEN '2026-12-09' THEN now() - interval '1 day'
+    WHEN '2026-12-08' THEN now() - interval '2 days' ELSE r.end_session + interval '23 hours' END,
   end_close = d.close * CASE r.horizon_days WHEN 90 THEN 0.88 ELSE CASE r.outcome WHEN 'up' THEN 1.0236 ELSE 0.9688 END END
 FROM daily_prices d WHERE d.security_id = r.security_id AND d.session_date = r.start_session;
 

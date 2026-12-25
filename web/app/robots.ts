@@ -7,7 +7,7 @@ import { indexable, siteUrl } from "@/lib/demo";
 export default function robots(): MetadataRoute.Robots {
   if (indexable()) {
     return {
-      rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/admin", "/account", "/auth/", "/login"] },
+      rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/admin", "/account", "/notifications", "/auth/", "/login"] },
       sitemap: `${siteUrl()}/sitemap.xml`,
     };
   }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { isDemo } from "@/lib/demo";
 import { getViewer } from "@/lib/viewer";
+import { Bell } from "./Bell";
 import { HeaderMenu, HeaderSearch } from "./HeaderMenu";
 import { type Tab } from "@/lib/tabs";
 import { HeaderTabs } from "./HeaderTabs";
@@ -12,7 +13,7 @@ import styles from "./SiteHeader.module.css";
 import { StreamerPictures } from "./StreamerPictures";
 
 // The header (SPEC §5.4, §5.6): the logo, then members' search, signed-in non-members' way to
-// become one, or visitors' Register and Log in, and the menu; under it, the tab strip. Members get
+// become one, or visitors' Register and Log in, the bell and the menu; under it, the tab strip. Members get
 // the archive (past picks) and their watchlist. With accounts off, everyone is a member and no
 // account links show. A streamer's own pictures come with it, on the sides of the page (§5.11),
 // and the bar of an admin who is seeing the site as someone else.
@@ -38,7 +39,7 @@ export async function SiteHeader() {
             {v.user && !v.premium && (
               <PageLink href="/pricing" className={styles.upgrade} aria-label="Unlock every stock">
                 <span className={styles.long}>Unlock every stock</span>
-                <span className={styles.short} aria-hidden="true">Unlock all</span>
+                <span className={styles.short} aria-hidden="true">Unlock</span>
               </PageLink>
             )}
             {v.accounts && !v.user && (
@@ -47,6 +48,7 @@ export async function SiteHeader() {
                 <Link href="/auth/sign-in" className={styles.signIn}>Log in</Link>
               </span>
             )}
+            {v.account?.notifications && <Bell account={v.account} premium={v.premium} />}
             <HeaderMenu>
               {v.accounts && (v.user ? (
                 <PageLink href="/account" data-testid="account-link">Account</PageLink>

@@ -203,7 +203,8 @@ filings (
   is_earnings    boolean NOT NULL DEFAULT false,
   title          text NOT NULL,                 -- generated, e.g. '8-K — Results of Operations (Item 2.02)'
   url            text NOT NULL,                 -- primary document on sec.gov
-  session_date   date NOT NULL                  -- trading session it is plotted on (§6.1)
+  session_date   date NOT NULL,                 -- trading session it is plotted on (§6.1)
+  added_at       timestamptz DEFAULT now()      -- when it reached us (§5.11); null before migration 0037
 )  -- retained: last 10 years
 
 fundamental_facts (
@@ -452,6 +453,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | `/stock/[ticker]` | `StockPage` for any stock. Tickers are case-insensitive and redirect to the canonical uppercase form. Old tickers from `ticker_history` redirect to the current one. Unknown tickers show a 404 page with search. |
 | `/past-picks` | A list of past picks with date, ticker, name and the return since the pick date. |
 | `/watchlist` | Members: the watchlist and the comparator (§5.12). |
+| `/notifications` | Signed-in users: what happened to their calls, XP, invitations and watchlist, with a switch for each kind (§5.11). |
 | `/market` | Everyone: market breadth and sector performance (§5.14). Linked from the header. |
 | `/about` | Methodology: data sources, how events are placed on the chart, and every analytics formula from §6, including the financial ratios (`/about#ratios`). Doubles as portfolio documentation. |
 | `/lifestyle`, `/lifestyle/[category]` | Curated things to buy, by category, with affiliate links (§5.10). Open without the password. |
@@ -509,7 +511,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 
 ### 5.4 Design
 - **Logo** ("candle sunrise"): red candlesticks rising toward a yellow sun on the horizon, next to the wordmark "stockaday." in heavy italic, the "a" between "stock" and "day" in the logo's red and the full stop in its yellow (`Logo` in `web/components/LogoMark.tsx`). It sits at the top left and links to today's stock (`/`), filling most of the bar's height: the mark 44 px, the wordmark 34 px, shrinking with the screen under 384 and 416 px (to 32 and 22 px at 320) so a visitor's Register button still fits beside it, even where the device's font is wide. Page titles and text keep the name "Stock A Day". Its colours follow the theme (`--logo-red`, `--logo-yellow`; deeper on Light, with a soft glow on Miami). The browser-tab icon (`app/icon.svg`, `favicon.ico`) and the home-screen icon (`apple-icon.png`, on anthracite) use the same drawing.
-- **Header** (`web/components/SiteHeader.tsx`): a bar with the logo on the left and, on the right, the search box (members; on screens of 760 px or less a magnifier opens it on its own row under the bar), "Unlock every stock" (signed-in non-members; "Unlock all" on phones) or Register and Log in (visitors; at 480 px or less only Register, as Log in heads the menu), and a menu button. The menu opens a panel under the bar: Account, or Log in and Register; Admin (admins); Membership (non-members); About; and the colour themes. Escape, a click outside, a link or a new page closes it. Under the bar, the **tab strip** (`HeaderTabs.tsx`, rules in `web/lib/tabs.ts`): Today, Archive (`/past-picks`, members), Watchlist (members), Leaderboard (accounts on), Market, Blog and Lifestyle (not on the demo). It is one row that scrolls sideways when the tabs don't fit, never the page, fading at the edge that has more; the current page's tab is bold with a yellow bar under it and is scrolled into view. A tab is current on its page and the pages under it; player profiles are under Leaderboard; stock pages have none.
+- **Header** (`web/components/SiteHeader.tsx`): a bar with the logo on the left and, on the right, the search box (members; on screens of 760 px or less a magnifier opens it on its own row under the bar), "Unlock every stock" (signed-in non-members; "Unlock" on phones) or Register and Log in (visitors; at 480 px or less only Register, as Log in heads the menu), the bell (signed-in users; it counts the new notifications, §5.11) and a menu button. The menu opens a panel under the bar: Account, or Log in and Register; Admin (admins); Membership (non-members); About; and the colour themes. Escape, a click outside, a link or a new page closes it. Under the bar, the **tab strip** (`HeaderTabs.tsx`, rules in `web/lib/tabs.ts`): Today, Archive (`/past-picks`, members), Watchlist (members), Leaderboard (accounts on), Market, Blog and Lifestyle (not on the demo). It is one row that scrolls sideways when the tabs don't fit, never the page, fading at the edge that has more; the current page's tab is bold with a yellow bar under it and is scrolled into view. A tab is current on its page and the pages under it; player profiles are under Leaderboard; stock pages have none.
 - A clean, neutral layout with three colour themes, picked in the header's menu and kept in the browser (`localStorage`): **Dark** (the default for everyone), **Light**, and **Miami** (the dark theme's own page, header and hairline colours, which it inherits, with neon red headings and price line and neon yellow links and accents, brighter cousins of midnight cherry #430107 and amber yellow #FECD00). Every text and chart colour keeps at least 4.5:1 contrast on its theme's surfaces.
 - **Fonts** (`web/app/layout.tsx`): Manrope for all text (body 500, headings 700, the company name
   800) and Geist Mono 600 for ticker symbols shown as labels (stock header, search results, Archive,
@@ -865,6 +867,33 @@ Registered users call the stock of the day twice: will it close higher or lower 
   player leaves or closes it, even when the page refreshes under it. Existing players started from the day of
   the migration and new accounts start from the day they join. "See all your calls" leads to the
   list on `/leaderboard`. The card reports past closes only: no forecast, no advice.
+- **Notifications** (`/notifications`, noindex, signed-in users; the bell in the header; rules and
+  wording in `web/lib/notificationRules.ts`, data in `web/lib/notifications.ts`): the last 30 days,
+  newest first, each line with how long ago it was and a link to what it is about; 20 lines, then
+  "Show more". A visitor is sent to log in.
+  - **Kinds**, each with a switch on the page: a call is scored (right, wrong, or not counted, with
+    the move and the XP); a level or an achievement (backfilled ones are left out; a night that
+    passes several levels says the last); an invitation to a private leaderboard, until it is
+    answered; members' watchlist: an earnings release, insider trades (one line for each stock and
+    night: how many bought and sold, and for how much) and moves of 5% or more in a day (one line for
+    each day, the largest five named), only since the stock was added; a new blog article (the only
+    one off unless switched on). A kind that is off is neither listed nor counted. They say what
+    happened: no forecast, no advice.
+  - **Nothing is stored when something happens**: the list is worked out on each read from the
+    scores, XP, awards, invitations, filings, prices and articles, so the jobs do nothing for it. A
+    line's time is when it reached the site, not when it happened: `pick_results.resolved_at`,
+    `filings.added_at` (null, so never listed, for the filings stored before migration 0037),
+    `insider_filings.fetched_at`, and for a price the end of the first nightly price update
+    (`job_runs`) after that day's close. Filings more than a week old when they arrive, such as a new
+    listing's history, are not news.
+  - **The bell's number** ("9+" from 10) is what is newer than `app_users.notifications_seen_at`,
+    without the calls and levels that the homepage's results card has already shown
+    (`results_seen_at`). Opening the page on a visible tab moves it to the newest line, on every
+    device; the new lines keep their yellow dot for that visit. The number is streamed after the page, which
+    never waits for it, and the bell shows without one if it can't be read. Players start from the day
+    of the migration, new accounts from the day they join. Until the migration has run there is no
+    bell and the page is a 404.
+  - `app_users.notify` holds only the switches that are not at their default.
 - **Leaderboard** (`/leaderboard`, public, in the header and the sitemap): a 1 week / 90 days
   switch (`?h=90`); each horizon has two top-50 tables, most right guesses (ties: better accuracy)
   and best accuracy (right / (right + wrong), at least `LEADERBOARD_MIN_VOTES` (default 10) scored
@@ -1081,10 +1110,10 @@ Registered users call the stock of the day twice: will it close higher or lower 
   limited to members, with every member's whole voting record counted, and a header with the
   board's name, owner and member count. Anyone else gets 404 for `?b=`. Private boards are
   noindex.
-- **Data** (migrations 0015 to 0019, and 0030): `pick_votes (user_id, pick_date, horizon_days, direction,
+- **Data** (migrations 0015 to 0019, 0030 and 0037): `pick_votes (user_id, pick_date, horizon_days, direction,
   created_at)`, written by `web_app`; `pick_results (pick_date, horizon_days, ...)`, `xp_events
   (user_id, kind, pick_date, horizon_days, xp)` and `player_stats`, written by the jobs and read by
-  `web_app`; the `player_xp` and `xp_ledger` views; `app_users.nickname`, `player_no` and `results_seen_at`; `private_boards (owner_id unique, name, join_code)`,
+  `web_app`; the `player_xp` and `xp_ledger` views; `app_users.nickname`, `player_no`, `results_seen_at`, `notifications_seen_at` and `notify`; `private_boards (owner_id unique, name, join_code)`,
   `private_board_members` and `private_board_invites`, written by `web_app`. `/privacy` and
   `/terms` describe the votes, the public names, private leaderboards and the rules.
 

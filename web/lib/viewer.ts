@@ -30,8 +30,12 @@ type Row = {
   stripe_customer_id: string | null; subscription_status: string | null;
   current_period_end: Date | null; created_at: Date; last_seen_at: Date;
   custom_title: string | null; suspended_at: Date | null; suspended_reason: string | null;
-  sessions_revoked_at: Date | null;
+  sessions_revoked_at: Date | null; results_seen_at: Date;
+  notifications_seen_at?: Date; notify?: Record<string, unknown>; // absent until migration 0037 has run
 };
+
+/** Postgres keeps microseconds, a JS Date drops them: rounded up, as the notices' own times are. */
+const endOfMs = (d: Date) => d.getTime() + 1;
 
 export function toAccount(r: Row): Account {
   return {
@@ -43,6 +47,8 @@ export function toAccount(r: Row): Account {
     createdAt: r.created_at.toISOString(), lastSeenAt: r.last_seen_at.toISOString(),
     customTitle: r.custom_title, suspendedAt: r.suspended_at?.toISOString() ?? null,
     suspendedReason: r.suspended_reason, sessionsRevokedAt: r.sessions_revoked_at?.toISOString() ?? null,
+    notifications: r.notifications_seen_at && r.notify
+      ? { seenAt: endOfMs(r.notifications_seen_at), resultsSeenAt: endOfMs(r.results_seen_at), changed: r.notify } : null,
   };
 }
 

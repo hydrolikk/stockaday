@@ -27,6 +27,7 @@ const middle = (b: { y: number; height: number }) => b.y + b.height / 2;
 
 for (const who of [
   { name: "admin", as: ADMIN_EMAIL }, { name: "member", as: undefined }, { name: "visitor", as: null },
+  { name: "free", as: "header-free@example.com" },
 ]) {
   test(`the ${who.name} header fits from 1280 down to 360 px`, async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "the desktop window is resized; phones have their own test");
@@ -58,16 +59,17 @@ for (const who of [
   });
 }
 
-test("a wide system font keeps Register beside the logo", async ({ page }) => {
+for (const who of [{ link: "Register", as: null }, { link: "Unlock and the bell", as: "header-free@example.com" }])
+test(`a wide system font keeps ${who.link} beside the logo`, async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "the desktop window is resized");
-  await login(page, "/", { as: null });
+  await login(page, "/", { as: who.as });
   // The wordmark is in the device's own font: 4.2 to 5.8 em wide in those tried. Wider still here.
   await page.locator("[data-wordmark]").evaluate((el) => { el.style.display = "inline-block"; el.style.width = "5.9em"; });
   for (const width of [320, 340, 360, 375, 384, 393, 400, 401, 412, 416, 430, 431, 480, 481]) {
     await page.setViewportSize({ width, height: 800 });
     const s = await layout(page);
     expect(s.bar!.height, `one line at ${width}px`).toBe(58);
-    expect(s.actions!.x, `Register after the logo at ${width}px`).toBeGreaterThan(s.logo!.x + s.logo!.width);
+    expect(s.actions!.x, `${who.link} after the logo at ${width}px`).toBeGreaterThan(s.logo!.x + s.logo!.width);
     expect(s.actions!.x + s.actions!.width, `inside at ${width}px`).toBeLessThanOrEqual(width);
   }
 });

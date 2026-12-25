@@ -25,7 +25,7 @@ describe("demo mode (SPEC §5.5)", () => {
     vi.stubEnv("DEMO_MODE", "1");
     vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "demo.example.com");
     expect(robots()).toEqual({
-      rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/admin", "/account", "/auth/", "/login"] },
+      rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/admin", "/account", "/notifications", "/auth/", "/login"] },
       sitemap: "https://demo.example.com/sitemap.xml",
     });
   });

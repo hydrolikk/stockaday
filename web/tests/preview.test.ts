@@ -7,7 +7,7 @@ const account: Account = {
   userId: "u1", email: "admin@example.com", name: "Ann", approved: true, premiumOverride: true, streamer: false,
   showPictures: true, stripeCustomerId: "cus_real", subscriptionStatus: "past_due", currentPeriodEnd: "2026-01-01T00:00:00.000Z",
   createdAt: "2026-01-01T00:00:00.000Z", lastSeenAt: "2026-01-01T00:00:00.000Z", customTitle: "Boss",
-  suspendedAt: null, suspendedReason: null, sessionsRevokedAt: null,
+  suspendedAt: null, suspendedReason: null, sessionsRevokedAt: null, notifications: null,
 };
 const admin: Viewer = {
   accounts: true, admin: true, premium: true, account,
