@@ -30,6 +30,10 @@ Legend: [ ] to do, [x] done, (Claude) = Claude can do it once you say so.
 - [x] Give your own sign-in the Neon Auth role `admin` (Users list, or ask Claude). The admin
       dashboard's suspend, sign-out-everywhere and delete buttons run through Neon Auth as you,
       and Neon Auth refuses them otherwise (the dashboard says so; nothing is deleted).
+- [ ] Try "Delete my account" once on the live site: register with a spare email address, delete that
+      account from the bottom of `/account`, and check that logging in with it no longer works. Neon's
+      documentation offers the call, but only a real account shows that the hosted service allows it.
+      If it does not, the page says that the account could not be deleted, and nothing is lost.
 - At launch: see section 7 (Resend SMTP, Allow Localhost off).
 
 ## 2b. Google sign-in

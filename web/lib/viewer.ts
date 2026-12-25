@@ -4,7 +4,7 @@ import { cache } from "react";
 import { type Account, hasPremium, isAdmin, sessionBlock } from "./access";
 import { accountsSql } from "./accountsDb";
 import { PREVIEW_COOKIE, type Preview, previewAs, previewKind } from "./preview";
-import { type SessionUser, accountsEnabled, getSessionUser } from "./session";
+import { type SessionUser, accountsEnabled, getSessionUser, sessionStillThere } from "./session";
 
 // The visitor as one page render sees them (SPEC §5.6). With accounts off (the demo, or before
 // Neon Auth is set up) everyone sees everything, exactly as before accounts existed.
@@ -21,6 +21,7 @@ export interface Viewer {
 }
 
 const OPEN: Viewer = { accounts: false, user: null, account: null, admin: false, premium: true };
+const VISITOR: Viewer = { accounts: true, user: null, account: null, admin: false, premium: false };
 
 type Row = {
   user_id: string; email: string; name: string | null; approved: boolean; premium_override: boolean;
@@ -48,9 +49,10 @@ export function toAccount(r: Row): Account {
 /**
  * The account row for a signed-in user, created on their first visit. A new account is
  * approved (may subscribe) when sign-ups are open, its email was invited, or it is an admin;
- * otherwise it waits for an admin. last_seen_at is written at most every ten minutes.
+ * otherwise it waits for an admin. last_seen_at is written at most every ten minutes. Null for a
+ * session that outlived its deleted account: it must not bring the account back.
  */
-async function ensureAccount(u: SessionUser, admin: boolean): Promise<Account> {
+async function ensureAccount(u: SessionUser, admin: boolean): Promise<Account | null> {
   const sql = accountsSql();
   const found = await sql<Row[]>`SELECT * FROM app_users WHERE user_id = ${u.id}`;
   if (found.length) {
@@ -64,6 +66,7 @@ async function ensureAccount(u: SessionUser, admin: boolean): Promise<Account> {
     }
     return toAccount(r);
   }
+  if (!(await sessionStillThere())) return null;
   const [r] = await sql<Row[]>`
     INSERT INTO app_users (user_id, email, name, approved)
     VALUES (${u.id}, ${u.email}, ${u.name}, ${admin}
@@ -81,15 +84,13 @@ async function ensureAccount(u: SessionUser, admin: boolean): Promise<Account> {
 export const getRealViewer = cache(async (): Promise<Viewer> => {
   if (!accountsEnabled()) return OPEN;
   const user = await getSessionUser();
-  if (!user) return { accounts: true, user: null, account: null, admin: false, premium: false };
+  if (!user) return VISITOR;
   const admin = isAdmin(user, process.env.ADMIN_EMAILS);
   const account = await ensureAccount(user, admin);
+  if (!account) return VISITOR;
   const block = sessionBlock(account, user.sessionStart, admin);
   if (block) {
-    return {
-      accounts: true, user: null, account: null, admin: false, premium: false,
-      blocked: { kind: block, reason: block === "suspended" ? account.suspendedReason : null },
-    };
+    return { ...VISITOR, blocked: { kind: block, reason: block === "suspended" ? account.suspendedReason : null } };
   }
   return { accounts: true, user, account, admin, premium: hasPremium(account, admin) };
 });

@@ -45,6 +45,11 @@ details.boardForm > summary { cursor: pointer; }
   font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 8px; cursor: pointer; min-height: 44px;
   border: 1px solid var(--loss); background: transparent; color: var(--loss);
 }
+/* Deleting the account. */
+.deleteButton { margin-top: 12px; }
+.deleteForm { display: grid; gap: 10px; justify-items: start; margin-top: 14px; max-width: 640px; }
+.deleteForm p { margin: 0; }
+.deleteForm strong { overflow-wrap: anywhere; }
 /* Streaming channels. */
 .streams { list-style: none; margin: 14px 0 0; padding: 0; display: grid; max-width: 640px; }
 .streams li {

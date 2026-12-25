@@ -7,7 +7,7 @@ import { login } from "./helpers";
 const PAGES = [
   "/", "/market", "/stock/KO", "/past-picks", "/watchlist", "/leaderboard", "/blog",
   "/blog/staples-steady-as-banks-wobble-2026-12-04", "/lifestyle", "/lifestyle/books", "/about", "/pricing", "/account",
-  "/admin", "/terms", "/privacy", "/disclaimer",
+  "/admin", "/terms", "/privacy", "/disclaimer", "/delete-account",
 ];
 
 for (const width of [412, 360]) {

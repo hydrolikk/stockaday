@@ -2,7 +2,7 @@ import "server-only";
 import { type Account, isAdminEmail } from "./access";
 import { accountsSql } from "./accountsDb";
 import { banSignIn, endSessions, removeSignIn, unbanSignIn } from "./authAdmin";
-import { fakeStripe, stripe } from "./stripe";
+import { closeAccount } from "./deleteAccount";
 import { adjustmentFor } from "./userAdminRules";
 import { toAccount } from "./viewer";
 
@@ -105,28 +105,15 @@ export async function signOutEverywhere(userId: string): Promise<string | null> 
   return err && `Signed out on the site, but ${lower(err)}`;
 }
 
-/**
- * Deletes the account for good: cancels its Stripe subscription, removes its sign-in at Neon
- * Auth, then deletes the user row, which takes the votes, XP, boards and watchlist with it.
- * Stops before deleting anything here if Stripe or Neon Auth refuses (the subscription stays
- * cancelled if only Neon Auth refused). Returns an error, or null.
- */
+/** Deletes the account for good (lib/deleteAccount.ts). Returns an error, or null. */
 export async function deleteUser(d: UserDetail): Promise<string | null> {
-  const status = d.account.subscriptionStatus;
-  let cancelled = false;
-  if (d.subscriptionId && status && status !== "canceled" && status !== "incomplete_expired" && !fakeStripe()) {
-    try {
-      await stripe().subscriptions.cancel(d.subscriptionId);
-      cancelled = true;
-    } catch (err) {
-      const code = (err as { code?: string }).code;
-      if (code !== "resource_missing") return `Stripe could not cancel the subscription: ${(err as Error).message}`;
-    }
-  }
-  const err = await removeSignIn(d.account.userId);
-  if (err) return `${cancelled ? "Subscription cancelled, but nothing deleted" : "Nothing deleted"}: ${lower(err)}`;
-  await accountsSql()`DELETE FROM app_users WHERE user_id = ${d.account.userId}`;
-  return null;
+  const { userId, email, subscriptionStatus } = d.account;
+  const no = await closeAccount(
+    { userId, email, subscriptionStatus, subscriptionId: d.subscriptionId }, () => removeSignIn(userId),
+  );
+  if (!no) return null;
+  if (no.by === "stripe") return `Stripe could not cancel the subscription: ${no.why}`;
+  return `${no.cancelled ? "Subscription cancelled, but nothing deleted" : "Nothing deleted"}: ${lower(no.why)}`;
 }
 
 const lower = (s: string) => s[0].toLowerCase() + s.slice(1);

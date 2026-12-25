@@ -9,6 +9,7 @@ import { achievementsFor } from "@/lib/achievementStats";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { isPaying, maySubscribe, planLabel } from "@/lib/access";
+import { recentSignIn } from "@/lib/deletionRules";
 import { formatDate } from "@/lib/format";
 import { requestOrigin } from "@/lib/origin";
 import { myBoards } from "@/lib/privateBoards";
@@ -22,6 +23,7 @@ import { getViewer, signupsOpen } from "@/lib/viewer";
 import { playerName, playerStreaks, playerXp } from "@/lib/votes";
 import { openBillingPortal, startCheckout } from "./actions";
 import styles from "./account.module.css";
+import { DeleteAccount } from "./DeleteAccount";
 import { NicknameForm } from "./NicknameForm";
 import { PrivateBoards } from "./PrivateBoards";
 import { SignOutButton } from "./SignOutButton";
@@ -116,6 +118,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <AchievementGrid states={achievements} />
           </section>
           <PrivateBoards boards={boards} origin={origin} />
+          {!v.admin && (
+            <DeleteAccount
+              email={a.email} paying={isPaying(a)} recent={recentSignIn(v.user.sessionStart)} fake={fakeAuth()}
+            />
+          )}
           <LevelUp xp={xp} />
           <AchievementUnlocked earned={earned.map((x) => ({ code: x.achievement.code, name: x.achievement.name }))} />
         </div>
