@@ -800,10 +800,9 @@ Registered users call the stock of the day twice: will it close higher or lower 
   the pick date) and a status pill with the time left to vote ("Closes in 5 h 12 min", counting
   down to midnight UTC from the server's clock; "Voting closed" after it). Under them a panel per
   horizon ("1-week call", "90-day call"), two equal columns on wide screens and one above the other
-  on phones, each with the two closes it compares ("From the close on 21 Dec 2026 to the close on
-  28 Dec 2026."), "Why this date?", which opens one sentence on how the date is found (the 7 or 90
-  days run from the last close before the pick day; a weekend or holiday takes the close before
-  it), the XP on offer ("+10 XP · +25 if right") and big Up / Down buttons, each with the logo's
+  on phones, each with "When is it scored?", which opens one sentence with the two closes it compares
+  and how the second is found (the 7 or 90 days run from the last close before the pick day; a
+  weekend or holiday takes the close before it), the XP on offer ("+10 XP · +25 if right") and big Up / Down buttons, each with the logo's
   candles climbing or falling (`web/components/CallMark.tsx`). A vote goes through the server action
   `voteOnToday(pickDate, horizon, direction)` (`web/app/voteActions.ts`), which checks the viewer,
   the rate limit, the horizon and today's date again, and refuses a pick date that is not today's:

@@ -16,8 +16,8 @@ import { PageLink } from "./PageLink";
 import styles from "./VoteBox.module.css";
 
 // The up-or-down votes on today's pick (SPEC §5.11): a panel per horizon (a week, 90 days), side by
-// side on wide screens. Before a vote: the two closes it compares, the time left to vote, the XP on
-// offer and big Up / Down buttons. A vote confirms with a check mark, then its panel is only the call,
+// side on wide screens. Before a vote: the time left to vote, the XP on offer, when the call is scored
+// (behind a click) and big Up / Down buttons. A vote confirms with a check mark, then its panel is only the call,
 // the XP earned and still to win, and the crowd's split as a bar. The player's level and streak are
 // one line at the foot. Visitors get Register and Log in links instead of the buttons.
 
@@ -66,17 +66,13 @@ function CrowdBar({ vote }: { vote: HorizonVote }) {
   );
 }
 
-/** The two closes a call compares, with why the second falls on that day behind a click. */
-function Window({ vote }: { vote: HorizonVote }) {
+/** The two closes a call compares, and why the second falls on that day, behind a click. */
+function WhenScored({ vote }: { vote: HorizonVote }) {
   return (
-    <div className={styles.panelSub} data-testid={`vote-window-${vote.horizon}`}>
-      From the close on <span className={styles.nowrap}>{formatDate(vote.startsFrom)}</span> to the close
-      on <span className={styles.nowrap}>{formatDate(vote.scoredAfter)}</span>.
-      <details className={styles.why}>
-        <summary>Why this date?</summary>
-        <p>{whyScoredOn(vote.startsFrom, vote.scoredAfter, vote.horizon, formatDate)}</p>
-      </details>
-    </div>
+    <details className={styles.when}>
+      <summary>When is it scored?</summary>
+      <p>{whyScoredOn(vote.startsFrom, vote.scoredAfter, vote.horizon, formatDate)}</p>
+    </details>
   );
 }
 
@@ -203,7 +199,7 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced, title
                     +{XP.vote} XP · +{XP.right[v.horizon]} if right
                   </span>
                 </div>
-                <Window vote={v} />
+                <WhenScored vote={v} />
                 {p === "confirm" && v.myVote ? (
                   <div className={styles.confirm} role="status">
                     <svg className={styles.check} viewBox="0 0 52 52" aria-hidden="true">

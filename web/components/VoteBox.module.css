@@ -8,7 +8,6 @@
 .sub strong { color: var(--text-primary); font-weight: 800; }
 .pitch { margin: 0; color: var(--text-secondary); font-size: 0.92rem; }
 .muted { color: var(--text-secondary); }
-.nowrap { white-space: nowrap; }
 /* With both votes cast: only the title and the link, on one line. */
 .headVoted { gap: 2px 16px; align-items: baseline; }
 .headVoted .headText { flex: 1 1 auto; }
@@ -35,12 +34,11 @@
 .voted { gap: 8px; }
 .panelHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .horizon { margin: 0; font-size: 1.12rem; font-weight: 800; }
-.panelSub { margin: 0; color: var(--text-secondary); font-size: 0.85rem; }
-.why { margin-top: 2px; }
-.why > summary { width: fit-content; padding: 3px 0; cursor: pointer; color: var(--accent); list-style: none; }
-.why > summary::-webkit-details-marker { display: none; }
-.why > summary:hover { text-decoration: underline; }
-.why > p { margin: 2px 0 0; }
+.when { color: var(--text-secondary); font-size: 0.85rem; }
+.when > summary { width: fit-content; padding: 3px 0; cursor: pointer; color: var(--accent); list-style: none; }
+.when > summary::-webkit-details-marker { display: none; }
+.when > summary:hover { text-decoration: underline; }
+.when > p { margin: 2px 0 0; }
 /* A cast vote: the call on the left; on the right the XP earned, and under it what being right adds. */
 .result { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px 10px; }
 .gains { flex: none; display: grid; justify-items: end; gap: 6px; padding-top: 2px; }
