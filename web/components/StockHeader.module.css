@@ -7,4 +7,16 @@
 .price { text-align: right; }
 .close { font-size: clamp(1.4rem, 3.5vw, 2rem); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .change { color: var(--text-primary); }
-@media (max-width: 640px) { .price { text-align: left; } }
+/* Phones: the name has the full width, and the price stays on the right, beside the ticker and the
+   button, however long the name is. */
+@media (max-width: 640px) {
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; align-items: start; justify-items: start; }
+  .about { display: contents; }
+  .title { grid-column: 1 / -1; }
+  .price { grid-column: 2; grid-row: 2 / span 2; align-self: end; text-align: left; }
+  /* A sector too long to sit beside the price goes to a second line whole. The dot before it is then
+     left of the text's edge, where it is clipped. */
+  .meta { --dot: 0.64em; display: flex; flex-wrap: wrap; margin-left: calc(-1 * var(--dot)); clip-path: inset(0 0 0 var(--dot)); }
+  .meta > span { position: relative; padding-left: var(--dot); }
+  .dot { position: absolute; left: 0; width: var(--dot); text-align: center; }
+}

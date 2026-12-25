@@ -17,14 +17,15 @@ export function StockHeader({ stock, stats, action }: {
         </p>
       )}
       <div className={styles.row}>
-        <div>
+        <div className={styles.about}>
           <h1 id="stock-title" className={`page-title ${styles.title}`}>
             {companyName(stock.securityName)}
           </h1>
           <p className={styles.meta}>
             <span className={styles.ticker}>{stock.ticker}</span>
-            <span aria-hidden="true"> · </span>{stock.exchange}
-            {stock.sector && (<><span aria-hidden="true"> · </span>{stock.sector}</>)}
+            {[stock.exchange, stock.sector].map((part) => part && (
+              <span key={part}><span className={styles.dot} aria-hidden="true"> · </span>{part}</span>
+            ))}
           </p>
           {action}
         </div>
