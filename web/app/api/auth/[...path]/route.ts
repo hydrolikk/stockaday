@@ -10,6 +10,10 @@ const LIMITED = /\/(sign-in|sign-up|email-otp|forget-password|request-password-r
 // Signing in with, or linking, a Google account: refused until the site turns it on.
 const SOCIAL = /\/(sign-in\/social|link-social)\/?$/;
 
+// Removing only the sign-in would leave the votes, the email address and the subscription behind:
+// accounts are deleted from the account page (lib/deleteAccount.ts), which removes everything.
+const DELETION = /\/delete-user(\/|$)/;
+
 type Ctx = { params: Promise<{ path: string[] }> };
 
 function handle(method: "GET" | "POST" | "PUT" | "DELETE" | "PATCH") {
@@ -17,10 +21,15 @@ function handle(method: "GET" | "POST" | "PUT" | "DELETE" | "PATCH") {
     if (!process.env.NEON_AUTH_BASE_URL) {
       return Response.json({ error: "Accounts are not set up." }, { status: 404 });
     }
-    if (SOCIAL.test(new URL(request.url).pathname) && !googleSignIn()) {
+    // The path the toolkit forwards, not the address: "sign%2Din" there is "sign-in" here.
+    const path = `/${(await ctx.params).path.join("/")}`;
+    if (SOCIAL.test(path) && !googleSignIn()) {
       return Response.json({ code: "GOOGLE_OFF", message: "Google sign-in is not available." }, { status: 404 });
     }
-    if (method === "POST" && LIMITED.test(new URL(request.url).pathname)) {
+    if (DELETION.test(path)) {
+      return Response.json({ code: "USE_ACCOUNT_PAGE", message: "Delete your account from your account page." }, { status: 404 });
+    }
+    if (method === "POST" && LIMITED.test(path)) {
       const verdict = await hit(authLimit(), request.headers);
       if (!verdict.ok) return tooManyResponse(verdict);
     }

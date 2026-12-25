@@ -25,13 +25,30 @@ export function googleSignIn(): boolean {
   return accountsEnabled() && process.env.GOOGLE_SIGN_IN === "1";
 }
 
+/**
+ * The session as Neon Auth has it, or as its cookie says for a few minutes. Neon Auth may answer with
+ * new cookies, which a page is not allowed to set, and the toolkit then throws. Either it has just
+ * extended the session, which asking again returns, or the session is gone, and it throws again.
+ */
+async function readSession(afresh = false) {
+  const query = afresh ? { query: { disableCookieCache: "true" } } : undefined;
+  for (let i = 0; i < 2; i++) {
+    try {
+      return (await neonAuth().getSession(query)).data;
+    } catch (err) {
+      if (!/Cookies can only be modified/.test(String(err))) throw err;
+    }
+  }
+  return null;
+}
+
 export async function getSessionUser(): Promise<SessionUser | null> {
   if (fakeAuth()) {
     const token = (await cookies()).get(FAKE_COOKIE)?.value;
     const value = await verifyValue(token, process.env.SESSION_SECRET ?? "");
     return value ? fakeUser(value) : null;
   }
-  const { data } = await neonAuth().getSession();
+  const data = await readSession();
   const u = data?.user;
   if (!u) return null;
   const started = data?.session?.createdAt;
@@ -47,6 +64,13 @@ export async function getSessionUser(): Promise<SessionUser | null> {
  */
 export async function emailVerifiedNow(user: SessionUser): Promise<boolean> {
   if (user.emailVerified || fakeAuth()) return user.emailVerified;
-  const { data } = await neonAuth().getSession({ query: { disableCookieCache: "true" } });
-  return !!data?.user?.emailVerified;
+  return !!(await readSession(true))?.user?.emailVerified;
+}
+
+/**
+ * Whether the session still exists at Neon Auth, asked afresh: for a few minutes after an account is
+ * deleted, the cached cookie on its other devices still names the user.
+ */
+export async function sessionStillThere(): Promise<boolean> {
+  return fakeAuth() || !!(await readSession(true))?.user;
 }

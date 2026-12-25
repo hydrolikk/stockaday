@@ -31,7 +31,7 @@ describe("sitemap.xml", () => {
       "https://stockaday.app/", "https://stockaday.app/about", "https://stockaday.app/market", "https://stockaday.app/disclaimer",
       "https://stockaday.app/terms", "https://stockaday.app/privacy", "https://stockaday.app/pricing",
       "https://stockaday.app/blog", "https://stockaday.app/lifestyle", "https://stockaday.app/lifestyle/books",
-      "https://stockaday.app/lifestyle/clothing", "https://stockaday.app/leaderboard",
+      "https://stockaday.app/lifestyle/clothing", "https://stockaday.app/leaderboard", "https://stockaday.app/delete-account",
       "https://stockaday.app/blog/a-week-of-dividends-2026-12-11",
     ]);
     const post = (await sitemap()).at(-1)!;

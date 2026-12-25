@@ -4,13 +4,17 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { maySubscribe } from "@/lib/access";
+import { closeAccount, removeOwnSignIn } from "@/lib/deleteAccount";
+import { TOO_OLD, recentSignIn, sameEmail } from "@/lib/deletionRules";
+import { legalInfo } from "@/lib/legal";
 import { checkNickname } from "@/lib/nickname";
 import { requestOrigin } from "@/lib/origin";
-import { TOO_MANY, hit, voteLimit } from "@/lib/rateLimit";
+import { TOO_MANY, authLimit, hit, voteLimit } from "@/lib/rateLimit";
 import { emailVerifiedNow } from "@/lib/session";
 import { removeStream } from "@/lib/streams";
 import { isPlatform } from "@/lib/streamRules";
 import { applyEvent, billingConfigured, fakeStripe, stripe } from "@/lib/stripe";
+import { userDetail } from "@/lib/userAdmin";
 import { getViewer, signupsOpen } from "@/lib/viewer";
 import { setNickname } from "@/lib/votes";
 
@@ -113,4 +117,35 @@ export async function disconnectStream(form: FormData): Promise<void> {
   await removeStream(v.account.userId, platform);
   revalidatePath("/leaderboard");
   redirect("/account?stream=unlinked#streaming");
+}
+
+/** `again`: signing in again is what it takes. */
+export interface DeleteReply { message: string; again?: boolean }
+
+/** Deletes the visitor's own account (SPEC §5.6), after their email typed to confirm. */
+export async function deleteMyAccount(_prev: DeleteReply, form: FormData): Promise<DeleteReply> {
+  if (!(await hit(authLimit(), await headers())).ok) return { message: TOO_MANY };
+  const v = await getViewer();
+  if (!v.user || !v.account) redirect("/auth/sign-in?next=%2Faccount%23delete");
+  if (v.preview) return { message: "Nothing was deleted: you are previewing the site, and this is your own admin account." };
+  if (v.admin) return { message: "Admin accounts cannot be deleted here." };
+  if (!sameEmail(form.get("confirm"), v.account.email)) return { message: "Type your account's email address to confirm." };
+  const again = { message: "To be sure it is you, log in again first. Nothing was deleted.", again: true };
+  if (!recentSignIn(v.user.sessionStart)) return again;
+  const d = await userDetail(v.account.userId);
+  if (!d) redirect("/");
+  const no = await closeAccount({
+    userId: d.account.userId, email: d.account.email,
+    subscriptionId: d.subscriptionId, subscriptionStatus: d.account.subscriptionStatus,
+  }, removeOwnSignIn);
+  if (no) {
+    if (no.by === "sign-in" && no.why === TOO_OLD && !no.cancelled) return again;
+    console.error(`account deletion refused by ${no.by}: ${no.why}`);
+    const { contact } = legalInfo();
+    const help = `Try again in a few minutes, or write to ${contact ?? "us"} and we will delete it for you.`;
+    if (no.by === "stripe") return { message: `Your membership could not be cancelled, so nothing was deleted. ${help}` };
+    return { message: `${no.cancelled ? "Your membership is cancelled, but your" : "Your"} account could not be deleted. ${help}` };
+  }
+  revalidatePath("/leaderboard");
+  redirect("/delete-account?done=1");
 }

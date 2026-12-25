@@ -455,6 +455,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | `/market` | Everyone: market breadth and sector performance (§5.14). Linked from the header. |
 | `/about` | Methodology: data sources, how events are placed on the chart, and every analytics formula from §6, including the financial ratios (`/about#ratios`). Doubles as portfolio documentation. |
 | `/lifestyle`, `/lifestyle/[category]` | Curated things to buy, by category, with affiliate links (§5.10). Open without the password. |
+| `/delete-account` | How to delete an account, what goes and what is kept (§5.6). Open without the password. |
 | `/login` | Password form. |
 | `/api/search?q=` | Returns the top 8 matches: the exact ticker, then tickers starting with `q`, then company names containing words that start with `q`. Within each group, active stocks come first, then by average dollar volume. Delisted stocks are included and flagged. Cached for 1 hour. Requires the session cookie (401 otherwise). |
 
@@ -668,20 +669,35 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
     profile, and Neon Auth bans the sign-in;
   - sign them out everywhere: sessions that began before `sessions_revoked_at` count as signed
     out, and Neon Auth ends them;
-  - delete the account, after typing its email: Stripe cancels any subscription at once, Neon
-    Auth removes the sign-in, then the `app_users` row goes and takes the votes, XP, streaks,
-    private leaderboards and watchlist with it. If Stripe or Neon Auth refuses, nothing is
-    deleted here.
+  - delete the account, after typing its email, as its owner can (below).
   Admins (`ADMIN_EMAILS`) cannot be suspended, signed out or deleted here, and admin status is
   not changed here. The Neon Auth calls run as the signed-in admin, whose Neon Auth role must be
   `admin`; under the e2e fake sign-in they are skipped.
+- **Deleting an account** (`web/lib/deleteAccount.ts`): its owner from the bottom of `/account`, or an
+  admin. Stripe cancels any subscription at once; then, in one transaction, the `app_users` row goes
+  and takes the votes, XP, streaks, achievements, private leaderboards, watchlist, channels and
+  pictures with it, any invitation to that email goes, and Neon Auth removes the sign-in. If Stripe or
+  Neon Auth refuses, nothing is deleted here (a subscription already cancelled stays cancelled).
+  - The owner types their email to confirm. Neon Auth deletes a sign-in at its owner's request
+    (`deleteUser`) only within a day of signing in, so after 23 hours the page asks to log in again
+    first and comes back to `/account#delete`. They land on `/delete-account?done=1`, signed out.
+  - Admins cannot, nor can an admin previewing the site: it would be their own account.
+  - `/api/auth/delete-user` answers 404: it would remove the sign-in and leave the rest.
+  - On the account's other devices, Neon Auth's cached cookie still names the user for a few minutes. A
+    session without an `app_users` row is therefore checked at Neon Auth before a row is created.
+  - **`/delete-account`** tells anyone how, what goes at once and what is kept (billing records at
+    Stripe, the database's own history, error reports, emails). App stores ask for such a page, so it
+    opens without the site password. Keep it true to the code, with `/privacy`.
+- **Sessions in pages.** A page cannot set cookies, and the Neon Auth toolkit throws when Neon Auth
+  answers one with new cookies: it has extended the session (about once a day), or the session is
+  gone. `getSessionUser` then asks a second time, and treats a session that is gone as a visitor.
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
   invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items`, `lifestyle_categories` (§5.10) and
   `pick_votes`, `private_boards`, `private_board_members` and `private_board_invites` (§5.11)
-  and `watchlist` (§5.12), `xp_adjustments`, `stream_links`, `stream_pictures`, insert `achievement_awards` (§5.11), and delete `app_users` (an admin deleting an account),
+  and `watchlist` (§5.12), `xp_adjustments`, `stream_links`, `stream_pictures`, insert `achievement_awards` (§5.11), and delete `app_users` (deleting an account),
   and read `pick_results`, `stock_of_the_day`, `xp_events`, `player_stats`,
   `player_xp` and `xp_ledger`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
-  `/api/test/*` through. At launch, `PUBLIC_SITE=1` removes the password gate.
+  `/api/test/*` through, and the pages `/lifestyle` (§5.10) and `/delete-account`. At launch, `PUBLIC_SITE=1` removes the password gate.
 - **Off by default.** Without `NEON_AUTH_BASE_URL` (and always in demo mode) accounts are off and
   everyone sees everything, as before.
 - **Tests.** `AUTH_FAKE=1` (a signed test cookie, `/api/test/sign-in`; `/api/test/otp` stands in
@@ -736,7 +752,7 @@ Weekly articles for readers and search engines, built from this site's data and 
 - **Indexing:** `indexable()` (`web/lib/demo.ts`) is true on the demo and with `PUBLIC_SITE=1`.
   Then `robots.txt` allows crawling (not `/api/`, `/admin`, `/account`, `/auth/`, `/login`) and
   names `/sitemap.xml`, and the `noindex` header and meta tag go away. The sitemap lists `/`,
-  `/about`, the legal pages, and on the public site `/pricing`, `/blog`, `/lifestyle` with its categories and every published
+  `/about`, the legal pages, and on the public site `/pricing`, `/delete-account`, `/blog`, `/lifestyle` with its categories and every published
   article (with its last change); on the demo, `/past-picks` and every stock. Member-only stock
   pages are not listed on the public site. The private site's sitemap is empty.
 

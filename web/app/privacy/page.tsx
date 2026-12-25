@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Contact, LegalPage } from "@/components/LegalPage";
 import { legalInfo } from "@/lib/legal";
 
@@ -146,9 +147,12 @@ export default function Privacy() {
 
       <h2>How long we keep it</h2>
       <ul>
-        <li>Account data, votes, XP, leaderboard name and linked channels: until you ask us to delete the account, or we
-          delete it under the terms; deleting it removes them, your sign-in and your watchlist at once. A private
+        <li>Account data, votes, XP, leaderboard name and linked channels: until you delete your account, or we
+          delete it under the terms; deleting it removes them, your sign-in and your watchlist at
+          once. <Link href="/delete-account">How to delete your account</Link>. A private
           leaderboard: until its owner deletes it or the account; your membership: until you leave or are removed.</li>
+        <li>Our database keeps a short history of its changes, so that we can repair it after a mistake: what
+          you delete leaves it within 7 days.</li>
         <li>Billing records: as long as tax law requires (often 6 to 10 years), at Stripe.</li>
         <li>Error reports: up to 90 days. Rate-limit hashes: less than a day.</li>
       </ul>
@@ -157,8 +161,9 @@ export default function Privacy() {
       <p>
         Depending on where you live (for example under the GDPR in Europe, the UK GDPR, Canada&rsquo;s
         privacy laws or California&rsquo;s CCPA), you may ask to see, correct, export or delete your
-        data, object to or restrict its use, and withdraw consent. Write to <Contact /> and we will
-        answer within 30 days. You may also complain to your data protection authority.
+        data, object to or restrict its use, and withdraw consent. You
+        can <Link href="/delete-account">delete your account</Link> and its data yourself. For anything else, write
+        to <Contact /> and we will answer within 30 days. You may also complain to your data protection authority.
       </p>
 
       <h2>Children</h2>
