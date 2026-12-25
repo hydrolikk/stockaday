@@ -7,7 +7,8 @@ session) weekdays stand in; events placed after the latest session are provision
 placed again once that session's prices are stored.
 
 The regular NYSE calendar (weekdays less the holidays, as in web/lib/voteDates.ts) tells which
-sessions should have prices, whether or not the provider has sent them yet.
+sessions should have prices, whether or not the provider has sent them yet, and when a vote's
+week or 90 days are over (last_before).
 """
 
 from __future__ import annotations
@@ -123,11 +124,12 @@ class SessionCalendar:
         return nxt
 
     def last_before(self, d: date) -> date:
-        """The last session strictly before d."""
+        """The last session strictly before d. After the latest stored session, the regular
+        holidays are skipped: a week ending on one is over without waiting for the next session."""
         if self.sessions and self.sessions[0] < d <= self.sessions[-1] + timedelta(days=1):
             return self.sessions[bisect.bisect_left(self.sessions, d) - 1]
         prev = d - timedelta(days=1)
-        while prev.weekday() >= 5:
+        while prev != self.latest and not is_trading_day(prev):
             prev -= timedelta(days=1)
         return prev
 
