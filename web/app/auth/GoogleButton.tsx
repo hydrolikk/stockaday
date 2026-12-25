@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { authClient, failureText } from "@/lib/authClient";
+import { answer, authClient, failureText } from "@/lib/authClient";
 import { googleUrls } from "@/lib/google";
 import styles from "../login/login.module.css";
 
@@ -40,11 +40,11 @@ export function GoogleButton({ next, fake }: { next: string; fake: boolean }) {
         window.location.assign(new URL(`/api/test/google?${q}`, window.location.origin));
         return; // still pending: the browser is leaving
       }
-      const { error: failure } = await authClient().signIn.social({
+      const { failure, status } = await answer(authClient().signIn.social({
         provider: "google", ...googleUrls(window.location.origin, next),
-      });
+      }));
       if (!failure) return;
-      setError(failureText(failure, failure.status));
+      setError(failureText(failure, status));
     } catch {
       setError("Could not reach the server. Try again.");
     }

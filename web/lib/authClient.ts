@@ -24,8 +24,26 @@ export function failureText(f: AuthFailure, status?: number): string {
   return (f?.code && MESSAGES[f.code]) || f?.message || "Something went wrong.";
 }
 
+export type AuthAnswer = { failure: AuthFailure; status: number };
+
+/**
+ * What Neon Auth answered to a call of `authClient()`. Its toolkit throws a refusal, such as a wrong
+ * password, with Neon Auth's answer in `error`, instead of returning it as its types say; both are
+ * read here. Anything else, such as no network, is thrown on.
+ */
+export async function answer(call: Promise<{ error: (AuthFailure & { status?: number }) | null }>): Promise<AuthAnswer> {
+  try {
+    const { error } = await call;
+    return { failure: error, status: error?.status ?? 200 };
+  } catch (err) {
+    const { error, status } = err as { error?: AuthFailure; status?: number };
+    if (error && typeof error === "object" && status) return { failure: error, status };
+    throw err;
+  }
+}
+
 /** POST to an e2e-only test route (AUTH_FAKE=1); returns the failure, if any. */
-export async function fakePost(path: string, body: unknown): Promise<{ failure: AuthFailure; status: number }> {
+export async function fakePost(path: string, body: unknown): Promise<AuthAnswer> {
   const res = await fetch(path, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });

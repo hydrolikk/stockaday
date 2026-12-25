@@ -691,6 +691,9 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
 - **Sessions in pages.** A page cannot set cookies, and the Neon Auth toolkit throws when Neon Auth
   answers one with new cookies: it has extended the session (about once a day), or the session is
   gone. `getSessionUser` then asks a second time, and treats a session that is gone as a visitor.
+- **Refusals in forms.** In the browser the same toolkit throws what Neon Auth refuses (a wrong password,
+  an address already taken, a wrong code) instead of returning it. The forms read it through `answer()`
+  (`web/lib/authClient.ts`); only a call that got no answer shows "Could not reach the server".
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
   invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items`, `lifestyle_categories` (§5.10) and
   `pick_votes`, `private_boards`, `private_board_members` and `private_board_invites` (§5.11)

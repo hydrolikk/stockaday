@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { type AuthFailure, authClient, failureText, fakePost } from "@/lib/authClient";
+import { type AuthAnswer, answer, authClient, failureText, fakePost } from "@/lib/authClient";
 import styles from "../../login/login.module.css";
 
 // Password reset by emailed code (SPEC §5.6): codes work on Neon's shared email service, where
@@ -13,7 +13,7 @@ export function ResetForm({ fake }: { fake: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  async function run(work: () => Promise<{ failure: AuthFailure; status: number }>, done: () => void) {
+  async function run(work: () => Promise<AuthAnswer>, done: () => void) {
     setPending(true);
     setError(null);
     try {
@@ -30,11 +30,8 @@ export function ResetForm({ fake }: { fake: boolean }) {
   function sendCode(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const address = String(new FormData(e.currentTarget).get("email") ?? "").trim();
-    run(async () => {
-      if (fake) return fakePost("/api/test/otp", { action: "send" });
-      const r = await authClient().emailOtp.sendVerificationOtp({ email: address, type: "forget-password" });
-      return { failure: r.error, status: r.error?.status ?? 200 };
-    }, () => setEmail(address));
+    run(() => fake ? fakePost("/api/test/otp", { action: "send" })
+      : answer(authClient().emailOtp.sendVerificationOtp({ email: address, type: "forget-password" })), () => setEmail(address));
   }
 
   function reset(e: FormEvent<HTMLFormElement>) {
@@ -42,11 +39,8 @@ export function ResetForm({ fake }: { fake: boolean }) {
     const f = new FormData(e.currentTarget);
     const otp = String(f.get("otp") ?? "").trim();
     const password = String(f.get("password") ?? "");
-    run(async () => {
-      if (fake) return fakePost("/api/test/otp", { action: "reset", email, otp, password });
-      const r = await authClient().emailOtp.resetPassword({ email: email!, otp, password });
-      return { failure: r.error, status: r.error?.status ?? 200 };
-    }, () => router.replace("/auth/sign-in?reset=1"));
+    run(() => fake ? fakePost("/api/test/otp", { action: "reset", email, otp, password })
+      : answer(authClient().emailOtp.resetPassword({ email: email!, otp, password })), () => router.replace("/auth/sign-in?reset=1"));
   }
 
   const errorLine = error && <p id="auth-error" role="alert" className={styles.error}>{error}</p>;
