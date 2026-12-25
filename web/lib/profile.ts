@@ -25,6 +25,7 @@ export interface Profile {
   userId: string;
   playerNo: number;
   name: string;
+  nickname: string | null;        // the name they chose; null while they show as "Player <n>"
   title: string | null;           // a custom title an admin gave
   bot: boolean;                   // a robot player (SPEC §5.11)
   memberSince: string;            // ISO date of the account's creation
@@ -107,6 +108,7 @@ export async function profileByNumber(playerNo: number, today: string): Promise<
     userId: u.user_id,
     playerNo: Number(u.player_no),
     name: displayName(u.nickname, u.player_no),
+    nickname: u.nickname,
     title: u.custom_title,
     bot: u.is_bot,
     memberSince: u.created_at,

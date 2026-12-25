@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { accountsSql } from "@/lib/accountsDb";
+import { decideName } from "@/lib/nameReports";
 import { setStreamer } from "@/lib/streams";
 import { getRealViewer } from "@/lib/viewer";
 
@@ -63,5 +64,14 @@ export async function setPremiumOverride(form: FormData): Promise<void> {
 export async function toggleStreamer(form: FormData): Promise<void> {
   await requireAdmin();
   await setStreamer(String(form.get("userId") ?? ""), form.get("value") === "true");
+  done();
+}
+
+/** A reported name (SPEC §5.11): removed, or kept as it is. */
+export async function decideReportedName(form: FormData): Promise<void> {
+  await requireAdmin();
+  const outcome = form.get("outcome") === "removed" ? "removed" : "kept";
+  await decideName(String(form.get("userId") ?? ""), String(form.get("name") ?? ""), outcome);
+  revalidatePath("/leaderboard");
   done();
 }

@@ -8,10 +8,11 @@ import { canBeStreamer, isAdminEmail, isPaying, planLabel } from "@/lib/access";
 import { allPosts } from "@/lib/adminBlog";
 import { dataFreshness, jobHealth, listInvites, listUsers, userCounts } from "@/lib/admin";
 import { formatDate } from "@/lib/format";
+import { type ReportedName, reportedNames } from "@/lib/nameReports";
 import { PREVIEWS } from "@/lib/preview";
 import { streamsOf } from "@/lib/streams";
 import { getRealViewer, getViewer, signupsOpen } from "@/lib/viewer";
-import { addInvite, removeInvite, setApproved, setPremiumOverride, setSignupsOpen, toggleStreamer } from "./actions";
+import { addInvite, decideReportedName, removeInvite, setApproved, setPremiumOverride, setSignupsOpen, toggleStreamer } from "./actions";
 import styles from "./admin.module.css";
 import { viewAs } from "./previewActions";
 
@@ -40,6 +41,41 @@ function Toggle({ action, userId, value, on, off, label }: {
   );
 }
 
+const REPORTERS_SHOWN = 5;
+
+/** One reported name (SPEC §5.11): what is wrong with it, who says so, and the decision. */
+function Reported({ r }: { r: ReportedName }) {
+  const reasons = !r.impersonation ? "Offensive"
+    : `${r.offensive ? "Offensive, and pretends" : "Pretends"} to be someone else`;
+  const total = r.offensive + r.impersonation;
+  const more = r.reporters.length - REPORTERS_SHOWN;
+  return (
+    <li data-testid="reported-name">
+      <div>
+        <Link href={`/admin/users/${encodeURIComponent(r.userId)}`} className={styles.reportedName}>{r.name}</Link>
+        <p>
+          {reasons} · {total === 1 ? "1 report" : `${total} reports`} · {ago(r.lastAt)} · by{" "}
+          {r.reporters.slice(0, REPORTERS_SHOWN).map((b, i) => (
+            <span key={b.userId}>{i > 0 && ", "}<Link href={`/admin/users/${encodeURIComponent(b.userId)}`}>{b.name}</Link></span>
+          ))}
+          {more > 0 && ` and ${more} more`}
+        </p>
+        {r.now && <p>They have changed it since: they now show as {r.now}.</p>}
+      </div>
+      <form action={decideReportedName} className={styles.actionsRow}>
+        <input type="hidden" name="userId" value={r.userId} />
+        <input type="hidden" name="name" value={r.name} />
+        {!r.now && (
+          <button type="submit" name="outcome" value="removed" className={styles.dangerButton} aria-label={`Remove the name ${r.name}`}>Remove the name</button>
+        )}
+        <button type="submit" name="outcome" value="kept" className={styles.button} aria-label={`${r.now ? "Dismiss the reports of" : "Keep the name"} ${r.name}`}>
+          {r.now ? "Dismiss" : "Keep the name"}
+        </button>
+      </form>
+    </li>
+  );
+}
+
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; deleted?: string }> }) {
   const v = await getRealViewer();
   if (!v.admin) notFound();
@@ -47,8 +83,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const q = (sp.q ?? "").slice(0, 100);
   const deleted = sp.deleted?.slice(0, 200);
-  const [counts, open, invites, users, jobs, fresh, posts] = await Promise.all([
-    userCounts(), signupsOpen(), listInvites(), listUsers(q), jobHealth(), dataFreshness(), allPosts(),
+  const [counts, open, invites, users, jobs, fresh, posts, reported] = await Promise.all([
+    userCounts(), signupsOpen(), listInvites(), listUsers(q), jobHealth(), dataFreshness(), allPosts(), reportedNames(),
   ]);
   const streams = await streamsOf(users.map((u) => u.userId));
   const drafts = posts.filter((p) => p.status === "draft").length;
@@ -78,6 +114,21 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </div>
           ))}
         </div>
+
+        <section className="open-section" data-testid="reported-names">
+          <h2 className="section-title">Reported names{reported?.length ? ` (${reported.length})` : ""}</h2>
+          {reported === null ? <p className="muted" style={{ margin: 0 }}>Reports start after the next nightly update.</p>
+            : reported.length === 0 ? <p className="muted" style={{ margin: 0 }}>No name is waiting for you.</p> : (
+              <>
+                <p className="muted" style={{ marginTop: 0 }}>
+                  A removed name is replaced by the player&rsquo;s number, and nobody can pick it again.
+                </p>
+                <ul className={styles.reports}>
+                  {reported.map((r) => <Reported key={`${r.userId} ${r.name}`} r={r} />)}
+                </ul>
+              </>
+            )}
+        </section>
 
         <section className="open-section">
           <h2 className="section-title">See the site as</h2>

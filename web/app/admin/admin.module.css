@@ -35,6 +35,12 @@
 .invites { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
 .invites form { flex: none; }
 .invites li { display: flex; justify-content: space-between; gap: 12px; align-items: center; overflow-wrap: anywhere; }
+/* Names players reported. */
+.reports { list-style: none; padding: 0; margin: 0; }
+.reports li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; padding: 10px 0; border-top: 1px solid var(--border); }
+.reports li > div { min-width: 0; flex: 1 1 260px; overflow-wrap: anywhere; }
+.reports p { margin: 2px 0 0; font-size: 0.88rem; color: var(--text-secondary); }
+.reportedName { font-weight: 700; }
 .crumbs { margin: 20px 0 0; font-size: 0.85rem; color: var(--text-secondary); }
 .titleRow { margin: 24px 0 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .crumbs + .titleRow { margin-top: 4px; }
