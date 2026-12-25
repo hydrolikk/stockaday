@@ -1,15 +1,13 @@
 import { type Page, expect, test } from "@playwright/test";
-import type postgres from "postgres";
-import { login, withDb } from "./helpers";
+import { login, withDb, withSeenLock } from "./helpers";
 
 // The results reveal (SPEC §5.11), on the seeded players and scores. Both screen sizes share the
 // database, so each test holds a lock while it winds a player's results_seen_at back.
 
 const card = (page: Page) => page.getByTestId("results");
 
-async function withUnseen(email: string, since: string, fn: (seen: () => Promise<boolean>) => Promise<void>) {
-  await withDb(async (db: postgres.Sql) => {
-    await db`SELECT pg_advisory_lock(4343)`;
+async function withUnseen(email: string, since: string | Date, fn: (seen: () => Promise<boolean>) => Promise<void>) {
+  await withSeenLock(async (db) => {
     const id = `fake:${email}`;
     await db`UPDATE app_users SET results_seen_at = ${since}::timestamptz WHERE user_id = ${id}`;
     await fn(async () => {
@@ -102,8 +100,8 @@ test.describe("results reveal", () => {
 
   test("a wrong call says so, without XP; reduced motion shows it all at once", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    // Lucky_7 since 15 Dec: only the BRK.B call, which was wrong.
-    await withUnseen("lucky@example.com", "2026-12-15 12:00+00", async () => {
+    // Lucky_7, a day and a half back: only the BRK.B call, which was wrong.
+    await withUnseen("lucky@example.com", new Date(Date.now() - 36 * 3_600_000), async () => {
       await login(page, "/", { as: "lucky@example.com" });
       const box = card(page);
       await expect(box.getByTestId("results-call")).toHaveAttribute("data-verdict", "wrong");

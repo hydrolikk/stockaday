@@ -1,0 +1,31 @@
+.empty { margin: 28px 0 0; color: var(--text-secondary); }
+.lists { margin-top: 20px; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { border-top: 1px solid var(--border); }
+/* The mark, the title and when; the detail under them, as wide as both. */
+.row {
+  display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 2px 14px; padding: 13px 0;
+  color: var(--text-primary); text-decoration: none;
+}
+.row:hover strong { text-decoration: underline; }
+.row:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.mark { grid-row: span 2; display: grid; place-items: center; height: 32px; color: var(--text-muted); }
+.mark svg[data-mark="right"] { color: var(--gain); }
+.mark svg[data-mark="wrong"] { color: var(--loss); }
+.mark svg[data-mark="level"] { color: var(--logo-yellow); }
+.row strong { font-weight: 600; overflow-wrap: anywhere; }
+.when { padding-top: 2px; color: var(--text-muted); font-size: 0.85rem; white-space: nowrap; }
+.detail { grid-column: 2 / -1; color: var(--text-secondary); font-size: 0.9rem; overflow-wrap: anywhere; }
+/* New since the last visit: a dot in the bell's yellow, by the time. */
+.row[data-new] .when { color: var(--text-primary); }
+.row[data-new] .when::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%;
+  background: var(--logo-yellow); vertical-align: 1px;
+}
+
+.switches { list-style: none; margin: 0; padding: 0; max-width: 640px; }
+.switch { display: flex; align-items: flex-start; gap: 12px; padding: 9px 0; cursor: pointer; }
+.switch input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; }
+.switch strong { display: block; font-weight: 600; }
+.switch small { display: block; color: var(--text-secondary); font-size: 0.88rem; }
+.error { margin: 8px 0 0; color: var(--loss); font-size: 0.9rem; }

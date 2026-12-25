@@ -81,6 +81,9 @@ async function withLock<T>(key: number, fn: (db: postgres.Sql) => Promise<T>): P
 /** For the test that deletes today's pick and the vote tests, which need it. */
 export const withTodayPickLock = <T>(fn: (db: postgres.Sql) => Promise<T>) => withLock(4242, fn);
 
+/** For the tests that wind back what a seeded player has seen: both screen sizes share the players. */
+export const withSeenLock = <T>(fn: (db: postgres.Sql) => Promise<T>) => withLock(4343, fn);
+
 /** For the tests that read or change the whole Lifestyle list. */
 export const withLifestyleLock = <T>(fn: (db: postgres.Sql) => Promise<T>) => withLock(4243, fn);
 

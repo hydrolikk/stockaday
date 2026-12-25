@@ -58,3 +58,13 @@ export function formatShares(v: number | null | undefined): string {
   if (Math.abs(v) >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
   return Math.round(v).toLocaleString("en-US");
 }
+
+/** How long ago a time in milliseconds was: "just now", "35 min ago", "5 h ago", "3 days ago". */
+export function formatAgo(ms: number, now = Date.now()): string {
+  const mins = Math.round((now - ms) / 60_000);
+  if (mins < 2) return "just now";
+  if (mins < 120) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} days ago`;
+}

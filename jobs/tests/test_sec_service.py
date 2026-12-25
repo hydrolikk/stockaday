@@ -97,6 +97,8 @@ def test_first_night_loads_everything(conn: psycopg.Connection[Any]) -> None:
     ).fetchone()
     assert old == ("10-K", date(2017, 2, 24))  # 11:05 ET, a session
     assert count(conn, "SELECT count(*) FROM filings WHERE accepted_at < '2016-12-14'") == 0
+    # The bell tells players about a filing from the moment it reached us (SPEC §5.11).
+    assert count(conn, "SELECT count(*) FROM filings WHERE added_at IS NULL") == 0
 
     # The earnings 8-K accepted at 06:58 ET is plotted on that day's session.
     assert count(

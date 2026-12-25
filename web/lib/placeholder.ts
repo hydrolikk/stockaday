@@ -16,6 +16,6 @@ export function placeholderFor(path: string): Placeholder | null {
   if (path === "/blog") return { kind: "rows", width: 720 };
   if (under("/blog")) return { kind: "text", width: 720 };
   if (under("/pricing")) return { kind: "text", width: 640 };
-  if (["/market", "/leaderboard", "/watchlist", "/past-picks", "/player", "/admin"].some(under)) return { kind: "rows" };
+  if (["/market", "/leaderboard", "/watchlist", "/past-picks", "/player", "/notifications", "/admin"].some(under)) return { kind: "rows" };
   return { kind: "text" };
 }

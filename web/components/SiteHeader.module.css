@@ -4,8 +4,8 @@
 .bar { display: flex; align-items: center; flex-wrap: wrap; min-height: 60px; gap: 8px 14px; }
 .brand { display: flex; /* no space for descenders under it, so it is centred */ color: var(--text-primary); text-decoration: none; margin-right: auto; }
 /* The logo fills most of the bar's height without making it taller. The mark shrinks with the screen
-   under 384 px and the wordmark under 416 px, so that a visitor's Register or "Unlock all" still
-   fits beside them down to 320 px, with room to spare: the wordmark is in the device's own font, and
+   under 384 px and the wordmark under 416 px, so that a visitor's Register or "Unlock" and the bell still
+   fit beside them down to 320 px, with room to spare: the wordmark is in the device's own font, and
    some are much wider than others. */
 .logo { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .mark { flex: none; width: clamp(32px, 18.75vw - 28px, 44px); height: auto; aspect-ratio: 1; filter: var(--logo-glow, none); }
@@ -27,6 +27,13 @@
   padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-primary); cursor: pointer;
 }
 .iconButton:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+/* The bell sits against the menu button, which has as much empty space around its lines. */
+.actions a.bell { position: relative; margin-right: -8px; color: var(--text-primary); text-decoration: none; }
+.badge {
+  position: absolute; top: 2px; left: 21px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--logo-yellow); color: #191919; font-size: 0.72rem; font-weight: 700; line-height: 18px;
+  text-align: center; box-shadow: 0 0 0 2px var(--surface-1);
+}
 
 /* Members' search: in the bar on wide screens, behind the magnifier on phones. */
 .search { flex: 0 1 340px; min-width: 200px; display: flex; justify-content: flex-end; }
@@ -85,6 +92,7 @@
   .actions { gap: 4px 8px; font-size: 0.9rem; }
   .auth { gap: 8px; }
   .actions a.signUp { padding: 6px 10px; }
+  .actions a.upgrade { font-size: 0.85rem; margin-right: -8px; /* the bell has space around it */ }
 }
 @media (max-width: 400px) {
   .bar { padding-left: 12px; padding-right: 12px; }

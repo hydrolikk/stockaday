@@ -7,7 +7,7 @@ import { StreamIcons } from "@/components/StreamIcons";
 import { canBeStreamer, isAdminEmail, isPaying, planLabel } from "@/lib/access";
 import { allPosts } from "@/lib/adminBlog";
 import { dataFreshness, jobHealth, listInvites, listUsers, userCounts } from "@/lib/admin";
-import { formatDate } from "@/lib/format";
+import { formatAgo, formatDate } from "@/lib/format";
 import { type ReportedName, reportedNames } from "@/lib/nameReports";
 import { PREVIEWS } from "@/lib/preview";
 import { streamsOf } from "@/lib/streams";
@@ -19,15 +19,7 @@ import { viewAs } from "./previewActions";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 
-function ago(iso: string | null): string {
-  if (!iso) return "—";
-  const mins = Math.round((Date.now() - Date.parse(iso)) / 60_000);
-  if (mins < 2) return "just now";
-  if (mins < 120) return `${mins} min ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 48) return `${hours} h ago`;
-  return `${Math.round(hours / 24)} days ago`;
-}
+const ago = (iso: string | null) => (iso ? formatAgo(Date.parse(iso)) : "—");
 
 function Toggle({ action, userId, value, on, off, label }: {
   action: (f: FormData) => Promise<void>; userId: string; value: boolean; on: string; off: string; label: string;

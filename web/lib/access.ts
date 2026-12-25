@@ -4,6 +4,8 @@
 // page, plus the about and pricing pages. Members (a paying subscription, free access or the
 // Streamer plan given by an admin, or an admin) see every stock, the search and the past picks.
 
+import type { Inbox } from "./notificationRules";
+
 export interface Account {
   userId: string;
   email: string;
@@ -23,6 +25,8 @@ export interface Account {
   suspendedAt: string | null;
   suspendedReason: string | null;
   sessionsRevokedAt: string | null;
+  /** Null until migration 0037 has run. */
+  notifications: Inbox | null;
 }
 
 /**
