@@ -824,8 +824,9 @@ Registered users call the stock of the day twice: will it close higher or lower 
   start, and not while the stock waits for a full re-download (a new split). Still missing prices
   30 days after the end session: `void`. Flat and void count for nobody. One `pick_results` row
   per pick and horizon, never changed. The scores and their XP are one transaction, so a scored
-  call always has its XP. The website shows the end date from weekdays less the
-  regular NYSE holidays (`web/lib/voteDates.ts`).
+  call always has its XP. For days not stored yet, both the job and the website
+  (`web/lib/voteDates.ts`) take weekdays less the regular NYSE holidays: a week that ends on a
+  holiday is scored on the night of the close before it, not after the next session.
 - **Results reveal** (`web/components/ResultsReveal.tsx`; data `web/lib/reveal.ts`, rules
   `web/lib/revealRules.ts`). A signed-in player's calls scored since the last ones they were shown
   open the homepage, above the day's stock: "Your results are in". The latest three calls (by the

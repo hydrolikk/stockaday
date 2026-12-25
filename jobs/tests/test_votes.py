@@ -38,9 +38,25 @@ def test_window_is_one_week_from_the_close_before_the_pick() -> None:
     assert window(CAL, date(2026, 12, 21)) == type(w)(date(2026, 12, 18), date(2026, 12, 24))
     # The start falls after a holiday: Saturday Dec 26 starts from Thursday Dec 24.
     assert window(CAL, date(2026, 12, 26)).start == date(2026, 12, 24)
-    # Beyond the stored calendar, weekdays stand in.
+    # Beyond the stored calendar, weekdays less the holidays stand in.
     late = window(CAL, date(2027, 2, 10))
     assert (late.start, late.end) == (date(2027, 2, 9), date(2027, 2, 16))
+    # Good Friday 2027 is Mar 26.
+    assert window(CAL, date(2027, 3, 20)).end == date(2027, 3, 25)
+
+
+def test_window_knows_a_holiday_before_the_next_session_is_stored() -> None:
+    """A week ending on Christmas is over on Dec 24, without waiting for Monday's session."""
+    eve = SessionCalendar(weekdays(date(2026, 11, 2), date(2026, 12, 24)))
+    for pick in (date(2026, 12, 19), date(2026, 12, 20), date(2026, 12, 21)):
+        assert window(eve, pick) == window(CAL, pick)
+        assert window(eve, pick).end == eve.latest
+    # Before Dec 24's prices are stored the week is not over; Dec 22's ends on Monday.
+    assert window(SessionCalendar(eve.sessions[:-1]), date(2026, 12, 21)).end == date(2026, 12, 24)
+    assert window(eve, date(2026, 12, 22)).end == date(2026, 12, 28)
+    # Saturday Dec 26 starts from Dec 24, and its week ends on Dec 31: New Year's Day is closed.
+    w = window(eve, date(2026, 12, 26))
+    assert (w.start, w.end) == (date(2026, 12, 24), date(2026, 12, 31))
 
 
 def test_outcome() -> None:
@@ -144,6 +160,28 @@ def test_run_waits_for_the_end_session_and_a_split_refetch(conn: psycopg.Connect
     r = run(conn, date(2026, 12, 8))
     assert r.scored == {"7d up": 1} and r.pending == 3
     assert list(_results(conn)) == [date(2026, 11, 25)]
+
+
+def test_run_scores_a_week_that_ends_on_a_holiday_the_same_night(
+    conn: psycopg.Connection[Any],
+) -> None:
+    sessions = weekdays(date(2026, 12, 14), date(2026, 12, 23))
+    closes = {d: 10.0 + i for i, d in enumerate([*sessions, date(2026, 12, 24)])}
+    _seed(conn, sessions, {1: {d: closes[d] for d in sessions}})
+    conn.execute(
+        "INSERT INTO stock_of_the_day (pick_date, security_id, method) VALUES"
+        " ('2026-12-19', 1, 'random'), ('2026-12-22', 1, 'random')"
+    )
+    assert run(conn, date(2026, 12, 24)).scored == {}  # Dec 24's session is not stored yet
+    eve = date(2026, 12, 24)
+    conn.execute("INSERT INTO benchmark_prices VALUES ('^GSPC', %s, 100)", (eve,))
+    conn.execute(
+        "INSERT INTO daily_prices (security_id, session_date, open, high, low, close, volume)"
+        " VALUES (1, %s, %s, %s, %s, %s, 1000)",
+        (eve, *[closes[eve]] * 4),
+    )
+    assert run(conn, date(2026, 12, 25)).scored == {"7d up": 1}
+    assert _results(conn)[date(2026, 12, 19)][1:4:2] == (date(2026, 12, 18), eve)
 
 
 def test_window_90_days() -> None:
