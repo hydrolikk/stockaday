@@ -93,7 +93,7 @@ export function formatTimeLeft(ms: number): string | null {
 }
 
 /**
- * Why a call is scored on `end`, for the vote box's "Why this date?": the days run from the starting
+ * Why a call is scored on `end`, for the vote box's "When is it scored?": the days run from the starting
  * close, not from the vote, and a day without trading falls back to the close before it.
  */
 export function whyScoredOn(start: string, end: string, days: Horizon, format: (d: string) => string): string {

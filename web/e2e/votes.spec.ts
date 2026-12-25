@@ -47,14 +47,13 @@ test.describe("votes and leaderboard", () => {
       await expect(long.getByRole("heading", { name: "90-day call" })).toBeVisible();
       await expect(week.getByTestId("vote-reward-7")).toHaveText("+10 XP · +25 if right");
       await expect(long.getByTestId("vote-reward-90")).toHaveText("+10 XP · +60 if right");
-      // The two closes each call compares, and why the second falls on that day.
-      await expect(week.getByTestId("vote-window-7")).toContainText(
-        /From the close on \d+ \w+ \d{4} to the close\s+on \d+ \w+ \d{4}\./);
-      const why = long.getByText(/The 90 days run from the last close before the pick day/);
-      await expect(why).toBeHidden();
-      await long.getByText("Why this date?").click();
-      await expect(why).toBeVisible();
-      await long.getByText("Why this date?").click();
+      // The two closes each call compares are behind a click.
+      const dates = long.getByText(/The 90 days run from the last close before the pick day, \d+ \w+ \d{4}/);
+      await expect(dates).toBeHidden();
+      await long.getByText("When is it scored?").click();
+      await expect(dates).toBeVisible();
+      await long.getByText("When is it scored?").click();
+      await expect(box).not.toContainText("From the close on");
       // The level line at the foot: a new player's, with no streak yet.
       const line = box.getByTestId("level-line");
       await expect(line).toContainText("Lv 1");
@@ -119,9 +118,8 @@ test.describe("votes and leaderboard", () => {
         [el, el.nextElementSibling!].map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
       expect(moreAt.top).toBeGreaterThanOrEqual(earnedAt.bottom);
       expect(moreAt.right).toBeCloseTo(earnedAt.right, 0);
-      await expect(week).not.toContainText("From the close on");
-      await expect(week).not.toContainText("Why this date?");
-      await expect(long).toContainText("From the close on"); // still there before the vote
+      await expect(week).not.toContainText("When is it scored?");
+      await expect(long).toContainText("When is it scored?"); // still there before the vote
       const split = page.getByTestId("vote-split-7");
       await expect(split).toHaveAttribute(
         "aria-label", /^The crowd: \d+% say up, \d+% say down, \d+ votes?\. You said up\.$/);
