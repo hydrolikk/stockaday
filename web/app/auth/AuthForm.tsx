@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { type AuthFailure, authClient, failureText, fakePost } from "@/lib/authClient";
+import { answer, authClient, failureText, fakePost } from "@/lib/authClient";
 import styles from "../login/login.module.css";
 
 // Sign-up and sign-in forms (SPEC §5.6). Neon Auth holds the passwords; with AUTH_FAKE=1 (e2e
@@ -24,15 +24,11 @@ export function AuthForm({ mode, next, fake, google }: {
     setPending(true);
     setError(null);
     try {
-      let failure: AuthFailure = null;
-      let status = 200;
-      if (fake) {
-        ({ failure, status } = await fakePost("/api/test/sign-in", { email }));
-      } else if (mode === "sign-up") {
-        failure = (await authClient().signUp.email({ email, password, name: name || email.split("@")[0] })).error;
-      } else {
-        failure = (await authClient().signIn.email({ email, password })).error;
-      }
+      const { failure, status } = await (
+        fake ? fakePost("/api/test/sign-in", { email })
+          : mode === "sign-up" ? answer(authClient().signUp.email({ email, password, name: name || email.split("@")[0] }))
+            : answer(authClient().signIn.email({ email, password }))
+      );
       if (failure) {
         // Someone who joined with Google has no password here, and may not remember which they used.
         const hint = google && failure.code === "INVALID_EMAIL_OR_PASSWORD"

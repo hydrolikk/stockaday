@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { type AuthFailure, authClient, failureText, fakePost } from "@/lib/authClient";
+import { type AuthAnswer, answer, authClient, failureText, fakePost } from "@/lib/authClient";
 import styles from "./account.module.css";
 
 // Email verification by code (SPEC §5.6). A member must verify before paying, so receipts and
@@ -13,7 +13,7 @@ export function VerifyEmail({ email, fake }: { email: string; fake: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  async function run(work: () => Promise<{ failure: AuthFailure; status: number }>, done: () => void | Promise<void>) {
+  async function run(work: () => Promise<AuthAnswer>, done: () => void | Promise<void>) {
     setPending(true);
     setError(null);
     try {
@@ -27,20 +27,14 @@ export function VerifyEmail({ email, fake }: { email: string; fake: boolean }) {
     }
   }
 
-  const send = () => run(async () => {
-    if (fake) return fakePost("/api/test/otp", { action: "send" });
-    const r = await authClient().emailOtp.sendVerificationOtp({ email, type: "email-verification" });
-    return { failure: r.error, status: r.error?.status ?? 200 };
-  }, () => setSent(true));
+  const send = () => run(() => fake ? fakePost("/api/test/otp", { action: "send" })
+    : answer(authClient().emailOtp.sendVerificationOtp({ email, type: "email-verification" })), () => setSent(true));
 
   function verify(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const otp = String(new FormData(e.currentTarget).get("otp") ?? "").trim();
-    run(async () => {
-      if (fake) return fakePost("/api/test/otp", { action: "verify", otp });
-      const r = await authClient().emailOtp.verifyEmail({ email, otp });
-      return { failure: r.error, status: r.error?.status ?? 200 };
-    }, async () => {
+    run(() => fake ? fakePost("/api/test/otp", { action: "verify", otp })
+      : answer(authClient().emailOtp.verifyEmail({ email, otp })), async () => {
       // Refresh the cached session so the server sees the new state.
       if (!fake) await authClient().getSession({ query: { disableCookieCache: true } });
       router.replace("/account?verified=1");
