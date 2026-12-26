@@ -1,6 +1,7 @@
 import "server-only";
 import type postgres from "postgres";
 import { accountsSql } from "./accountsDb";
+import { BLOCKED_NAME, blockedBy, hasBlocked } from "./blocks";
 import { JOIN_CODE_PATTERN, MAX_JOINED, MAX_MEMBERS, MAX_PENDING_INVITES, newJoinCode } from "./boardRules";
 import { displayName } from "./nickname";
 
@@ -20,7 +21,8 @@ export interface OwnedBoard {
 export interface BoardSummary {
   id: number;
   name: string;
-  owner: string;          // the owner's leaderboard name
+  owner: string;          // the owner's leaderboard name, unless the viewer blocked them
+  ownerNo: number;
   members: number;
 }
 
@@ -32,16 +34,20 @@ export interface MyBoards {
 
 type Sql = postgres.Sql | postgres.TransactionSql;
 
-const summaryRows = (db: Sql, where: postgres.PendingQuery<postgres.Row[]>) => db<{
-  board_id: string; name: string; nickname: string | null; player_no: string; members: number;
-}[]>`
-  SELECT b.board_id::text, b.name, u.nickname, u.player_no::text,
+type SummaryRow = {
+  board_id: string; name: string; owner_id: string; nickname: string | null; player_no: string; members: number;
+};
+
+const summaryRows = (db: Sql, where: postgres.PendingQuery<postgres.Row[]>) => db<SummaryRow[]>`
+  SELECT b.board_id::text, b.name, b.owner_id, u.nickname, u.player_no::text,
          (SELECT count(*)::int FROM private_board_members m WHERE m.board_id = b.board_id) AS members
   FROM private_boards b JOIN app_users u ON u.user_id = b.owner_id
   WHERE ${where} ORDER BY b.name, b.board_id`;
 
-const toSummary = (r: { board_id: string; name: string; nickname: string | null; player_no: string; members: number }): BoardSummary =>
-  ({ id: Number(r.board_id), name: r.name, owner: displayName(r.nickname, r.player_no), members: r.members });
+const toSummary = (r: SummaryRow, blocked: Set<string> | null): BoardSummary => ({
+  id: Number(r.board_id), name: r.name, members: r.members, ownerNo: Number(r.player_no),
+  owner: blocked?.has(r.owner_id) ? BLOCKED_NAME : displayName(r.nickname, r.player_no),
+});
 
 export async function myBoards(userId: string): Promise<MyBoards> {
   const db = accountsSql();
@@ -67,12 +73,17 @@ export async function myBoards(userId: string): Promise<MyBoards> {
       pending: pending.map((p) => ({ userId: p.user_id, name: displayName(p.nickname, p.player_no) })),
     };
   }
-  const [joined, invites] = await Promise.all([
+  const [blocked, joined, invites] = await Promise.all([
+    blockedBy(userId),
     summaryRows(db, db`b.owner_id <> ${userId} AND b.board_id IN
       (SELECT board_id FROM private_board_members WHERE user_id = ${userId})`),
     summaryRows(db, db`b.board_id IN (SELECT board_id FROM private_board_invites WHERE user_id = ${userId})`),
   ]);
-  return { owned, joined: joined.map(toSummary), invites: invites.map(toSummary) };
+  return {
+    owned, joined: joined.map((r) => toSummary(r, blocked)),
+    // An invitation from a blocked player waits unseen: to them it looks unanswered.
+    invites: invites.filter((r) => !blocked?.has(r.owner_id)).map((r) => toSummary(r, blocked)),
+  };
 }
 
 /** The boards a player can view on the leaderboard: their own first, then the others. */
@@ -81,16 +92,17 @@ export async function viewerBoards(userId: string): Promise<BoardSummary[]> {
   const rows = await summaryRows(db, db`b.board_id IN
     (SELECT board_id FROM private_board_members WHERE user_id = ${userId})`);
   const [own] = await db<{ board_id: string }[]>`SELECT board_id::text FROM private_boards WHERE owner_id = ${userId}`;
-  const list = rows.map(toSummary);
+  const blocked = rows.length ? await blockedBy(userId) : null;
+  const list = rows.map((r) => toSummary(r, blocked));
   return own ? [...list.filter((b) => b.id === Number(own.board_id)), ...list.filter((b) => b.id !== Number(own.board_id))] : list;
 }
 
-/** A board found by its join link, for the join page. */
-export async function boardByCode(code: string): Promise<BoardSummary | null> {
+/** A board found by its join link, as the viewer may see it, for the join page. */
+export async function boardByCode(code: string, viewerId: string | null): Promise<BoardSummary | null> {
   if (!JOIN_CODE_PATTERN.test(code)) return null;
   const db = accountsSql();
   const [r] = await summaryRows(db, db`b.join_code = ${code}`);
-  return r ? toSummary(r) : null;
+  return r ? toSummary(r, viewerId ? await blockedBy(viewerId) : null) : null;
 }
 
 export async function isMember(userId: string, boardId: number): Promise<boolean> {
@@ -156,6 +168,7 @@ export async function invitePlayer(ownerId: string, playerName: string): Promise
     if (!player) return fail("No player has that leaderboard name.");
     if (player.user_id === ownerId) return fail("You are already in your leaderboard.");
     if (player.is_bot) return fail("That player is a robot: robots can't join private leaderboards.");
+    if (await hasBlocked(tx, ownerId, player.user_id)) return fail("You blocked that player. Unblock them first.");
     const [c] = await tx<{ member: boolean; invited: boolean; members: number; pending: number }[]>`
       SELECT EXISTS (SELECT 1 FROM private_board_members WHERE board_id = ${b.board_id} AND user_id = ${player.user_id}) AS member,
              EXISTS (SELECT 1 FROM private_board_invites WHERE board_id = ${b.board_id} AND user_id = ${player.user_id}) AS invited,
@@ -201,6 +214,7 @@ async function join(tx: postgres.TransactionSql, userId: string, boardId: number
     await tx`DELETE FROM private_board_invites WHERE board_id = ${boardId} AND user_id = ${userId}`;
     return OK;
   }
+  if (await hasBlocked(tx, b.owner_id, userId)) return fail("You can't join this private leaderboard.");
   if (c.members >= MAX_MEMBERS) return fail(`That leaderboard is full (${MAX_MEMBERS} members).`);
   if (b.owner_id !== userId && c.joined >= MAX_JOINED) {
     return fail(`You are in ${MAX_JOINED} private leaderboards already. Leave one first.`);

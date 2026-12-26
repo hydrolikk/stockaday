@@ -18,7 +18,10 @@ import { getViewer } from "@/lib/viewer";
 import { leaderboard, playerStreaks, playerXp, xpBoard } from "@/lib/votes";
 import { streamsOf } from "@/lib/streams";
 import { levelFor } from "@/lib/xp";
+import { blockedBy } from "@/lib/blocks";
 import { hasReported } from "@/lib/nameReports";
+import { unblockPlayerAction } from "./actions";
+import { BlockPlayer } from "./BlockPlayer";
 import { ReportName } from "./ReportName";
 import styles from "./player.module.css";
 
@@ -53,6 +56,32 @@ function rankText(r: { rank: number; of: number } | null) {
   return r ? <>#{r.rank} <span className={lb.of}>of {r.of}</span></> : <span className={lb.of}>Not ranked</span>;
 }
 
+/** The page of a player the visitor blocked: who it is, and the way back. */
+function BlockedPage({ playerNo, name }: { playerNo: number; name: string }) {
+  return (
+    <>
+      <SiteHeader />
+      <main className="container">
+        <div className={lb.wrap}>
+          <p className={styles.back}><Link href="/leaderboard">← Leaderboard</Link></p>
+          <section data-testid="blocked-player">
+            <h1 className={`page-title ${styles.name}`}>{name}</h1>
+            <p className={styles.blocked}>
+              You blocked this player. You no longer see them on the leaderboards, and their
+              invitations do not reach you. They are not told.
+            </p>
+            <form action={unblockPlayerAction}>
+              <input type="hidden" name="player" value={playerNo} />
+              <button type="submit" className={styles.reason}>Unblock</button>
+            </form>
+          </section>
+        </div>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}
+
 export default async function PlayerPage({ params }: { params: Promise<{ no: string }> }) {
   const v = await getViewer();
   if (!v.accounts) notFound();
@@ -63,6 +92,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
   if (!p) notFound();
   const me = v.user?.id ?? null;
   const own = me === p.userId;
+  const blocks = own || p.bot ? null : await blockedBy(me); // null: cannot be blocked
+  if (blocks?.has(p.userId)) return <BlockedPage playerNo={p.playerNo} name={p.name} />;
   const current: Season = seasonOf(today);
 
   const achievements = await achievementsFor(p.userId, today); // first: it may award XP
@@ -116,7 +147,22 @@ export default async function PlayerPage({ params }: { params: Promise<{ no: str
               {p.bot && <p className={styles.sub} data-testid="bot-label">Robot player: an automated account.</p>}
               <p className={styles.sub}>Player since {MONTH.format(new Date(`${p.memberSince}T00:00:00Z`))}</p>
             </div>
-            {reported !== null && <ReportName playerNo={p.playerNo} name={p.name} signedIn={me !== null} reported={reported} />}
+            {(reported !== null || blocks) && (
+              <div className={styles.playerActions}>
+                {me === null ? (
+                  <p className={styles.reported} data-testid="report-name">
+                    <Link href={`/auth/sign-in?next=${encodeURIComponent(`/player/${p.playerNo}`)}`} className={styles.report}>
+                      Log in to {!blocks ? "report this name" : reported === null ? "block this player" : "report or block this player"}
+                    </Link>
+                  </p>
+                ) : (
+                  <>
+                    {reported !== null && <ReportName playerNo={p.playerNo} name={p.name} reported={reported} />}
+                    {blocks && <BlockPlayer playerNo={p.playerNo} name={p.name} />}
+                  </>
+                )}
+              </div>
+            )}
             {own && (
               <p className={styles.ownNote} data-testid="own-note">
                 This is how other players see you. <Link href="/account">Your account</Link>

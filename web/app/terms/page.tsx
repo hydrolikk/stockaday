@@ -43,8 +43,8 @@ export default function Terms() {
           week later, and 90 days later. The <Link href="/leaderboard">leaderboard</Link> is a game: there are no prizes,
           and votes are not investment advice. A vote cannot be changed once cast. Pick a
           leaderboard name that is not offensive and does not pass for someone else. We refuse names
-          with offensive words, and may change or remove others that break this; you can report one
-          from the player&rsquo;s page. We may also void votes made by abuse, such as several accounts
+          with offensive words, and may change or remove others that break this; you can report one,
+          or block the player so that you no longer see them, from the player&rsquo;s page. We may also void votes made by abuse, such as several accounts
           for one person. The leaderboard also has robot players, marked with a robot icon: they
           are automated accounts, and rank and count in the crowd&rsquo;s totals like everyone else.</li>
         <li>Votes earn XP, levels and titles. They are part of the game only: they have no money

@@ -38,6 +38,9 @@ export const noticeLimit = (): Limit => ({ scope: "notice", max: 30, windowSec: 
 /** Reports of a player's name: per IP and minute. */
 export const reportLimit = (): Limit => ({ scope: "report", max: 10, windowSec: 60 });
 
+/** Players blocked and unblocked: per IP and minute. */
+export const blockLimit = (): Limit => ({ scope: "block", max: 30, windowSec: 60 });
+
 const LOOPBACK = /^(127\.|::1$|::ffff:127\.)/;
 
 export interface Verdict { ok: boolean; retryAfter: number }

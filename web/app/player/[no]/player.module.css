@@ -17,8 +17,10 @@
 .track { position: relative; height: 8px; border-radius: 999px; background: var(--border); }
 .fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--series-1); }
 .half { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text-muted); border-radius: 1px; }
-/* Reporting the name: a row of its own under the head. */
-.reported, .reportForm { flex-basis: 100%; margin: 0; }
+/* Reporting the name and blocking the player: a row of its own under the head. */
+.playerActions { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 20px; }
+.reported { margin: 0; }
+.reportForm { flex-basis: 100%; margin: 0; }
 .reported { font-size: 0.85rem; line-height: 32px; color: var(--text-secondary); }
 .report {
   font: inherit; line-height: inherit; padding: 0; background: none; border: 0; cursor: pointer;
@@ -35,4 +37,5 @@
 }
 .cancel { composes: report; min-height: 40px; }
 .reportForm .reportHint { font-size: 0.85rem; color: var(--text-secondary); }
+.blocked { margin: 8px 0 14px; max-width: 60ch; color: var(--text-secondary); }
 .reportForm .reportError { color: var(--loss); }

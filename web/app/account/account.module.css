@@ -39,7 +39,8 @@ details.boardForm > summary { cursor: pointer; }
 }
 .boardRow:last-child { border-bottom: 0; }
 .boardRow > div:first-child { min-width: 0; overflow-wrap: anywhere; }
-.rowActions { display: flex; gap: 8px; }
+.rowActions { display: flex; align-items: center; gap: 8px; }
+.rowActions .linkButton { min-height: 44px; padding: 0 6px; }
 .danger {
   composes: btn from global;
   font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 8px; cursor: pointer; min-height: 44px;

@@ -84,8 +84,21 @@ test("anyone can read how, without the site password", async ({ page }, info) =>
   await expect(page).toHaveURL(/\/login\?next=/); // the rest stays closed
 });
 
+test("the legal pages open without the site password too", async ({ page }) => {
+  for (const [path, title] of [["/privacy", "Privacy policy"], ["/terms", "Terms of use"], ["/disclaimer", "Not investment advice"]]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  }
+  for (const path of ["/privacy/x", "/about", "/leaderboard"]) { // the rest stays closed
+    await page.goto(path);
+    await expect(page, path).toHaveURL(/\/login\?next=/);
+  }
+});
+
 test("the page leads a signed-in player to the button, and the policy leads to the page", async ({ page }) => {
-  await login(page, "/privacy", { as: MEMBER_EMAIL });
+  await login(page, "/account", { as: MEMBER_EMAIL });
+  await page.goto("/privacy");
   await page.getByRole("link", { name: "How to delete your account" }).click();
   await page.getByTestId("delete-link").click();
   await page.waitForURL("**/account#delete");

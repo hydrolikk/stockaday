@@ -11,6 +11,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { isPaying, maySubscribe, planLabel } from "@/lib/access";
 import { recentSignIn } from "@/lib/deletionRules";
 import { formatDate } from "@/lib/format";
+import { blockedPlayers } from "@/lib/blocks";
 import { requestOrigin } from "@/lib/origin";
 import { myBoards } from "@/lib/privateBoards";
 import { todayUtc } from "@/lib/picks";
@@ -23,6 +24,7 @@ import { getViewer, signupsOpen } from "@/lib/viewer";
 import { playerName, playerStreaks, playerXp } from "@/lib/votes";
 import { openBillingPortal, startCheckout } from "./actions";
 import styles from "./account.module.css";
+import { BlockedPlayers } from "./BlockedPlayers";
 import { DeleteAccount } from "./DeleteAccount";
 import { NicknameForm } from "./NicknameForm";
 import { PrivateBoards } from "./PrivateBoards";
@@ -44,9 +46,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const canSubscribe = !v.premium && billingConfigured() && maySubscribe(a, await signupsOpen(), v.admin)
     && (verified || v.admin);
   const achievements = await achievementsFor(a.userId, todayUtc()); // first: it may award XP
-  const [player, xp, streaks, boards, origin, streams, pictures] = await Promise.all([
+  const [player, xp, streaks, boards, origin, streams, pictures, blocked] = await Promise.all([
     playerName(a.userId), playerXp(a.userId), playerStreaks(a.userId, todayUtc()), myBoards(a.userId),
     requestOrigin(), myStreams(a.userId), a.streamer ? picturesOf(a.userId) : null,
+    blockedPlayers(a.userId),
   ]);
   const earned = achievements.filter((x) => x.earned);
   const renews = isPaying(a) && a.currentPeriodEnd ? formatDate(a.currentPeriodEnd.slice(0, 10)) : null;
@@ -119,6 +122,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <AchievementGrid states={achievements} />
           </section>
           <PrivateBoards boards={boards} origin={origin} />
+          <BlockedPlayers players={blocked} />
           {!v.admin && (
             <DeleteAccount
               email={a.email} paying={isPaying(a)} recent={recentSignIn(v.user.sessionStart)} fake={fakeAuth()}
