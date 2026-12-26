@@ -140,6 +140,7 @@ export default function Privacy() {
         <li><strong>Stripe</strong>: payments and invoices.</li>
         <li><strong>Vercel</strong>: hosting and page-view statistics.</li>
         <li><strong>Sentry</strong>: error reports.</li>
+        <li><strong>Zoho</strong>: our mailbox (the emails you send us).</li>
       </ul>
       <p>
         When you choose to sign in with Google, Google signs you in on its own page and learns that

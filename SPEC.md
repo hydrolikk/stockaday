@@ -749,8 +749,8 @@ Weekly articles for readers and search engines, built from this site's data and 
 - **Pages:** `/disclaimer` ("Not investment advice": picks are a random draw; no adviser
   relationship; data can be late or wrong; AI-written text; past performance; holdings),
   `/terms` (accounts, monthly billing and cancellation, acceptable use, no warranty, liability)
-  and `/privacy` (what is collected, why, cookies, processors Neon, Stripe, Vercel and Sentry,
-  retention, rights). Every footer links to all three, and they open without the site password: app
+  and `/privacy` (what is collected, why, cookies, processors Neon, Stripe, Vercel, Sentry
+  and Zoho, retention, rights). Every footer links to all three, and they open without the site password: app
   stores ask for a privacy policy that anyone can read. They must describe what the code does:
   a new service, cookie or data store updates `/privacy` in the same change.
 - **Who:** `LEGAL_NAME`, `CONTACT_EMAIL` and `LEGAL_JURISDICTION` (`web/lib/legal.ts`), so no
