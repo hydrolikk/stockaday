@@ -85,7 +85,9 @@ The code is in place and off. In this order:
     `ACCOUNTS_DATABASE_URL`, `ADMIN_EMAILS` (your email).
   - Billing: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`,
     `PLAN_PRICE_LABEL` (e.g. `$9 a month`).
-  - Legal pages: `LEGAL_NAME`, `CONTACT_EMAIL`, `LEGAL_JURISDICTION`.
+  - Legal pages: `LEGAL_NAME`, `CONTACT_EMAIL`, `LEGAL_JURISDICTION`. The contact mailbox is at Zoho
+    Mail; its MX, SPF and DKIM records are in Vercel (Domains → stockaday.app → DNS Records). Keep them
+    when adding Resend's (section 7).
   - Errors: `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_DSN`; optional `SENTRY_ORG`, `SENTRY_PROJECT`,
     `SENTRY_AUTH_TOKEN`.
   - Optional: `RATE_LIMIT_AUTH` (default 10), `RATE_LIMIT_SEARCH` (default 60).
