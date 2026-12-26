@@ -19,6 +19,29 @@ const shown = async (call: ReturnType<typeof answer>) => {
 
 beforeEach(() => { server.mockReset(); });
 
+describe("the addresses the account forms call (SPEC §5.6)", () => {
+  // app/api/auth/[...path]/route.ts passes on these and nothing else: another one has to be added there.
+  it("are the ones our proxy passes on", async () => {
+    server.mockImplementation(async () => Response.json({ success: true }));
+    const c = authClient();
+    const email = "me@example.com";
+    await c.signUp.email({ email, password: "long-enough", name: "me" });
+    await c.signIn.email({ email, password: "long-enough" });
+    await c.signIn.social({ provider: "google", callbackURL: "/auth/google", disableRedirect: true });
+    await c.emailOtp.sendVerificationOtp({ email, type: "email-verification" });
+    await c.emailOtp.verifyEmail({ email, otp: "123456" });
+    await c.emailOtp.resetPassword({ email, otp: "123456", password: "long-enough" });
+    await c.getSession();
+    await c.signOut();
+    const called = server.mock.calls.map(([url, init]) =>
+      `${init?.method ?? "GET"} ${new URL(String(url), "https://stockaday.app").pathname.replace("/api/auth/", "")}`);
+    expect([...new Set(called)].sort()).toEqual([
+      "GET get-session", "POST email-otp/reset-password", "POST email-otp/send-verification-otp",
+      "POST email-otp/verify-email", "POST sign-in/email", "POST sign-in/social", "POST sign-out", "POST sign-up/email",
+    ]);
+  });
+});
+
 describe("what the account forms say (SPEC §5.6)", () => {
   it("names a wrong password, with the code the Google hint looks for", async () => {
     refuse(401, { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });

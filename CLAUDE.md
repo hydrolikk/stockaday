@@ -47,7 +47,7 @@ uv run --project jobs python -m jobs.bots --train      # refits the model robots
 uv run --project jobs python -m jobs.votes             # scores the votes whose week or 90 days are over, awards XP; --rebuild-xp
 uv run --project jobs python -m jobs.compact
 uv run --project jobs python -m jobs.revalidate         # asks SITE_URL to rebuild pages; no-op if unset
-uv run --project jobs python -m jobs.health             # coverage, sanity, picks, web_ro is read-only
+uv run --project jobs python -m jobs.health             # coverage, sanity, picks, web_ro reads market data only
 uv run --project jobs python -m jobs.nightly            # all nightly steps in order; --skip STEP ...
 uv run --project jobs python -m jobs.inspect KO         # debug view of one stock
 uv run --project jobs python -m jobs.demo              # public demo: simulated data into DEMO_DATABASE_URL (SPEC §5.5)
@@ -60,7 +60,7 @@ uv run --project jobs python -m jobs.demo              # public demo: simulated 
 - `yfinance` is pinned to an exact version. Always pass `auto_adjust=False, actions=True`. Upgrade only after `pytest -m live` passes.
 - All SEC requests go through the shared client (≤ 5 req/s, `User-Agent` from `SEC_USER_AGENT`).
 - Tests never touch the network. Record fixtures instead.
-- Schema changes go in a new numbered file in `db/migrations/`. Never edit a migration that has already been applied.
+- Schema changes go in a new numbered file in `db/migrations/`. Never edit a migration that has already been applied. A new table is closed to `web_ro`: its migration grants SELECT if the pages read it, or it joins `PRIVATE_TABLES` (`jobs/health.py`) and `db/grants_web_ro.sql`.
 - Never delete rows from `securities`. Delisted stocks get `is_active = false` and keep their history.
 - Never store article text or summaries of articles. Store only headline, source, timestamp and URL. The company summary (SPEC §6.5) is our own text from headlines, filings and prices: never send it article text.
 - Only `jobs/summary/service.py` talks to the Claude API (`ClaudeJson`; the weekly blog uses it too, and `ClaudeResearch`, its web search, which only the blog uses). Its research notes are never stored. Tests use a fake writer.

@@ -101,6 +101,9 @@ export async function saveNickname(_prev: NicknameReply, form: FormData): Promis
     revalidatePath("/leaderboard");
     return { ok: true, message: "Saved. You show as your player number.", value: "" };
   }
+  if (!(await emailVerifiedNow(v.user))) {
+    return { ok: false, message: "Confirm your email address first, at the top of this page.", value: raw };
+  }
   const check = checkNickname(raw);
   if (!check.ok) return { ok: false, message: check.error, value: raw };
   if (isOffensive(check.value)) return { ok: false, message: "That name has a word we don't allow. Pick another.", value: raw };

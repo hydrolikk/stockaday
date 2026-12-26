@@ -9,6 +9,9 @@ on:
         description: Number of stocks to fetch
         default: "50"
 
+permissions:
+  contents: read
+
 jobs:
   smoke:
     runs-on: ubuntu-latest
@@ -27,8 +30,10 @@ jobs:
       DATABASE_URL: postgresql://jobs_rw:jobs_rw_dev@localhost:5432/tickerday
       PGPASSWORD: postgres_dev
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
       - run: psql -h localhost -U postgres -d tickerday -f db/init/01_roles.sql
       - run: uv sync --project jobs --locked
       - run: uv run --project jobs python -m jobs.migrate

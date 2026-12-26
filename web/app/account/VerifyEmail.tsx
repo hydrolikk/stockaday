@@ -5,8 +5,8 @@ import { type FormEvent, useState } from "react";
 import { type AuthAnswer, answer, authClient, failureText, fakePost } from "@/lib/authClient";
 import styles from "./account.module.css";
 
-// Email verification by code (SPEC §5.6). A member must verify before paying, so receipts and
-// account emails reach a real inbox.
+// Email verification by code (SPEC §5.6). Needed to vote and to choose a leaderboard name, so one
+// person cannot play as many, and to pay, so receipts and account emails reach a real inbox.
 export function VerifyEmail({ email, fake }: { email: string; fake: boolean }) {
   const router = useRouter();
   const [sent, setSent] = useState(false);
@@ -45,8 +45,8 @@ export function VerifyEmail({ email, fake }: { email: string; fake: boolean }) {
   return (
     <div className={styles.verify} data-testid="verify-email">
       <p style={{ margin: 0 }}>
-        <strong>Confirm your email address.</strong> We need it before you can become a member,
-        so receipts and account emails reach you.
+        <strong>Confirm your email address.</strong> You need it to vote, to choose a
+        leaderboard name and to become a member.
       </p>
       {!sent ? (
         <button type="button" onClick={send} disabled={pending} className={styles.secondary}>

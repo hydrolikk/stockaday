@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   jobs-python:
     name: Python jobs (lint, types, tests)
@@ -22,8 +25,10 @@ jobs:
       TEST_DATABASE_ADMIN_URL: postgresql://postgres:postgres_dev@localhost:5432/postgres
       PGPASSWORD: postgres_dev
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
       - name: Create local roles (same as db/init for docker)
         run: psql -h localhost -U postgres -d tickerday -f db/init/01_roles.sql
       - run: uv sync --project jobs --locked
@@ -50,9 +55,11 @@ jobs:
       PGPASSWORD: postgres_dev
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -67,7 +74,7 @@ jobs:
       - run: npx --prefix web playwright install --with-deps chromium
       - run: npm run e2e --prefix web -- --trace off
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: e2e-screenshots
           path: web/e2e/screenshots/

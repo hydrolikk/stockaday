@@ -11,7 +11,7 @@ import httpx
 import psycopg
 import pytest
 
-from jobs import health, nightly
+from jobs import config, health, nightly
 from jobs.prices.service import MAX_FULL_PER_NIGHT
 from jobs.revalidate import RevalidateError, revalidate
 
@@ -38,7 +38,7 @@ def test_missing_picks_fail(conn: psycopg.Connection[Any]) -> None:
     assert ok.ok and ok.stats["picks_missing"] == []
 
 
-def test_the_website_role_reads_everything_and_writes_nothing(
+def test_the_website_role_reads_market_data_only_and_writes_nothing(
     conn: psycopg.Connection[Any],
 ) -> None:
     if not conn.execute("SELECT 1 FROM pg_roles WHERE rolname = 'web_ro'").fetchone():
@@ -49,14 +49,41 @@ def test_the_website_role_reads_everything_and_writes_nothing(
     assert report.stats["web_role"]["tables"] >= 20
 
     # A role that can write (e.g. one made in the Neon console) fails the check.
-    conn.execute("GRANT INSERT ON job_runs TO web_ro")
-    try:
+    with conn.transaction(force_rollback=True):
+        conn.execute("GRANT INSERT ON job_runs TO web_ro")
         bad = health.Report()
         health.check_web_role(conn, bad)
         assert bad.stats["web_role"]["writable"] == {"job_runs": ["INSERT"]}
         assert "web_ro can write to 1 tables" in bad.failures[0]
-    finally:
-        conn.rollback()
+
+    # So does one that can read people's data.
+    with conn.transaction(force_rollback=True):
+        conn.execute("GRANT SELECT ON app_users TO web_ro")
+        leaky = health.Report()
+        health.check_web_role(conn, leaky)
+        assert leaky.failures == ["web_ro can read people's data: app_users"]
+
+    # And a new table that is neither opened to the pages nor listed as private.
+    with conn.transaction(force_rollback=True):
+        conn.execute("CREATE TABLE brand_new (id int)")
+        unsorted = health.Report()
+        health.check_web_role(conn, unsorted)
+        assert unsorted.failures == ["web_ro cannot read brand_new"]
+
+
+def test_the_private_tables_exist_and_match_the_grants_script(
+    conn: psycopg.Connection[Any],
+) -> None:
+    there = {
+        r[0]
+        for r in conn.execute(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+        )
+    }
+    assert there >= health.PRIVATE_TABLES
+    script = (config.MIGRATIONS_DIR.parent / "grants_web_ro.sql").read_text()
+    listed = script.split("REVOKE SELECT ON\n", 1)[1].split("FROM web_ro", 1)[0]
+    assert {t.strip() for t in listed.split(",")} == health.PRIVATE_TABLES
 
 
 def test_a_missing_role_is_a_warning_not_a_failure(conn: psycopg.Connection[Any]) -> None:

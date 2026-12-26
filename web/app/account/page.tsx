@@ -70,7 +70,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             </p>
           )}
           {justVerified && verified && (
-            <p className={styles.notice} data-testid="flash">Thanks, your email address is confirmed.</p>
+            <p className={styles.notice} data-testid="flash">Thanks, your email address is confirmed. <Link href="/#vote">Vote on today&rsquo;s stock</Link></p>
           )}
           {verify && !verified && (
             <p className={styles.notice} data-testid="flash">Confirm your email address first, then you can become a member.</p>
@@ -103,7 +103,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             {a.notifications && <Link href="/notifications" className={styles.secondary}>Notifications</Link>}
             <SignOutButton fake={fakeAuth()} className={styles.secondary} />
           </div>
-          <NicknameForm nickname={player.nickname} fallback={player.fallback} />
+          <NicknameForm nickname={player.nickname} fallback={player.fallback} confirmed={verified} />
           <Streaming
             links={streams} enabled={PLATFORMS.filter((p) => streamClient(p))} result={stream} name={player.name}
             plan={planLabel(a, v.admin) === "Streamer"}

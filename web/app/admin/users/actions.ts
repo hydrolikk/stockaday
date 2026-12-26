@@ -124,5 +124,5 @@ export async function deleteAction(_p: AdminReply, form: FormData): Promise<Admi
   if (err) return fail(err);
   revalidatePath("/admin");
   revalidatePath("/leaderboard");
-  redirect(`/admin?deleted=${encodeURIComponent(t.d.account.email)}`);
+  redirect("/admin?deleted=1"); // no email in the address: addresses end up in logs
 }

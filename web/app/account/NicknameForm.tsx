@@ -5,7 +5,9 @@ import { type NicknameReply, saveNickname } from "./actions";
 import styles from "./account.module.css";
 
 // The leaderboard name (SPEC §5.11): shown publicly next to the player's scores.
-export function NicknameForm({ nickname, fallback }: { nickname: string | null; fallback: string }) {
+export function NicknameForm({ nickname, fallback, confirmed }: {
+  nickname: string | null; fallback: string; confirmed: boolean;
+}) {
   const [reply, action, pending] = useActionState<NicknameReply, FormData>(
     saveNickname, { ok: true, message: "", value: nickname ?? "" },
   );
@@ -14,7 +16,7 @@ export function NicknameForm({ nickname, fallback }: { nickname: string | null; 
       <h2 className="section-title"><label htmlFor="nickname">Leaderboard name</label></h2>
       <p className={styles.hint}>
         Shown publicly on the leaderboard. 3 to 20 letters, digits, spaces, - or _. Leave it empty to
-        show as {fallback}.
+        show as {fallback}.{!confirmed && " To choose one, confirm your email address first, at the top of this page."}
       </p>
       <div className={styles.nicknameRow}>
         <input

@@ -74,7 +74,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { preview } = await getViewer();
   const sp = await searchParams;
   const q = (sp.q ?? "").slice(0, 100);
-  const deleted = sp.deleted?.slice(0, 200);
+  const deleted = sp.deleted === "1";
   const [counts, open, invites, users, jobs, fresh, posts, reported] = await Promise.all([
     userCounts(), signupsOpen(), listInvites(), listUsers(q), jobHealth(), dataFreshness(), allPosts(), reportedNames(),
   ]);
@@ -180,7 +180,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
         <section className="open-section">
           <h2 className="section-title">Users</h2>
-          {deleted && <p className={styles.flash} role="status">Deleted the account of {deleted}.</p>}
+          {deleted && <p className={styles.flash} role="status">The account is deleted.</p>}
           <form className={styles.row} style={{ marginBottom: 12 }}>
             <label htmlFor="user-q" className="visually-hidden">Search users</label>
             <input id="user-q" name="q" defaultValue={q} placeholder="Search by email or name" className={styles.input} />

@@ -122,6 +122,9 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 - Migrations are numbered SQL files in `db/migrations/`, applied by `jobs.migrate` and tracked in `schema_migrations`.
 - **Roles:**
   - The website connects with a **read-only role** (`web_ro`), which enforces "the website only reads".
+    It reads market data, blog posts and Lifestyle items, never people's data (accounts, votes,
+    invitations, watchlists, reports, payments, rate limits; migration 0039). A new table is closed to
+    it until its migration grants SELECT.
   - The jobs connect with the `jobs_rw` role.
 
 ### 3.1 Universe
@@ -418,7 +421,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   - No day-over-day move above 80% without a split.
   - Violations are logged, and the job fails if more than 20 stocks, or 1% of them if that is more, are affected.
 - **Picks:** today's and tomorrow's `stock_of_the_day` rows exist.
-- **Website role:** `web_ro` can read every table and write none, checked with `has_table_privilege`.
+- **Website role:** `web_ro` can read every table except the private ones (`PRIVATE_TABLES` in `jobs/health.py`) and write none, checked with `has_table_privilege`. A table that is neither readable nor listed fails too, so a new one is always sorted.
 - These run in `python -m jobs.health`, the last nightly step. The price checks there replace the ones in `prices nightly`, which the runner starts with `--no-health`.
 - **Storage:** database size below 80% of the storage budget (4.8 GB of 6 GB, §3.6).
 - **Alerts:**
@@ -443,6 +446,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 - **Middleware** (code that runs before every request) redirects to `/login` unless a valid session cookie is present.
 - **Login:** `/login` checks `SITE_PASSWORD` and sets an HttpOnly cookie, signed with `SESSION_SECRET` and valid for 30 days.
 - **No indexing:** `robots.txt` disallows everything, and every page sends an `X-Robots-Tag: noindex` header (until `PUBLIC_SITE=1`, §5.8).
+- **What browsers refuse** (`web/lib/securityHeaders.ts`, set on every answer by `next.config.ts`): a Content-Security-Policy, so no other site can show our pages in a frame, and scripts and requests stay on our own address (plus Sentry's when a DSN is set; pictures may come from any https address, for the Lifestyle covers); forms lead only to us and Stripe; no camera, microphone or location; and the older `X-Frame-Options`, `X-Content-Type-Options` and `Referrer-Policy`. A new outside script, request or form target needs its address added there: `e2e/browser-protections.spec.ts` fails on anything refused.
 - **Usage analytics:** Vercel Web Analytics (`@vercel/analytics`, the `<Analytics />` component in the root layout) counts page views, visitors, referrers, countries and devices, with no cookies. The numbers are on the Vercel project's Analytics tab, which is turned on there; `/admin` (§5.6) covers accounts and data health, not traffic. The counter skips the password, so the login page and the open Lifestyle pages (§5.10) are counted for everyone: the middleware lets through the project's own four addresses (`/<id>/script.js`, `view`, `event`, `session`), which Vercel sets at build time in `NEXT_PUBLIC_VERCEL_OBSERVABILITY_CLIENT_CONFIG` (`web/lib/visitCounter.ts`), and the older `/_vercel/*`. With one shared password, it counts browsers, not people.
 
 ### 5.2 Routes
@@ -593,7 +597,9 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   one is an ordinary account; the site does not say it is on the list.
 - **Logins:** Neon Auth (managed Better Auth; `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`),
   email and password, through `/api/auth/*`. Pages: `/auth/sign-up`, `/auth/sign-in`,
-  `/auth/forgot-password`, `/account`. The session's user carries `emailVerified`.
+  `/auth/forgot-password`, `/account`. The session's user carries `emailVerified`. Only the endpoints
+  our forms call are passed on (the lists in `web/app/api/auth/[...path]/route.ts`): Neon Auth's others
+  (organizations, its admin tools, its API reference, changing an email) answer 404.
 - **Google sign-in** (off until `GOOGLE_SIGN_IN=1`): "Continue with Google" above the email form on
   `/auth/sign-in` and `/auth/sign-up`; the first use creates the account. Neon Auth runs it, with our
   own Google keys entered in its console, never in this repo or on Vercel (Neon's shared keys are
@@ -614,7 +620,8 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   custom SMTP. Step one always answers "if an account exists, we sent a code". Then code and new
   password; success lands on `/auth/sign-in?reset=1`.
 - **Email verification** (M15): `/account` shows "Confirm your email address" until it is
-  confirmed, by emailed code (`email-verification`). Checkout needs a confirmed email (admins
+  confirmed, by emailed code (`email-verification`). Votes and leaderboard names need it (§5.11), so
+  one person cannot play as many. Checkout needs a confirmed email too (admins
   excepted): the button is hidden and `startCheckout` sends the user back to `/account?verify=1`.
   The session cookie caches the user, so an unconfirmed answer is checked again against Neon Auth
   (`emailVerifiedNow`). Sign-up says the user accepts the terms and privacy policy (§5.8).
@@ -816,9 +823,10 @@ financial centres (Booking.com); the admin adds others.
 ### 5.11 Votes and leaderboard
 Registered users call the stock of the day twice: will it close higher or lower a week later, and
 90 days later? Each call is a vote of its own, with a horizon in calendar days (`HORIZONS`: 7, 90).
-- **Who votes:** any signed-in account, once per pick and horizon, on today's pick only (UTC date).
+- **Who votes:** any signed-in account with a confirmed email (§5.6), once per pick and horizon, on today's pick only (UTC date).
   A vote is final. Before today's row is stored (just after midnight, until `pick-guard`) the box
-  says voting opens shortly. Visitors see Register and Log in instead of the buttons. Off when
+  says voting opens shortly. Visitors see Register and Log in instead of the buttons, and players who
+  have not confirmed their email a link to do it. Off when
   accounts are off (the demo): no box, no header link, `/leaderboard` is 404.
 - **The box** sits under the stock header on `/` (`web/components/VoteBox.tsx`), one of the few
   boxes on the stock page (§5.4): one box with nearly square corners and none inside it, its parts
@@ -832,7 +840,7 @@ Registered users call the stock of the day twice: will it close higher or lower 
   weekend or holiday takes the close before it), the XP on offer ("+10 XP · +25 if right") and big Up / Down buttons, each with the logo's
   candles climbing or falling (`web/components/CallMark.tsx`). A vote goes through the server action
   `voteOnToday(pickDate, horizon, direction)` (`web/app/voteActions.ts`), which checks the viewer,
-  the rate limit, the horizon and today's date again, and refuses a pick date that is not today's:
+  their confirmed email, the rate limit, the horizon and today's date again, and refuses a pick date that is not today's:
   a page left open past midnight says voting has closed rather than vote on a pick it never showed
   (its buttons turn off when the countdown ends). After a vote its panel shows a check mark (about
   one second), then shrinks to what matters: the call (the candles cut out of a solid circle, and
@@ -937,7 +945,7 @@ Registered users call the stock of the day twice: will it close higher or lower 
   the next level, daily and right streaks), the tier list and how XP is earned; `/account` has the
   level card. After a vote the row's check mark shows "+10 XP". When the level is higher than the
   last one this browser saw (`stockaday.level` in localStorage), a "Level up!" notice shows once.
-- **Names:** `app_users.nickname`, set under "Leaderboard name" on `/account`: 3–20 letters,
+- **Names:** `app_users.nickname`, set under "Leaderboard name" on `/account` with a confirmed email (§5.6): 3–20 letters,
   digits, spaces, `-` and `_`, unique regardless of case, with staff-like names and
   "Player <n>" refused (`web/lib/nickname.ts`). Until set, the player shows as
   "Player <player_no>". The board never shows emails or account names.
@@ -1683,6 +1691,8 @@ the rows from the first of those sessions in the same transaction as `analytics_
 
 ### 7.5 Continuous integration (CI)
 `.github/workflows/ci.yml` runs on every push, with Postgres as a service container:
+- Every workflow only reads the repository, and pins each outside action to an exact commit (its
+  version is in the comment): a tag can be moved to other code. To update one, change both.
 - Python: ruff (lint), mypy (type checks), pytest
 - Website: eslint, the TypeScript type check (`tsc`), vitest, playwright
 

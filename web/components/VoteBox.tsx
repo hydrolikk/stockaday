@@ -19,7 +19,8 @@ import styles from "./VoteBox.module.css";
 // side on wide screens. Before a vote: the time left to vote, the XP on offer, when the call is scored
 // (behind a click) and big Up / Down buttons. A vote confirms with a check mark, then its panel is only the call,
 // the XP earned and still to win, and the crowd's split as a bar. The player's level and streak are
-// one line at the foot. Visitors get Register and Log in links instead of the buttons.
+// one line at the foot. Visitors get Register and Log in links instead of the buttons, and players who
+// have not confirmed their email a link to do it.
 
 const CONFIRM_MS = 1100;
 
@@ -76,8 +77,10 @@ function WhenScored({ vote }: { vote: HorizonVote }) {
   );
 }
 
-export function VoteBox({ ticker, initial, signedIn, reference, announced, title }: {
-  ticker: string; initial: VoteState; signedIn: boolean; reference: { date: string; close: number } | null;
+export function VoteBox({ ticker, initial, signedIn, confirmed, reference, announced, title }: {
+  ticker: string; initial: VoteState; signedIn: boolean;
+  confirmed: boolean; // their email address: votes need it
+  reference: { date: string; close: number } | null;
   announced?: number; // the level the results reveal above it already announces
   title?: string | null; // a custom title an admin gave the player, in place of the level's
 }) {
@@ -120,7 +123,8 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced, title
   }
 
   const allVoted = signedIn && state.votes.every((v) => phase[v.horizon] === "voted" && v.myVote);
-  const boxState = !signedIn ? "visitor" : !state.open ? "closed" : allVoted ? "voted" : ended ? "ended" : "open";
+  const toConfirm = signedIn && !confirmed && !state.votes.some((v) => v.myVote);
+  const boxState = !signedIn ? "visitor" : toConfirm ? "unconfirmed" : !state.open ? "closed" : allVoted ? "voted" : ended ? "ended" : "open";
   const price = reference && <strong className="num">{formatPrice(reference.close)}</strong>;
 
   return (
@@ -159,6 +163,15 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced, title
           <div className={styles.actions}>
             <Link href="/auth/sign-up?next=/" className={`${styles.button} ${styles.primary}`}>Register to vote</Link>
             <Link href="/auth/sign-in?next=/" className={styles.button}>Log in</Link>
+          </div>
+        </>
+      ) : toConfirm ? (
+        <>
+          <p className={styles.pitch}>
+            One vote per person: confirm your email address, and your calls count from then on.
+          </p>
+          <div className={styles.actions}>
+            <Link href="/account" className={`${styles.button} ${styles.primary}`}>Confirm your email</Link>
           </div>
         </>
       ) : !state.open ? (
@@ -229,7 +242,7 @@ export function VoteBox({ ticker, initial, signedIn, reference, announced, title
           })}
         </div>
       )}
-      {signedIn && state.open && ended && !allVoted && (
+      {signedIn && !toConfirm && state.open && ended && !allVoted && (
         <p className={styles.pitch} data-testid="vote-ended">
           Voting on this pick has closed. <Link href="/">Load today&apos;s stock</Link>
         </p>
