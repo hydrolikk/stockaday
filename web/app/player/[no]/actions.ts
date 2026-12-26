@@ -1,8 +1,10 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { blockPlayer, unblockPlayer } from "@/lib/blocks";
 import { isReason, reportName } from "@/lib/nameReports";
-import { TOO_MANY, hit, reportLimit } from "@/lib/rateLimit";
+import { TOO_MANY, blockLimit, hit, reportLimit } from "@/lib/rateLimit";
 import { getViewer } from "@/lib/viewer";
 
 export type ReportReply = { ok: boolean; message: string };
@@ -21,4 +23,31 @@ export async function reportNameAction(_prev: ReportReply, form: FormData): Prom
     return fail("This player has another name now. Reload the page.");
   }
   return { ok: true, message: "Thanks. We will look at this name." };
+}
+
+/** Everything the block list changes. */
+function refresh() {
+  for (const path of ["/account", "/leaderboard", "/notifications"]) revalidatePath(path);
+}
+
+/** Blocks a player (SPEC §5.11), from their profile or an invitation. Empty message: done. */
+export async function blockPlayerAction(_prev: { message: string }, form: FormData): Promise<{ message: string }> {
+  const v = await getViewer();
+  if (!v.accounts || !v.user) return { message: "Log in first." };
+  const no = Number(form.get("player"));
+  if (!(await hit(blockLimit(), await headers())).ok) return { message: TOO_MANY };
+  if (!Number.isSafeInteger(no) || !(await blockPlayer(v.user.id, no))) {
+    return { message: "This player can't be blocked. Reload the page." };
+  }
+  refresh();
+  return { message: "" };
+}
+
+export async function unblockPlayerAction(form: FormData): Promise<void> {
+  const v = await getViewer();
+  const no = Number(form.get("player"));
+  if (!v.accounts || !v.user || !Number.isSafeInteger(no)) return;
+  if (!(await hit(blockLimit(), await headers())).ok) return;
+  await unblockPlayer(v.user.id, no);
+  refresh();
 }

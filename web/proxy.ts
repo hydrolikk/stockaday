@@ -13,9 +13,10 @@ import { counterPaths } from "@/lib/visitCounter";
 // and the e2e-only test sign-in (which answers 404 unless AUTH_FAKE=1 off Vercel).
 const OPEN_PREFIXES = ["/api/revalidate", "/api/auth/", "/api/stripe/webhook", "/api/test/"];
 // Pages open to everyone while the rest is gated: the Lifestyle page and its categories' pages
-// (SPEC §5.10), because affiliate programs review them before they accept the site, and the page
-// on deleting an account (SPEC §5.6), which app stores ask to open without signing in.
-const OPEN_PAGES = /^\/(delete-account|lifestyle(\/[a-z0-9-]+)?)$/;
+// (SPEC §5.10), because affiliate programs review them before they accept the site, and the legal
+// pages (SPEC §5.8) and the one on deleting an account (SPEC §5.6), which app stores ask to open
+// without signing in.
+const OPEN_PAGES = /^\/(delete-account|disclaimer|privacy|terms|lifestyle(\/[a-z0-9-]+)?)$/;
 // Next.js writes the setting's value in here when it builds the site.
 const COUNTER_PATHS = counterPaths(process.env.NEXT_PUBLIC_VERCEL_OBSERVABILITY_CLIENT_CONFIG);
 

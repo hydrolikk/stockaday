@@ -28,7 +28,7 @@ test("a player reports a name, and the admin removes it for good", async ({ page
 
   // A visitor is asked to log in, and comes back to the same page.
   await login(page, `/player/${no}`, { as: null });
-  await expect(page.getByRole("link", { name: "Log in to report this name" }))
+  await expect(page.getByRole("link", { name: "Log in to report or block this player" }))
     .toHaveAttribute("href", `/auth/sign-in?next=${encodeURIComponent(`/player/${no}`)}`);
 
   // Changing one's mind sends nothing.

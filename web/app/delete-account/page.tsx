@@ -68,6 +68,7 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
         <li>The private leaderboards you created, for all their members, and your place in others.</li>
         <li>Your watchlist, your notification settings, your linked Twitch and Kick channels and your stream pictures.</li>
         <li>The reports you made of other players&rsquo; names, and those about yours.</li>
+        <li>The list of players you blocked, and your place on other players&rsquo; lists.</li>
         <li>Your membership, if you have one: it is cancelled and you are not charged again.</li>
       </ul>
 

@@ -82,7 +82,9 @@ export default function Privacy() {
         <li><strong>Name reports:</strong> when a player reports another&rsquo;s leaderboard name: who
           reported it, the name, what is wrong with it, when, and what we decided. Only we see who
           reported a name.</li>
-        <li><strong>Abuse protection:</strong> to limit repeated sign-in, search, vote, private leaderboard, watchlist, notification, stream picture and name report attempts, we keep
+        <li><strong>Blocked players:</strong> which players you blocked, and when, so that the site can
+          hide them from you. We do not tell them.</li>
+        <li><strong>Abuse protection:</strong> to limit repeated sign-in, search, vote, private leaderboard, watchlist, notification, stream picture, name report and player block attempts, we keep
           a one-way hash of your IP address and a counter for a few minutes. The hash cannot be
           turned back into the address, and it is deleted within a day.</li>
         <li><strong>Emails you send us</strong>, if you write to us.</li>
@@ -147,8 +149,9 @@ export default function Privacy() {
       </p>
       <p>
         They act on our instructions and may process data in the United States and other countries,
-        under safeguards such as standard contractual clauses. We share data with no one else,
-        unless the law requires it.
+        under safeguards such as standard contractual clauses. We only use services that must protect
+        your data at least as well as this policy does. We share data with no one else, unless the
+        law requires it.
       </p>
 
       <h2>How long we keep it</h2>
@@ -158,6 +161,7 @@ export default function Privacy() {
           once. <Link href="/delete-account">How to delete your account</Link>. A private
           leaderboard: until its owner deletes it or the account; your membership: until you leave or are removed.</li>
         <li>Name reports: until the account that made the report, or the one it is about, is deleted.</li>
+        <li>Blocked players: until you unblock them, or either account is deleted.</li>
         <li>Our database keeps a short history of its changes, so that we can repair it after a mistake: what
           you delete leaves it within 7 days.</li>
         <li>Billing records: as long as tax law requires (often 6 to 10 years), at Stripe.</li>

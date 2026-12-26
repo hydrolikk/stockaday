@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { blockPlayerAction } from "@/app/player/[no]/actions";
 import { MAX_JOINED, MAX_MEMBERS } from "@/lib/boardRules";
 import type { BoardSummary, MyBoards } from "@/lib/privateBoards";
 import {
@@ -26,12 +27,14 @@ const people = (n: number) => `${n} ${n === 1 ? "member" : "members"}`;
 
 function InviteRow({ b }: { b: BoardSummary }) {
   const [reply, accept, pending] = useActionState(acceptInviteAction, start);
+  const [blockReply, block] = useActionState(blockPlayerAction, { message: "" });
   return (
     <li className={styles.boardRow} data-testid="board-invite">
       <div>
         <strong>{b.name}</strong>
         <span className={styles.hint}> by {b.owner} · {people(b.members)}</span>
         <Reply r={reply} />
+        <Reply r={{ ok: false, message: blockReply.message }} />
       </div>
       <div className={styles.rowActions}>
         <form action={accept}>
@@ -41,6 +44,13 @@ function InviteRow({ b }: { b: BoardSummary }) {
         <form action={declineInviteAction}>
           <input type="hidden" name="board" value={b.id} />
           <button type="submit" className={styles.secondary}>Decline</button>
+        </form>
+        <form
+          action={block}
+          onSubmit={(e) => { if (!confirm(`Block ${b.owner}? You no longer see them or their invitations. They are not told.`)) e.preventDefault(); }}
+        >
+          <input type="hidden" name="player" value={b.ownerNo} />
+          <button type="submit" className={styles.linkButton} aria-label={`Block ${b.owner}`}>Block</button>
         </form>
       </div>
     </li>

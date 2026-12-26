@@ -1,6 +1,7 @@
 import "server-only";
 import type { Account } from "./access";
 import { accountsSql } from "./accountsDb";
+import { blockedBy } from "./blocks";
 import { sql } from "./db";
 import { displayName } from "./nickname";
 import {
@@ -71,14 +72,16 @@ async function achievements(userId: string, from: Date): Promise<Notice[]> {
   return rows.flatMap((r) => achievementNotice(r.code, r.at) ?? []);
 }
 
-/** Invitations waiting for an answer: an answered one is gone. */
+/** Invitations waiting for an answer (an answered one is gone), but not from a blocked player. */
 async function invites(userId: string, from: Date): Promise<Notice[]> {
-  const rows = await accountsSql()<{ board: string; name: string; nickname: string | null; player_no: string; at: number }[]>`
-    SELECT i.board_id::text AS board, b.name, u.nickname, u.player_no::text,
+  const rows = await accountsSql()<{ board: string; name: string; owner_id: string; nickname: string | null; player_no: string; at: number }[]>`
+    SELECT i.board_id::text AS board, b.name, b.owner_id, u.nickname, u.player_no::text,
            ceil(extract(epoch FROM i.invited_at) * 1000)::float8 AS at
     FROM private_board_invites i JOIN private_boards b USING (board_id) JOIN app_users u ON u.user_id = b.owner_id
     WHERE i.user_id = ${userId} AND i.invited_at > ${from}`;
-  return rows.map((r) => inviteNotice({ board: r.board, name: r.name, owner: displayName(r.nickname, r.player_no), at: r.at }));
+  const blocked = rows.length ? await blockedBy(userId) : null;
+  return rows.filter((r) => !blocked?.has(r.owner_id))
+    .map((r) => inviteNotice({ board: r.board, name: r.name, owner: displayName(r.nickname, r.player_no), at: r.at }));
 }
 
 /** What happened to a member's stocks since they were added to the watchlist. */

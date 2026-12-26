@@ -624,7 +624,7 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   (`RATE_LIMIT_AUTH`, default 10) for POSTs to Neon Auth's sign-in, sign-up, email-code and
   reset endpoints and the e2e test routes; `search` (`RATE_LIMIT_SEARCH`, default 60) for
   `/api/search`; `vote` (`RATE_LIMIT_VOTE`, default 20) for votes and leaderboard name changes
-  (§5.11); `report` (10) for name reports; `board` (`RATE_LIMIT_BOARD`, default 30) for private leaderboard changes; `watch` (`RATE_LIMIT_WATCH`, default 60) for watchlist changes (§5.12). Over the limit: 429 with `Retry-After`, and the forms say "Too many tries".
+  (§5.11); `report` (10) for name reports; `block` (30) for blocking players; `board` (`RATE_LIMIT_BOARD`, default 30) for private leaderboard changes; `watch` (`RATE_LIMIT_WATCH`, default 60) for watchlist changes (§5.12). Over the limit: 429 with `Retry-After`, and the forms say "Too many tries".
   Rows older than a day are deleted as requests go. Without `ACCOUNTS_DATABASE_URL` or on a
   database error, nothing is limited. In e2e, localhost is not counted.
 - **Our side of a user:** `app_users` (migration 0011), keyed by the Neon Auth user id, created on
@@ -678,7 +678,7 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
 - **Deleting an account** (`web/lib/deleteAccount.ts`): its owner from the bottom of `/account`, or an
   admin. Stripe cancels any subscription at once; then, in one transaction, the `app_users` row goes
   and takes the votes, XP, streaks, achievements, private leaderboards, watchlist, channels,
-  pictures and name reports (made by them or about them) with it, any invitation to that email goes, and Neon Auth removes the sign-in. If Stripe or
+  pictures, name reports and blocks (made by them or about them) with it, any invitation to that email goes, and Neon Auth removes the sign-in. If Stripe or
   Neon Auth refuses, nothing is deleted here (a subscription already cancelled stays cancelled).
   - The owner types their email to confirm. Neon Auth deletes a sign-in at its owner's request
     (`deleteUser`) only within a day of signing in, so after 23 hours the page asks to log in again
@@ -698,11 +698,11 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   (`web/lib/authClient.ts`); only a call that got no answer shows "Could not reach the server".
 - **Roles.** `web_app` may select, insert and update the four account tables and delete
   invitations, write `blog_posts` (§5.7), `rate_limits`, `lifestyle_items`, `lifestyle_categories` (§5.10) and
-  `pick_votes`, `name_reports`, `private_boards`, `private_board_members` and `private_board_invites` (§5.11)
+  `pick_votes`, `name_reports`, `player_blocks`, `private_boards`, `private_board_members` and `private_board_invites` (§5.11)
   and `watchlist` (§5.12), `xp_adjustments`, `stream_links`, `stream_pictures`, insert `achievement_awards` (§5.11), and delete `app_users` (deleting an account),
   and read `pick_results`, `stock_of_the_day`, `xp_events`, `player_stats`,
   `player_xp` and `xp_ledger`; nothing else. The password gate lets `/api/auth/*`, `/api/stripe/webhook` and
-  `/api/test/*` through, and the pages `/lifestyle` (§5.10) and `/delete-account`. At launch, `PUBLIC_SITE=1` removes the password gate.
+  `/api/test/*` through, and the pages `/lifestyle` (§5.10), `/delete-account`, `/privacy`, `/terms` and `/disclaimer` (§5.8). At launch, `PUBLIC_SITE=1` removes the password gate.
 - **Off by default.** Without `NEON_AUTH_BASE_URL` (and always in demo mode) accounts are off and
   everyone sees everything, as before.
 - **Tests.** `AUTH_FAKE=1` (a signed test cookie, `/api/test/sign-in`; `/api/test/otp` stands in
@@ -750,7 +750,8 @@ Weekly articles for readers and search engines, built from this site's data and 
   relationship; data can be late or wrong; AI-written text; past performance; holdings),
   `/terms` (accounts, monthly billing and cancellation, acceptable use, no warranty, liability)
   and `/privacy` (what is collected, why, cookies, processors Neon, Stripe, Vercel and Sentry,
-  retention, rights). Every footer links to all three. They must describe what the code does:
+  retention, rights). Every footer links to all three, and they open without the site password: app
+  stores ask for a privacy policy that anyone can read. They must describe what the code does:
   a new service, cookie or data store updates `/privacy` in the same change.
 - **Who:** `LEGAL_NAME`, `CONTACT_EMAIL` and `LEGAL_JURISDICTION` (`web/lib/legal.ts`), so no
   personal details are in the repository. Templates: have them reviewed before launch.
@@ -951,6 +952,21 @@ Registered users call the stock of the day twice: will it close higher or lower 
   - Setting or clearing a player's name by hand (`/admin/users/[id]`) settles the open reports of the old
     one, and gives a removed name back when the admin types it.
   - The rows go with either account.
+- **Blocking a player** (`player_blocks`, migration 0038, `web/lib/blocks.ts`; app stores ask for it
+  where players see each other's names). "Block this player" is under the name on a profile, for anyone but
+  a robot or yourself, and "Block" is on an invitation, whose sender may have no profile yet. A visitor
+  logs in first. The player is not told.
+  - Whoever blocks them no longer sees them on any leaderboard: their row is left out, the others keep
+    their rank, and the board says that blocked players are not shown. Their profile shows only that
+    they are blocked, with "Unblock". A private leaderboard of theirs shows its owner as "a player you
+    blocked".
+  - Their invitations are not shown, on `/account` or in the bell. They stay in the table, so to the
+    sender they look unanswered.
+  - They leave the blocker's own private leaderboard, with any invitation to it, and cannot be invited
+    or join by its link ("You can't join this private leaderboard."). Unblocking does not bring them back.
+  - `/account` lists the blocked players, when there are any, with "Unblock".
+  - Totals that name nobody (the crowd's votes, a rank "of 120") still count them. Until the migration
+    has run, nothing about blocking shows.
 - **Player profiles** (`/player/<player_no>`, `web/lib/profile.ts`, noindex, not in the sitemap).
   A name on a board links to that player's profile; your own name links to `/account`. Your own
   profile says "This is how other players see you". The profile shows: the name, an initial
@@ -1110,11 +1126,11 @@ Registered users call the stock of the day twice: will it close higher or lower 
   limited to members, with every member's whole voting record counted, and a header with the
   board's name, owner and member count. Anyone else gets 404 for `?b=`. Private boards are
   noindex.
-- **Data** (migrations 0015 to 0019, 0030 and 0037): `pick_votes (user_id, pick_date, horizon_days, direction,
+- **Data** (migrations 0015 to 0019, 0030 and 0036 to 0038): `pick_votes (user_id, pick_date, horizon_days, direction,
   created_at)`, written by `web_app`; `pick_results (pick_date, horizon_days, ...)`, `xp_events
   (user_id, kind, pick_date, horizon_days, xp)` and `player_stats`, written by the jobs and read by
   `web_app`; the `player_xp` and `xp_ledger` views; `app_users.nickname`, `player_no`, `results_seen_at`, `notifications_seen_at` and `notify`; `private_boards (owner_id unique, name, join_code)`,
-  `private_board_members` and `private_board_invites`, written by `web_app`. `/privacy` and
+  `private_board_members` and `private_board_invites`, `name_reports` and `player_blocks`, written by `web_app`. `/privacy` and
   `/terms` describe the votes, the public names, private leaderboards and the rules.
 
 ### 5.12 Watchlist and comparator

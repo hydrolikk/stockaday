@@ -1,24 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useState } from "react";
 import { type ReportReply, reportNameAction } from "./actions";
 import styles from "./player.module.css";
 
-// "Report this name" under a player's name (SPEC §5.11): what is wrong with it, then sent. A visitor
-// logs in first and comes back here.
-export function ReportName({ playerNo, name, signedIn, reported }: {
-  playerNo: number; name: string; signedIn: boolean; reported: boolean;
-}) {
+// "Report this name" under a player's name (SPEC §5.11): what is wrong with it, then sent.
+export function ReportName({ playerNo, name, reported }: { playerNo: number; name: string; reported: boolean }) {
   const [open, setOpen] = useState(false);
   const [reply, action, pending] = useActionState<ReportReply, FormData>(reportNameAction, { ok: false, message: "" });
-  if (!signedIn) {
-    return (
-      <p className={styles.reported} data-testid="report-name">
-        <Link href={`/auth/sign-in?next=${encodeURIComponent(`/player/${playerNo}`)}`} className={styles.report}>Log in to report this name</Link>
-      </p>
-    );
-  }
   if (reported || reply.ok) {
     return <p className={styles.reported} role="status" data-testid="report-name">{reply.message || "You reported this name."}</p>;
   }

@@ -18,7 +18,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
   const v = await getViewer();
   if (!v.accounts) notFound();
   const { code } = await params;
-  const board = await boardByCode(code);
+  const board = await boardByCode(code, v.user?.id ?? null);
   const here = `/leaderboard/join/${code}`;
   const member = board && v.user ? await isMember(v.user.id, board.id) : false;
   return (

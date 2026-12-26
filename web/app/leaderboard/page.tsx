@@ -17,6 +17,7 @@ import {
 } from "@/lib/votes";
 import { LIFETIME, type Season, daysLeft, parseSeason, seasonOf, seasonsUpTo } from "@/lib/seasons";
 import { formatXp } from "@/lib/xp";
+import { blockedBy } from "@/lib/blocks";
 import { type BoardSummary, viewerBoards } from "@/lib/privateBoards";
 import { Picker } from "./Picker";
 import { BoardTabs } from "./BoardTabs";
@@ -41,13 +42,21 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
-function Board({ title, note, rows, rank, me, testId }: {
-  title: string; note: string; rows: Player[]; rank: (p: Player) => number; me: string | null; testId: string;
+/** The rows without the players the visitor blocked (the others keep their rank), and a word on it. */
+function withoutBlocked<P extends { userId: string }>(rows: P[], blocked: Set<string> | null) {
+  const shown = blocked ? rows.filter((p) => !blocked.has(p.userId)) : rows;
+  return { rows: shown, hidden: shown.length < rows.length ? " Players you blocked are not shown." : "" };
+}
+
+function Board({ title, note, rows: all, rank, me, blocked, testId }: {
+  title: string; note: string; rows: Player[]; rank: (p: Player) => number; me: string | null;
+  blocked: Set<string> | null; testId: string;
 }) {
+  const { rows, hidden } = withoutBlocked(all, blocked);
   return (
     <section className="open-section" data-testid={testId}>
       <h2 className="section-title">{title}</h2>
-      <p className={styles.note}>{note}</p>
+      <p className={styles.note}>{note}{hidden}</p>
       {rows.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>Nobody yet.</p>
       ) : (
@@ -71,12 +80,15 @@ function Board({ title, note, rows, rank, me, testId }: {
   );
 }
 
-function XpBoardCard({ rows, me, season }: { rows: XpPlayer[]; me: string | null; season: Season | null }) {
+function XpBoardCard({ rows: all, me, blocked, season }: {
+  rows: XpPlayer[]; me: string | null; blocked: Set<string> | null; season: Season | null;
+}) {
+  const { rows, hidden } = withoutBlocked(all, blocked);
   return (
     <section className="open-section" data-testid="board-xp">
       <h2 className="section-title">Most XP</h2>
       <p className={styles.note}>
-        Top {BOARD_SIZE}. {season ? `XP earned in ${season.label}` : "All XP so far"}, from voting, right calls and streaks.
+        Top {BOARD_SIZE}. {season ? `XP earned in ${season.label}` : "All XP so far"}, from voting, right calls and streaks.{hidden}
       </p>
       {rows.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>Nobody yet.</p>
@@ -139,10 +151,11 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   if (b !== undefined && !priv) notFound(); // not a member, or no such board: it stays private
   const boardId = priv?.id ?? null;
   const href = (t: Tab, sk: string, bid: number | null = boardId) => boardHref(t, sk, current.key, bid);
-  const [board, xps, mine, name, myXp, streaks] = await Promise.all([
+  const [board, xps, mine, name, myXp, streaks, blocked] = await Promise.all([
     tab === "xp" ? null : leaderboard(me, horizon, season, boardId), tab === "xp" ? xpBoard(me, season, boardId) : null,
     me ? myVotes(me) : Promise.resolve([]), me ? playerName(me) : Promise.resolve(null),
     me ? playerXp(me) : Promise.resolve(0), me && tab === "xp" ? playerStreaks(me, today) : null,
+    me ? blockedBy(me) : null,
   ]);
   const where = season ? `in ${season.label}` : "lifetime";
   const pending = mine.filter((x) => x.outcome === null && x.horizon === horizon).length;
@@ -243,7 +256,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           )}
           {xps && (
             <>
-              <XpBoardCard rows={xps.rows} me={me} season={season} />
+              <XpBoardCard rows={xps.rows} me={me} blocked={blocked} season={season} />
               <section className="open-section" id="levels" data-testid="levels">
                 <h2 className="section-title">Levels</h2>
                 <p className={styles.note}>Nine titles of five levels each. XP never goes down.</p>
@@ -258,11 +271,11 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           {board && (
           <div className="open-grid">
             <Board
-              title="Most right guesses" testId="board-right" me={me} rows={board.byRight} rank={(p) => p.rightRank}
+              title="Most right guesses" testId="board-right" me={me} blocked={blocked} rows={board.byRight} rank={(p) => p.rightRank}
               note={`Top ${BOARD_SIZE}${season ? `, votes scored in ${season.label}` : ""}. Ties go to the better accuracy.`}
             />
             <Board
-              title="Best accuracy" testId="board-accuracy" me={me} rows={board.byAccuracy} rank={(p) => p.accuracyRank!}
+              title="Best accuracy" testId="board-accuracy" me={me} blocked={blocked} rows={board.byAccuracy} rank={(p) => p.accuracyRank!}
               note={`Players with at least ${minAccuracyVotes()} scored votes${season ? ` in ${season.label}` : ""}. Ties go to more right guesses.`}
             />
           </div>
