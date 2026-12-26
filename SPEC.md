@@ -765,9 +765,14 @@ Weekly articles for readers and search engines, built from this site's data and 
 ### 5.9 Error tracking
 Sentry (`@sentry/nextjs`): `instrumentation.ts` (server and edge, plus `onRequestError`) and
 `instrumentation-client.ts`, settings in `web/lib/sentryOptions.ts`: errors only
-(`tracesSampleRate: 0`), `sendDefaultPii: false`, environment from `VERCEL_ENV`. Off without a
+(`tracesSampleRate: 0`), environment from `VERCEL_ENV`. Off without a
 DSN (`NEXT_PUBLIC_SENTRY_DSN` for the browser, baked in at build; `SENTRY_DSN` or the same for
-the server), as in development and e2e. With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and
+the server), as in development and e2e. A report holds the error, the page's address without its
+query and the browser's name: no IP address, cookies, other headers, form contents, query, variables
+or trail of earlier clicks and pages. Sentry collects all of these unless told otherwise, so
+`dataCollection` lists every kind (a kind that an update adds fails the build until it is decided), and
+`web/tests/sentryOptions.test.ts` runs the real Sentry code on a request that breaks. The browser
+sends nothing on a visit without an error. With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and
 `SENTRY_PROJECT`, the build uploads source maps and deletes them from the output.
 
 ### 5.10 Lifestyle
