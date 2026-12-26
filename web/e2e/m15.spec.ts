@@ -41,7 +41,7 @@ test.describe("M15: password reset", () => {
 });
 
 test.describe("M15: email verification", () => {
-  test("a member confirms their email before paying", async ({ page }, info) => {
+  test("a player confirms their email before choosing a name or paying", async ({ page }, info) => {
     const email = `unverified-${info.project.name}-${Date.now()}@example.com`;
     await login(page, "/account", { as: email });
 
@@ -59,6 +59,13 @@ test.describe("M15: email verification", () => {
     await expect(page.getByText("(not confirmed)")).toBeVisible();
     await expect(page.getByRole("button", { name: "Become a member" })).toHaveCount(0);
 
+    // Nor a leaderboard name (§5.11).
+    const name = page.getByTestId("nickname-form");
+    await expect(name).toContainText("confirm your email address first");
+    await name.getByLabel("Leaderboard name").fill("Early Bird");
+    await name.getByRole("button", { name: "Save" }).click();
+    await expect(name.getByRole("alert")).toHaveText(/^Confirm your email address first/);
+
     await box.getByRole("button", { name: "Email me a code" }).click();
     await box.getByLabel(`Code sent to ${email}`).fill("111111");
     await box.getByRole("button", { name: "Confirm" }).click();
@@ -71,6 +78,8 @@ test.describe("M15: email verification", () => {
     await expect(page.getByTestId("verify-email")).toHaveCount(0);
     await expect(page.getByText("(confirmed)")).toBeVisible();
     await expect(page.getByRole("button", { name: "Become a member" })).toBeVisible();
+    await expect(name).not.toContainText("confirm your email");
+    await expect(page.getByTestId("flash").getByRole("link", { name: "Vote on today’s stock" })).toHaveAttribute("href", "/#vote");
   });
 });
 

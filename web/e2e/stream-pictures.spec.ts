@@ -195,6 +195,7 @@ test("only the streamer and the admin can load a picture; the admin can remove i
   expect(own.status()).toBe(200);
   expect(own.headers()).toMatchObject({ "content-type": "image/webp", "x-content-type-options": "nosniff" });
   expect(own.headers()["cache-control"]).toContain("private");
+  expect(own.headers()["content-security-policy"]).toBe("default-src 'none'; sandbox"); // stricter than the pages'
   expect((await theirs.request.get("/api/stream-picture/right")).status()).toBe(404);
   expect((await theirs.request.get("/api/stream-picture/top")).status()).toBe(404);
 

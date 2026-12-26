@@ -164,6 +164,34 @@ test.describe("votes and leaderboard", () => {
     });
   });
 
+  test("a player with an unconfirmed email gets a way to confirm it, and no vote", async ({ page }, info) => {
+    const confirmed = `soon-${info.project.name}@example.com`;
+    const unconfirmed = `unverified-voter-${info.project.name}@example.com`;
+    await withTodayPickLock(async (db) => {
+      const [ko] = await db<{ id: number }[]>`SELECT security_id AS id FROM securities WHERE ticker = 'KO'`;
+      await db`INSERT INTO stock_of_the_day (pick_date, security_id, method)
+               VALUES (${today()}::date, ${ko.id}, 'manual') ON CONFLICT (pick_date) DO NOTHING`;
+      const ids = [`fake:${confirmed}`, `fake:${unconfirmed}`];
+      await db`DELETE FROM pick_votes WHERE user_id = ANY(${ids})`;
+      await login(page, "/", { as: unconfirmed });
+      const box = page.getByTestId("vote-box");
+      await expect(box).toHaveAttribute("data-state", "unconfirmed");
+      await expect(box.getByRole("button")).toHaveCount(0);
+      await expect(box.getByRole("link", { name: "Confirm your email" })).toHaveAttribute("href", "/account");
+      await box.scrollIntoViewIfNeeded();
+      await box.screenshot({ path: `e2e/screenshots/vote-unconfirmed-${info.project.name}.png` });
+
+      // The buttons of a page that shows them are refused all the same.
+      await signInAs(page, confirmed);
+      await page.reload();
+      await expect(box).toHaveAttribute("data-state", "open");
+      await signInAs(page, unconfirmed);
+      await page.getByTestId("vote-7").getByRole("button", { name: "Up" }).click();
+      await expect(box.getByRole("alert")).toHaveText(/^Confirm your email address first/);
+      expect(await db`SELECT 1 FROM pick_votes WHERE user_id = ANY(${ids})`).toHaveLength(0);
+    });
+  });
+
   test("a page left open past midnight UTC stops taking votes on the old pick", async ({ page }, info) => {
     const email = `late-voter-${info.project.name}@example.com`;
     await withTodayPickLock(async (db) => {

@@ -73,8 +73,8 @@ test("an admin renames, titles, signs out, suspends, levels and deletes a user",
   await expect(del.getByRole("alert")).toHaveText("Type the account's email to confirm.");
   await del.getByRole("textbox").fill(email);
   await del.getByRole("button").click();
-  await page.waitForURL(/\/admin\?deleted=/);
-  await expect(page.getByRole("status").filter({ hasText: "Deleted the account" })).toContainText(email);
+  await page.waitForURL(/\/admin\?deleted=1$/); // no email in the address
+  await expect(page.getByRole("status").filter({ hasText: "The account is deleted." })).toBeVisible();
   const left = await withDb((db) => db`
     SELECT (SELECT count(*) FROM app_users WHERE user_id = ${`fake:${email}`})::int
          + (SELECT count(*) FROM xp_adjustments WHERE user_id = ${`fake:${email}`})::int AS n`);

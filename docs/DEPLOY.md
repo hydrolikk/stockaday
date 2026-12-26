@@ -62,7 +62,7 @@ DATABASE_URL="$DATABASE_URL" uv run --project jobs python -m jobs.health
 `pg_dump` must be at least as new as the local server (16). If Neon runs a newer major
 version, use that version's `pg_dump`.
 
-The health check must show `web_ro role reads N tables, writes 0`. Price coverage refers to
+The health check must show `web_ro role reads N tables, writes 0` (people's data is closed to it). Price coverage refers to
 the last session in the copy. Delete `tickerday.dump` afterwards: it is not secret, but it is
 large.
 

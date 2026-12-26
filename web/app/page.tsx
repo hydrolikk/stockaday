@@ -9,6 +9,7 @@ import { getPick, todayUtc } from "@/lib/picks";
 import { getCloseBefore, getStockById } from "@/lib/stocks";
 import { newResults } from "@/lib/reveal";
 import { levelChange, tallyXp } from "@/lib/revealRules";
+import { emailVerifiedNow } from "@/lib/session";
 import { sponsorFor } from "@/lib/sponsors";
 import { getViewer } from "@/lib/viewer";
 import { voteState } from "@/lib/votes";
@@ -30,10 +31,11 @@ export default async function Home() {
   // The vote needs accounts (off in the demo) and a pick to vote on (SPEC §5.11). The results are
   // the player's calls scored since the last ones they were shown.
   const canVote = accounts && stock;
-  const [votes, reference, results] = await Promise.all([
+  const [votes, reference, results, confirmed] = await Promise.all([
     canVote ? voteState(user?.id ?? null, date) : null,
     canVote ? getCloseBefore(stock.id, date) : null,
     user ? newResults(user.id) : null,
+    user ? emailVerifiedNow(user).catch(() => false) : false, // the login service being away never takes the page down
   ]);
   const level = results && levelChange(results.xp, tallyXp(results.calls));
   const watch = premium && user && stock
@@ -65,7 +67,8 @@ export default async function Home() {
             sponsor={premium ? null : sponsorFor("stock", stock.ticker)}
             belowHeader={votes && (
               <VoteBox
-                key={votes.pickDate} ticker={stock.ticker} initial={votes} signedIn={!!user} reference={reference}
+                key={votes.pickDate} ticker={stock.ticker} initial={votes} signedIn={!!user} confirmed={confirmed}
+                reference={reference}
                 announced={level?.up ? level.after.level : undefined} title={account?.customTitle}
               />
             )}

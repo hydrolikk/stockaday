@@ -10,9 +10,17 @@
 
 GRANT USAGE ON SCHEMA public TO web_ro;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO web_ro;
+-- Except people's data (migration 0039; the same list as PRIVATE_TABLES in jobs/health.py).
+REVOKE SELECT ON
+  app_users, app_settings, invites, stripe_events, rate_limits,
+  pick_votes, xp_adjustments, achievement_awards, player_stats, player_xp, xp_events, xp_ledger,
+  private_boards, private_board_members, private_board_invites,
+  watchlist, stream_links, stream_pictures, name_reports, player_blocks
+  FROM web_ro;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO web_ro; -- pick_eligible(d)
--- Tables and functions that later migrations create (run by this same role) follow suit.
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO web_ro;
+-- Functions that later migrations create (run by this same role) follow suit. Tables do not: a
+-- migration opens each one that the pages may read.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT ON TABLES FROM web_ro;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO web_ro;
 -- Belt and braces: no write privilege, whatever was granted before.
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER

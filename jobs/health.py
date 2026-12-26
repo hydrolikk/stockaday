@@ -2,8 +2,9 @@
 
 - Prices: coverage of the last session, OHLC sanity and database size (jobs.prices.health).
 - Picks: today's and tomorrow's (UTC) stock_of_the_day rows exist.
-- Website role: `web_ro` can read every table and write none (M8 acceptance 4). On Neon, a
-  role made in the console joins `neon_superuser`, which can write; this catches that.
+- Website role: `web_ro` can read every table except people's data (PRIVATE_TABLES) and write none
+  (M8 acceptance 4). On Neon, a role made in the console joins `neon_superuser`, which can read and
+  write everything; this catches that.
 
 A failure exits 1, which fails the workflow step and makes GitHub send its email.
 """
@@ -23,6 +24,32 @@ from jobs.prices import health as price_health
 
 WEB_ROLE = "web_ro"
 WRITE_PRIVILEGES = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
+# People's data: only `web_app` and the jobs read these (migration 0039). A new table is closed to
+# `web_ro`: its migration grants SELECT on it, or its name goes here and in db/grants_web_ro.sql.
+PRIVATE_TABLES = frozenset(
+    {
+        "achievement_awards",
+        "app_settings",
+        "app_users",
+        "invites",
+        "name_reports",
+        "pick_votes",
+        "player_blocks",
+        "player_stats",
+        "player_xp",
+        "private_board_invites",
+        "private_board_members",
+        "private_boards",
+        "rate_limits",
+        "stream_links",
+        "stream_pictures",
+        "stripe_events",
+        "watchlist",
+        "xp_adjustments",
+        "xp_events",
+        "xp_ledger",
+    }
+)
 
 
 @dataclass
@@ -64,12 +91,18 @@ def check_web_role(conn: psycopg.Connection[Any], report: Report, role: str = WE
         )
         + "], NULL)"
         " FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
-        " WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') ORDER BY 1",
+        " WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm') ORDER BY 1",
         {"r": role},
     ).fetchall()
     writable = {name: list(privs) for name, _, privs in rows if privs}
-    unreadable = [name for name, can_read, _ in rows if not can_read]
-    report.stats["web_role"] = {"tables": len(rows), "writable": writable, "unreadable": unreadable}
+    unreadable = [name for name, can_read, _ in rows if not can_read and name not in PRIVATE_TABLES]
+    exposed = [name for name, can_read, _ in rows if can_read and name in PRIVATE_TABLES]
+    report.stats["web_role"] = {
+        "tables": sum(can_read for _, can_read, _ in rows),
+        "writable": writable,
+        "unreadable": unreadable,
+        "exposed": exposed,
+    }
     if writable:
         report.failures.append(
             f"{role} can write to {len(writable)} tables (e.g. {next(iter(writable))}):"
@@ -77,6 +110,8 @@ def check_web_role(conn: psycopg.Connection[Any], report: Report, role: str = WE
         )
     if unreadable:
         report.failures.append(f"{role} cannot read {', '.join(unreadable[:5])}")
+    if exposed:
+        report.failures.append(f"{role} can read people's data: {', '.join(exposed[:5])}")
 
 
 def run(conn: psycopg.Connection[Any], today: date, now: datetime | None = None) -> Report:

@@ -66,7 +66,7 @@ function Board({ title, note, rows: all, rank, me, blocked, testId }: {
           </thead>
           <tbody>
             {rows.map((p) => (
-              <tr key={p.userId} className={p.userId === me ? styles.mine : undefined} data-me={p.userId === me || undefined}>
+              <tr key={p.playerNo} className={p.userId === me ? styles.mine : undefined} data-me={p.userId === me || undefined}>
                 <td className={styles.rank}>{rank(p)}</td>
                 <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} bot={p.bot} /><StreamIcons links={p.streams} name={p.name} /><LevelBadge xp={p.xp} title={p.title} /></td>
                 <td>{p.right}<span className={styles.of}>/{p.right + p.wrong}</span></td>
@@ -97,7 +97,7 @@ function XpBoardCard({ rows: all, me, blocked, season }: {
           <thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col" className={styles.num}>XP</th></tr></thead>
           <tbody>
             {rows.map((p) => (
-              <tr key={p.userId} className={p.userId === me ? styles.mine : undefined} data-me={p.userId === me || undefined}>
+              <tr key={p.playerNo} className={p.userId === me ? styles.mine : undefined} data-me={p.userId === me || undefined}>
                 <td className={styles.rank}>{p.rank}</td>
                 <td className={styles.player}><PlayerLink name={p.name} playerNo={p.playerNo} own={p.userId === me} bot={p.bot} /><StreamIcons links={p.streams} name={p.name} /><LevelBadge xp={p.totalXp} title={p.title} /></td>
                 <td className={`${styles.num} ${styles.nowrap}`}>{formatXp(p.xp)}</td>
