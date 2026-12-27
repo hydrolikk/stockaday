@@ -55,9 +55,21 @@ SIM_DAYS = 400
 DATA_START = SIM_START - timedelta(days=420)
 DATA_END = SIM_START + timedelta(days=SIM_DAYS)
 REGULAR = 400  # always eligible unless picked
-NEW, SPARSE, STALE, DELISTED, MANUAL = 401, 402, 403, 404, 405
+NEW, SPARSE, STALE, DELISTED, ILLIQUID, LOWPRICE, MANUAL = 401, 402, 403, 404, 405, 406, 407
 STALE_END = SIM_START + timedelta(days=100)
 NEW_START = SIM_START - timedelta(days=100)
+
+
+def _close(sid: int) -> float:
+    return 1.0 if sid == LOWPRICE else 10.0  # LOWPRICE trades under the $2 floor
+
+
+def _volume(sid: int) -> int:
+    if sid == ILLIQUID:
+        return 1_000  # ~$10k a day: too thin to pick (below the $250k median floor)
+    if sid == LOWPRICE:
+        return 1_000_000  # liquid, but the share price is under $2
+    return 100_000  # ~$1M a day: comfortably tradeable
 
 
 def weekdays(start: date, end: date) -> list[date]:
@@ -108,8 +120,9 @@ def seed(conn: psycopg.Connection[Any]) -> None:
             " FROM STDIN"
         ) as cp:
             for sid in range(1, MANUAL + 1):
+                c, v = _close(sid), _volume(sid)
                 for d in PRICE_DATES[sid]:
-                    cp.write_row((sid, d, 10, 11, 9, 10, 1000))
+                    cp.write_row((sid, d, c, c, c, c, v))
         with conn.cursor().copy(
             "COPY benchmark_prices (symbol, session_date, close) FROM STDIN"
         ) as cp:
@@ -135,6 +148,8 @@ def python_eligible(d: date, picks: dict[date, int]) -> list[int]:
             and dates[n - 1] >= since
             and dates[0] <= d - timedelta(days=365)
             and n >= 252
+            and _close(sid) >= 2  # price floor: skip sub-$2 (delisting-risk) names
+            and _close(sid) * _volume(sid) >= 250_000  # median daily dollar-volume floor
             and sid not in recent
         ):
             out.append(sid)
@@ -171,12 +186,18 @@ def test_400_day_simulation(conn: psycopg.Connection[Any]) -> None:
             if d.day in (1, 15):  # the SQL function agrees with the Python rules
                 assert eligible(conn, d) == expected, d
     picked = set(picks.values())
-    assert not picked & {SPARSE, STALE, DELISTED}
+    assert not picked & {SPARSE, STALE, DELISTED, ILLIQUID, LOWPRICE}
     # The trap stocks really were tested: NEW became eligible late; STALE was early on.
     assert NEW in python_eligible(SIM_START + timedelta(days=300), {})
     assert NEW not in python_eligible(SIM_START + timedelta(days=200), {})
     assert STALE in python_eligible(SIM_START + timedelta(days=50), {})
     assert STALE not in python_eligible(SIM_START + timedelta(days=120), {})
+    # The $2 and $250k/day floors (SPEC §4.2) keep thin and penny names out, even though
+    # they carry the full history that would otherwise make them eligible.
+    mid = SIM_START + timedelta(days=300)
+    assert 1 in python_eligible(mid, {})  # a normal stock of the same vintage is eligible
+    assert ILLIQUID not in python_eligible(mid, {})  # too thinly traded
+    assert LOWPRICE not in python_eligible(mid, {})  # trades under $2
 
 
 def test_deterministic(conn: psycopg.Connection[Any]) -> None:
