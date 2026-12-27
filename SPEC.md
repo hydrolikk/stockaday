@@ -394,8 +394,10 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
   - The first stored price is on or before D − 365 days
   - At least 252 sessions of price history
   - A price within the last 5 sessions, so the stock isn't halted or stale
+  - A last close of at least $2 (sub-$2 is a minimum-bid-price delisting signal)
+  - Median daily dollar volume (close × volume) of at least $250,000 over the last 20 sessions, so near-dead and thinly traded stocks — the ones most at risk of delisting — aren't picked (added 27 Dec 2026)
   - Not featured on any date in [D − 365, D − 1]
-  - Any company size: there is no minimum market cap (decided 23 Dec 2026, when Nasdaq was added)
+  - No minimum market cap, so small companies can still be picked; the price and liquidity floors above, not company size, are what keep delisting-risk names out (no market cap minimum decided 23 Dec 2026, when Nasdaq was added). A delisted stock keeps its row and history (`is_active = false`); it is only excluded from being picked.
   - Only sessions before D count (D's own session has not closed when D starts in UTC).
   - The rules live in one SQL function, `pick_eligible(d)`, called by both the job and the website, so their fallback picks can't disagree.
 - **Random pick (job):**
