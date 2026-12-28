@@ -16,7 +16,7 @@ describe("placeholderFor", () => {
     expect(placeholderFor("/")?.kind).toBe("stock");
     expect(placeholderFor("/stock/KO")?.kind).toBe("stock");
     expect(placeholderFor("/lifestyle")?.kind).toBe("cards");
-    for (const p of ["/market", "/leaderboard", "/watchlist", "/past-picks", "/player/12", "/blog", "/admin/users/x"]) {
+    for (const p of ["/market", "/leaderboard", "/watchlist", "/screener", "/past-picks", "/player/12", "/blog", "/admin/users/x"]) {
       expect(placeholderFor(p)?.kind, p).toBe("rows");
     }
     for (const p of ["/blog/staples-steady", "/about", "/account", "/pricing", "/terms"]) {

@@ -259,3 +259,33 @@ def test_portfolio_partners(conn: psycopg.Connection[Any]) -> None:
     assert set(mfg["mix"]) == {"ret", "vol", "sharpe"} and len(mfg["frontier"]) == 25
     # NEW is too young for the pool and to get partners of its own.
     assert s["NEW"]["portfolio"] == {"status": "insufficient", "obs": 299}
+
+
+def test_the_screener_columns_copy_the_scores(conn: psycopg.Connection[Any]) -> None:
+    """Migration 0041's columns name keys of the JSON document. A key renamed in the job would
+    empty a screener filter (SPEC §5.15) without any error, so the job's own output must fill them
+    all."""
+    seed(conn)
+    run(conn, LATEST)
+    columns = {
+        ticker: rest
+        for ticker, *rest in conn.execute(
+            "SELECT s.ticker, x.swings, x.strength, x.strength_score, x.bankruptcy_zone,"
+            " x.pe_percentile, x.momentum FROM stock_scores x JOIN securities s USING (security_id)"
+        )
+    }
+    docs = scores(conn)
+    mfg = docs["MFG"]
+    assert columns["MFG"] == [
+        mfg["risk"]["sigma_1y"],
+        mfg["piotroski"]["band"],
+        mfg["piotroski"]["score"],
+        mfg["altman"]["zone"],
+        mfg["pe_history"]["percentile"],
+        mfg["factors"]["momentum"]["pct"],
+    ]
+    assert None not in columns["MFG"]
+    # A stock without a score has nothing to filter on, not a zero.
+    swings, *statements, momentum = columns["FOR"]
+    assert statements == [None, None, None, None]
+    assert swings == docs["FOR"]["risk"]["sigma_1y"] and momentum is not None

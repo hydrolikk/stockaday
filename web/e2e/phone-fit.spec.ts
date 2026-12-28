@@ -5,7 +5,7 @@ import { login } from "./helpers";
 // SPEC §5.4: readable at a 360 px width. No page scrolls sideways on a phone: wide tables scroll
 // inside their own box. The width is polled, as the charts follow the window after the first paint.
 const PAGES = [
-  "/", "/market", "/stock/KO", "/past-picks", "/watchlist", "/leaderboard", "/blog",
+  "/", "/market", "/stock/KO", "/past-picks", "/screener", "/watchlist", "/leaderboard", "/blog",
   "/blog/staples-steady-as-banks-wobble-2026-12-04", "/lifestyle", "/lifestyle/books", "/about", "/pricing", "/account", "/notifications",
   "/admin", "/terms", "/privacy", "/disclaimer", "/delete-account",
 ];

@@ -14,7 +14,7 @@ import { StreamerPictures } from "./StreamerPictures";
 
 // The header (SPEC §5.4, §5.6): the logo, then members' search, signed-in non-members' way to
 // become one, or visitors' Register and Log in, the bell and the menu; under it, the tab strip. Members get
-// the archive (past picks) and their watchlist. With accounts off, everyone is a member and no
+// the archive (past picks), the screener and their watchlist. With accounts off, everyone is a member and no
 // account links show. A streamer's own pictures come with it, on the sides of the page (§5.11),
 // and the bar of an admin who is seeing the site as someone else.
 export async function SiteHeader() {
@@ -22,6 +22,7 @@ export async function SiteHeader() {
   const tabs: Tab[] = [
     { href: "/", label: "Today", testId: "today-link" },
     ...(v.premium ? [{ href: "/past-picks", label: "Archive", testId: "archive-link" }] : []),
+    ...(v.premium && !isDemo() ? [{ href: "/screener", label: "Screener", testId: "screener-link" }] : []),
     ...(v.premium && v.user ? [{ href: "/watchlist", label: "Watchlist", testId: "watchlist-link" }] : []),
     ...(v.accounts ? [{ href: "/leaderboard", label: "Leaderboard", testId: "leaderboard-link" }] : []),
     { href: "/market", label: "Market", testId: "market-link" },

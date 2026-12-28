@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { maySubscribe, planLabel } from "@/lib/access";
+import { sponsorFor } from "@/lib/sponsors";
 import { billingConfigured } from "@/lib/stripe";
 import { getViewer, signupsOpen } from "@/lib/viewer";
 import styles from "../account/account.module.css";
@@ -12,10 +13,22 @@ import { startCheckout } from "../account/actions";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Membership" };
 
+// What a membership adds, checked against what the pages give members only (SPEC §5.6).
+const PERKS = [
+  ["Every company", "The full page of every NYSE and Nasdaq stock we follow, not just today's: chart, filings, news, ratios and analytics."],
+  ["Screener", "Filter all of them by size, P/E, price swings, trend, financial strength and insider buying."],
+  ["Risk and outlook", "Bankruptcy risk, financial strength, how bad the bad days get, and what today's price implies."],
+  ["Watchlist and comparator", "Follow up to 50 stocks, compare 5 side by side, and be told when one reports earnings, has insider trades or moves sharply."],
+  ["Search and archive", "Any stock by ticker or name, and every past pick with its return since."],
+] as const;
+const NO_CARDS = ["No sponsored cards", "Members never see them on stock pages or articles."] as const;
+
 export default async function PricingPage() {
   const v = await getViewer();
   if (!v.accounts) redirect("/");
   const price = process.env.PLAN_PRICE_LABEL;
+  // Worth saying only once there are cards to be free of (SPEC §5.13).
+  const perks = sponsorFor("blog") ? [...PERKS, NO_CARDS] : PERKS;
   const open = await signupsOpen();
   let action: React.ReactNode;
   if (v.premium) {
@@ -52,9 +65,7 @@ export default async function PricingPage() {
           {price && <p className={styles.price} data-testid="price">{price}</p>}
           <p className="muted" style={{ margin: 0 }}>Monthly. Cancel any time from your account.</p>
           <ul className={styles.features}>
-            <li>Every NYSE and Nasdaq company page: chart, filings, news, ratios and analytics</li>
-            <li>Search the whole universe by ticker or name</li>
-            <li>Every past pick and how it has done since</li>
+            {perks.map(([title, text]) => <li key={title}><b>{title}.</b> {text}</li>)}
           </ul>
           <p className="muted">The stock of the day stays free for everyone.</p>
           {action}

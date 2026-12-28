@@ -61,7 +61,7 @@ export default function Terms() {
       <h2>3. Membership and billing</h2>
       <ul>
         <li>Free visitors see the stock of the day. A paid membership opens every stock page, past
-          picks and search. The price is shown on the <Link href="/pricing">pricing page</Link>{" "}
+          picks, search, the screener and the watchlist. The price is shown on the <Link href="/pricing">pricing page</Link>{" "}
           before you pay.</li>
         <li>Membership is billed monthly in advance through Stripe, our payment processor, and
           renews automatically until you cancel.</li>

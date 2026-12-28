@@ -46,6 +46,7 @@ export default function About() {
           <li><a href="#ratios">Financial ratios</a></li>
           <li><a href="#correlation">Stocks that move alike</a></li>
           <li><a href="#risk-outlook">Risk and outlook (members)</a></li>
+          {!isDemo() && <li><a href="#screener">Screener (members)</a></li>}
         </ul>
 
         {isDemo() && (
@@ -643,6 +644,36 @@ export default function About() {
             sector&apos;s stocks today. Companies with several share classes are left out.
           </p>
         </Section>
+
+        {!isDemo() && (
+          <Section id="screener" title="Screener (members)">
+            <p>
+              The <Link href="/screener">screener</Link> filters every stock we follow by figures that
+              are on its own page. A stock without a figure is left out when you filter on it.
+            </p>
+            <ul>
+              <li><b>Company size</b>: the market cap at the last close.</li>
+              <li><b>P/E</b>: the price over the last twelve months&apos; earnings per share. Companies
+                with a loss have none.</li>
+              <li><b>P/E against its own past</b>: where it stands among the company&apos;s own month
+                ends of the last 5 years (<a href="#pe-history">how</a>). Lower than usual is the
+                lowest quarter of them, higher than usual the highest.</li>
+              <li><b>Price swings</b>: the <a href="#volatility">volatility</a> of the last 252
+                sessions, as a yearly figure.</li>
+              <li><b>12-month price trend</b>: the return from 12 months ago to 1 month ago, ranked
+                among all stocks (momentum, in the <a href="#factors">factor profile</a>).</li>
+              <li><b>Financial strength</b> and <b>bankruptcy risk</b>: the{" "}
+                <a href="#piotroski">Piotroski score</a> and the <a href="#altman">Altman zone</a>.</li>
+              <li><b>Insider buying</b>: how many different insiders reported buying shares on the
+                open market in the last 90 days (<a href="#insiders">how</a>).</li>
+            </ul>
+            <p>
+              Stocks whose last close is under $2, or whose usual day (the average volume of 3 months
+              at the last close) is under $250,000, are left out unless you include them. Delisted
+              stocks never show. A list of matches describes the figures; it is not a recommendation.
+            </p>
+          </Section>
+        )}
       </main>
       <SiteFooter />
     </>

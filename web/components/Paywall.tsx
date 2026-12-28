@@ -13,8 +13,8 @@ export function Paywall({ viewer, title, children }: {
       <h1 className={styles.title}>{title}</h1>
       {children}
       <p className={styles.text}>
-        Members see every stock: the full chart, filings, ratios and analytics, plus the search
-        and every past pick.{price ? ` ${price}, cancel any time.` : ""} The stock of the day
+        Members see every stock: the full chart, filings, ratios and analytics, plus the search,
+        the screener, a watchlist and every past pick.{price ? ` ${price}, cancel any time.` : ""} The stock of the day
         stays free for everyone.
       </p>
       <p className={styles.actions}>
