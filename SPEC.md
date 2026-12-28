@@ -274,7 +274,8 @@ provider_fundamentals (       -- the price provider's market cap and EPS, for th
 )
 
 analytics_latest (security_id PK, as_of_session date, metrics jsonb, series jsonb)
-stock_scores (security_id PK, as_of_session date, scores jsonb, updated_at timestamptz)  -- §6.7, weekly
+stock_scores (security_id PK, as_of_session date, scores jsonb, updated_at timestamptz,  -- §6.7, weekly
+              swings, strength, strength_score, bankruptcy_zone, pe_percentile, momentum)  -- copied from scores by Postgres (0041), for the screener (§5.15)
 bot_models (name PK, horizon smallint, trained_on date, as_of date, params jsonb,  -- §5.11, weekly,
             backtest jsonb, updated_at timestamptz)  -- migration 0029; jobs only
 insider_filings (accession_no PK, cik int, accepted_at timestamptz, document text,     -- §6.8, migration 0027
@@ -459,6 +460,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | `/stock/[ticker]` | `StockPage` for any stock. Tickers are case-insensitive and redirect to the canonical uppercase form. Old tickers from `ticker_history` redirect to the current one. Unknown tickers show a 404 page with search. |
 | `/past-picks` | A list of past picks with date, ticker, name and the return since the pick date. |
 | `/watchlist` | Members: the watchlist and the comparator (§5.12). |
+| `/screener` | Members: every stock, filtered by its figures and scores (§5.15). Not in the demo (404). |
 | `/notifications` | Signed-in users: what happened to their calls, XP, invitations and watchlist, with a switch for each kind (§5.11). |
 | `/market` | Everyone: market breadth and sector performance (§5.14). Linked from the header. |
 | `/about` | Methodology: data sources, how events are placed on the chart, and every analytics formula from §6, including the financial ratios (`/about#ratios`). Doubles as portfolio documentation. |
@@ -517,7 +519,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 
 ### 5.4 Design
 - **Logo** ("candle sunrise"): red candlesticks rising toward a yellow sun on the horizon, next to the wordmark "stockaday." in heavy italic, the "a" between "stock" and "day" in the logo's red and the full stop in its yellow (`Logo` in `web/components/LogoMark.tsx`). It sits at the top left and links to today's stock (`/`), filling most of the bar's height: the mark 44 px, the wordmark 34 px, shrinking with the screen under 384 and 416 px (to 32 and 22 px at 320) so a visitor's Register button still fits beside it, even where the device's font is wide. Page titles and text keep the name "Stock A Day". Its colours follow the theme (`--logo-red`, `--logo-yellow`; deeper on Light, with a soft glow on Miami). The browser-tab icon (`app/icon.svg`, `favicon.ico`) and the home-screen icon (`apple-icon.png`, on anthracite) use the same drawing.
-- **Header** (`web/components/SiteHeader.tsx`): a bar with the logo on the left and, on the right, the search box (members; on screens of 760 px or less a magnifier opens it on its own row under the bar), "Unlock every stock" (signed-in non-members; "Unlock" on phones) or Register and Log in (visitors; at 480 px or less only Register, as Log in heads the menu), the bell (signed-in users; it counts the new notifications, §5.11) and a menu button. The menu opens a panel under the bar: Account, or Log in and Register; Admin (admins); Membership (non-members); About; and the colour themes. Escape, a click outside, a link or a new page closes it. Under the bar, the **tab strip** (`HeaderTabs.tsx`, rules in `web/lib/tabs.ts`): Today, Archive (`/past-picks`, members), Watchlist (members), Leaderboard (accounts on), Market, Blog and Lifestyle (not on the demo). It is one row that scrolls sideways when the tabs don't fit, never the page, fading at the edge that has more; the current page's tab is bold with a yellow bar under it and is scrolled into view. A tab is current on its page and the pages under it; player profiles are under Leaderboard; stock pages have none.
+- **Header** (`web/components/SiteHeader.tsx`): a bar with the logo on the left and, on the right, the search box (members; on screens of 760 px or less a magnifier opens it on its own row under the bar), "Unlock every stock" (signed-in non-members; "Unlock" on phones) or Register and Log in (visitors; at 480 px or less only Register, as Log in heads the menu), the bell (signed-in users; it counts the new notifications, §5.11) and a menu button. The menu opens a panel under the bar: Account, or Log in and Register; Admin (admins); Membership (non-members); About; and the colour themes. Escape, a click outside, a link or a new page closes it. Under the bar, the **tab strip** (`HeaderTabs.tsx`, rules in `web/lib/tabs.ts`): Today, Archive (`/past-picks`, members), Screener (members, not on the demo), Watchlist (members), Leaderboard (accounts on), Market, Blog and Lifestyle (not on the demo). It is one row that scrolls sideways when the tabs don't fit, never the page, fading at the edge that has more; the current page's tab is bold with a yellow bar under it and is scrolled into view. A tab is current on its page and the pages under it; player profiles are under Leaderboard; stock pages have none.
 - A clean, neutral layout with three colour themes, picked in the header's menu and kept in the browser (`localStorage`): **Dark** (the default for everyone), **Light**, and **Miami** (the dark theme's own page, header and hairline colours, which it inherits, with neon red headings and price line and neon yellow links and accents, brighter cousins of midnight cherry #430107 and amber yellow #FECD00). Every text and chart colour keeps at least 4.5:1 contrast on its theme's surfaces.
 - **Fonts** (`web/app/layout.tsx`): Manrope for all text (body 500, headings 700, the company name
   800) and Geist Mono 600 for ticker symbols shown as labels (stock header, search results, Archive,
@@ -583,7 +585,8 @@ public demo shows the product with no licence needed:
 Prepared for the public launch; the shared password (§5.1) stays in front until then.
 - **Who sees what.** Free visitors, signed in or not, see `/` (the stock of the day), that stock's
   `/stock/<ticker>` page, `/about`, `/pricing` and the sign-in pages. Members see every stock page,
-  the search (`/api/search` answers 401 otherwise, and the header hides the box) and `/past-picks`.
+  the search (`/api/search` answers 401 otherwise, and the header hides the box), `/past-picks`,
+  `/screener` (§5.15) and `/watchlist` (§5.12). `/pricing` lists what a membership adds.
   Other pages show a paywall with the stock's name and a link to `/pricing`. The rules are pure
   functions in `web/lib/access.ts`.
 - **Member:** a Stripe subscription in `active`, `trialing` or `past_due`; free access granted
@@ -1216,6 +1219,35 @@ and `sector_index` through `web_ro`. A Market tab in the header leads to it.
   the page shows the last complete session until the prices arrive.
 - **Rotation:** the textbook order of sector leadership through a cycle (Owen and Griffiths, *Mapping
   the Markets*, 2006), labelled as history, not a forecast.
+
+### 5.15 Screener
+`/screener` (`web/app/screener/page.tsx`, noindex): members find stocks by their figures. The rules
+are in `web/lib/screener.ts` (pure, unit-tested), the queries in `web/lib/screenerData.ts` (`web_ro`).
+- **Members only.** Everyone else gets the paywall, with how many stocks each ready-made screen finds
+  today but not which. Not in the demo (404): it has no scores.
+- **Filters**, all optional and combined: sector; company size ($300M, $2B, $10B); P/E (15, 25); P/E
+  against its own last 5 years (§6.7: under the 25th percentile, 25th to 75th, above); price swings
+  (1-year volatility: 30%, 60%); 12-month price trend (the momentum percentile, in `factorWords`'s
+  steps: top 20%, top 40%, bottom 40%, bottom 20%); financial strength (Piotroski's band); bankruptcy
+  risk (Altman's zone); different insiders who bought in the 90 days before the latest session (§6.8).
+  A stock without the figure is left out, and the page says why some have none.
+- **Which stocks:** listed, with a price within 7 days of the latest session. Those under $2, or whose
+  3-month average volume at the last close is under $250,000, are left out unless "Include stocks
+  under $2 and barely traded ones" is ticked: close to the floor of the stock of the day (§4.2, which
+  takes the median of 20 sessions). Delisted stocks never show.
+- **Ready-made screens** (`PRESETS`), each with its number of matches. Their names describe the
+  figures; none says to buy.
+- **The address holds the whole screen** (`/screener?size=large&swings=calm&sort=pe&page=2`), so it can
+  be bookmarked and Back undoes a change. Unknown values are ignored. Without JavaScript the filters
+  are a plain form with a button.
+- **Results:** 50 a page, sorted by size, P/E, P/E against its past, swings, trend, strength, insiders
+  or ticker; stocks without the figure come last. A table on wide screens; at 760 px or less each
+  stock is a block with its figures labelled, the ready-made screens are a row that scrolls sideways,
+  and a "Filters" button folds the filters away so the stocks come first.
+- **Speed:** opening every score document takes about 0.6 s for 5,000 stocks, so migration 0041 has
+  Postgres copy the six values the screener needs into columns at each write (about 15 ms). A test
+  checks that `jobs.scores` fills them all. Until 0041 has run, the page says that the screener opens
+  after the next update.
 
 ## 6. Analytics definitions (exact formulas)
 
