@@ -722,8 +722,9 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
 
 ### 5.7 Weekly blog
 Weekly articles for readers and search engines, built from this site's data and web research.
-- **Draft.** `python -m jobs.blog` runs in the `Weekly` workflow (Sunday 03:00 UTC, after
-  `compact`; run by hand with `force` to write the week's draft again). The article takes two or
+- **Draft.** `python -m jobs.blog` runs in the `Weekly` workflow (Sunday 03:00 UTC, last, even
+  if a step before it failed; run by hand with `force` to write the week's draft again, `date` for
+  a past week, `blog_only` to skip the other steps). The article takes two or
   three of the week's stocks of the day (Monday to Sunday) and explains how each did over the
   last three to six months against the market and against its closest competitors, and why. It
   never refers to when a stock was featured. `jobs/blog/facts.py` chooses the stocks with the
@@ -1562,7 +1563,7 @@ Two short paragraphs on the stock page (§5.3), written by Claude for the stock 
 ### 6.7 Risk and outlook (members only)
 A section on the stock page, after the analytics, for members only. Free visitors on today's pick see a locked teaser listing what it holds, with a link to `/pricing`. `/about` gives every formula and its source.
 
-- **Job:** `python -m jobs.scores` (pure models in `jobs/scores/models.py`), weekly, in the `Weekly` workflow. One `stock_scores` row per active stock (`scores` jsonb, each model with a `status`: `ok`, or why it cannot be computed: `missing`, `financial`, `foreign`, `insufficient`, `negative_fcf`, ...). Rows of stocks no longer active are deleted.
+- **Job:** `python -m jobs.scores` (pure models in `jobs/scores/models.py`), weekly, in the `Weekly` workflow. One `stock_scores` row per active stock (`scores` jsonb, each model with a `status`: `ok`, or why it cannot be computed: `missing`, `financial`, `foreign`, `insufficient`, `negative_fcf`, ...). Rows of stocks no longer active are deleted. The job computes for longer than the five minutes after which Neon suspends an idle database, so a small query goes out every minute meanwhile (`db.keep_awake`; the weekly blog does the same while Claude writes).
 - **Inputs:** the FY rows of `financial_statements` (up to 4 years, newest first), the TTM row when present, `key_stats.market_cap`, the beta from `analytics_latest`, and total returns from `daily_prices`. Migration 0025 adds the statement items `retained_earnings`, `ppe_net`, `sga` and `capex` (new XBRL tags), and sets `needs_facts` so the next `sec` run downloads every companyfacts again.
 - **Models:**
   - **Bankruptcy risk:** Altman Z (1968) for manufacturers (SIC 2000–3999): safe above 2.99, distress below 1.81. Z″ (Altman, Hartzell and Peck 1995) for the rest: safe above 2.60, distress below 1.10. From FY0.

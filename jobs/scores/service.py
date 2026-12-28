@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 import psycopg
 
+from jobs import db
 from jobs.analytics import metrics as am
 from jobs.analytics.service import _frame
 from jobs.scores import dynamics as dy
@@ -396,41 +397,42 @@ def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
     raw: dict[int, dict[str, float]] = {}
     returns: dict[int, pd.Series] = {}
     price_groups = {int(str(k)): g for k, g in prices.groupby("id", sort=False)}
-    for sid, s in stocks.items():
-        doc: dict[str, Any] = {"as_of": latest.isoformat()}
-        inputs: dict[str, float] = {}
-        g = price_groups.get(sid)
-        if g is not None and len(g) > 1:
-            close = pd.Series(g["close"].to_numpy(float), index=pd.DatetimeIndex(g["d"]))
-            tr = am.total_return_index(close, divs.get(sid, empty))
-            r = am.simple_returns(tr)
-            returns[sid] = r
-            doc["risk"] = sm.market_risk(r)
-            doc["garch"] = dy.garch(r)
-            doc["beta_path"] = dy.beta_path(r, market)
-            doc["moves"] = dy.moves(r)
-            mom = sm.momentum(tr)
-            if mom is not None:
-                inputs["momentum_12_1"] = mom
-            if doc["risk"]["status"] == "ok":
-                inputs["low_vol"] = -float(doc["risk"]["sigma_1y"])
-        else:
-            for key in ("risk", "garch", "beta_path", "moves"):
-                doc[key] = {"status": "insufficient", "obs": 0}
-        fund, fraw = fundamentals(s, sorted(splits.get(sid, [])), latest)
-        doc.update(fund)
-        inputs.update(fraw)
-        scores[sid] = doc
-        if inputs:
-            raw[sid] = inputs
+    with db.keep_awake(conn):
+        for sid, s in stocks.items():
+            doc: dict[str, Any] = {"as_of": latest.isoformat()}
+            inputs: dict[str, float] = {}
+            g = price_groups.get(sid)
+            if g is not None and len(g) > 1:
+                close = pd.Series(g["close"].to_numpy(float), index=pd.DatetimeIndex(g["d"]))
+                tr = am.total_return_index(close, divs.get(sid, empty))
+                r = am.simple_returns(tr)
+                returns[sid] = r
+                doc["risk"] = sm.market_risk(r)
+                doc["garch"] = dy.garch(r)
+                doc["beta_path"] = dy.beta_path(r, market)
+                doc["moves"] = dy.moves(r)
+                mom = sm.momentum(tr)
+                if mom is not None:
+                    inputs["momentum_12_1"] = mom
+                if doc["risk"]["status"] == "ok":
+                    inputs["low_vol"] = -float(doc["risk"]["sigma_1y"])
+            else:
+                for key in ("risk", "garch", "beta_path", "moves"):
+                    doc[key] = {"status": "insufficient", "obs": 0}
+            fund, fraw = fundamentals(s, sorted(splits.get(sid, [])), latest)
+            doc.update(fund)
+            inputs.update(fraw)
+            scores[sid] = doc
+            if inputs:
+                raw[sid] = inputs
 
-    ranked = percentiles(raw)
-    for sid, doc in scores.items():
-        doc["factors"] = ranked.get(sid) or {f: {"status": "missing"} for f in FACTORS}
-    portfolios(conn, stocks, returns, scores)
-    for sid, doc in pe_histories(conn, stocks, splits, latest).items():
-        if sid in scores:
-            scores[sid]["pe_history"] = doc
+        ranked = percentiles(raw)
+        for sid, doc in scores.items():
+            doc["factors"] = ranked.get(sid) or {f: {"status": "missing"} for f in FACTORS}
+        portfolios(conn, stocks, returns, scores)
+        for sid, doc in pe_histories(conn, stocks, splits, latest).items():
+            if sid in scores:
+                scores[sid]["pe_history"] = doc
     for doc in scores.values():
         for key in (
             "altman",

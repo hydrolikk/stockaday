@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import time
 from datetime import date, timedelta
 from typing import Any
 
 import numpy as np
 import psycopg
+import pytest
 
+from jobs import db
+from jobs.scores import service
 from jobs.scores.service import run
 
 SESSIONS = [date(2023, 6, 1) + timedelta(days=i) for i in range(1200)]
@@ -181,6 +185,25 @@ def test_scores_every_active_stock(conn: psycopg.Connection[Any]) -> None:
     assert conn.execute("SELECT count(*) FROM stock_scores").fetchone() == (4,)
     # Four stocks leave three partners for each: too few.
     assert {doc["portfolio"]["status"] for doc in s.values()} == {"insufficient"}
+
+
+def test_long_computing_does_not_lose_the_scores(
+    conn: psycopg.Connection[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Thousands of stocks take longer than Neon keeps an idle database's connections."""
+    seed(conn)
+    keep, garch = db.keep_awake, service.dy.garch
+    monkeypatch.setattr(db, "keep_awake", lambda c: keep(c, every=0.05))
+
+    def slow(r: Any) -> dict[str, Any]:
+        time.sleep(0.6)
+        return garch(r)
+
+    monkeypatch.setattr(service.dy, "garch", slow)
+    conn.execute("SET idle_session_timeout = '300ms'")
+    result = run(conn, LATEST)
+    conn.execute("SET idle_session_timeout = 0")
+    assert result.written == 4
 
 
 def test_portfolio_partners(conn: psycopg.Connection[Any]) -> None:

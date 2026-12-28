@@ -2,7 +2,9 @@
 # 3 years and filings older than 10 years. Then the risk and outlook scores for every stock
 # (SPEC §6.7) and a page rebuild so members see them. Then the week's blog draft (SPEC §5.7), which an
 # admin publishes from /admin/articles. Two Claude requests (web research, then the article); a
-# no-op without ANTHROPIC_API_KEY. Run it by hand with "force" to write this week's draft again.
+# no-op without ANTHROPIC_API_KEY. The draft is written even if a step before it failed. Run it by
+# hand with "force" to write the week's draft again, with "date" for a past week, and with
+# "blog_only" to skip the rest.
 name: Weekly
 
 on:
@@ -12,6 +14,13 @@ on:
     inputs:
       force:
         description: "Write this week's draft again (never over a published article)"
+        type: boolean
+        default: false
+      date:
+        description: "Any day of the article's week, e.g. its Sunday (YYYY-MM-DD); empty: today"
+        default: ""
+      blog_only:
+        description: "Only write the article"
         type: boolean
         default: false
 
@@ -38,9 +47,19 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
       - run: uv sync --project jobs --locked
       - run: uv run --project jobs python -m jobs.migrate
+        id: migrate
       - run: uv run --project jobs python -m jobs.compact
+        if: ${{ !inputs.blog_only }}
       - run: uv run --project jobs python -m jobs.scores
+        if: ${{ !inputs.blog_only }}
       # Refits the model robots on the price history (SPEC §5.11).
       - run: uv run --project jobs python -m jobs.bots --train
+        if: ${{ !inputs.blog_only }}
       - run: uv run --project jobs python -m jobs.revalidate
-      - run: uv run --project jobs python -m jobs.blog ${{ inputs.force && '--force' || '' }}
+        if: ${{ !inputs.blog_only }}
+      # The article needs none of the steps above, so their failure does not cost the week's draft.
+      - run: uv run --project jobs python -m jobs.blog ${FORCE:+--force} ${WEEK:+--date "$WEEK"}
+        if: ${{ !cancelled() && steps.migrate.outcome == 'success' }}
+        env:
+          FORCE: ${{ inputs.force && '1' || '' }}
+          WEEK: ${{ inputs.date }}
