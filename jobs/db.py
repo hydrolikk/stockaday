@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import traceback
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -21,6 +22,32 @@ def connect(url: str | None = None) -> psycopg.Connection[Any]:
     dies after hours of work saves nothing.
     """
     return psycopg.connect(url or config.database_url(), autocommit=True)
+
+
+@contextmanager
+def keep_awake(conn: psycopg.Connection[Any], every: float = 60.0) -> Iterator[None]:
+    """Wrap long work that does not query: heavy computing, a slow request to Claude.
+
+    Neon suspends the database after five minutes without a query and drops every open
+    connection, so the work done meanwhile could not be saved. A thread sends a small query
+    every `every` seconds on the same connection (psycopg locks it). Not around a COPY.
+    """
+    done = threading.Event()
+
+    def ping() -> None:
+        while not done.wait(every):
+            try:
+                conn.execute("SELECT 1")
+            except psycopg.Error:
+                return  # the job's own next query reports it
+
+    thread = threading.Thread(target=ping, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        done.set()
+        thread.join()
 
 
 class JobRun:

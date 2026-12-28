@@ -4,12 +4,14 @@ run. No network: the Claude call is a fake."""
 from __future__ import annotations
 
 import json
+import time
 from datetime import date, timedelta
 from typing import Any
 
 import psycopg
 import pytest
 
+from jobs import db
 from jobs.blog import facts, service
 from jobs.summary.service import JsonReply, ResearchReply
 
@@ -311,6 +313,33 @@ def test_run_writes_one_draft_a_week(conn: psycopg.Connection[Any]) -> None:
 
     conn.execute("UPDATE blog_posts SET status = 'published', published_at = now()")
     assert service.run(conn, asker, SUNDAY, force=True).status == "published"
+
+
+def test_slow_claude_requests_do_not_lose_the_draft(
+    conn: psycopg.Connection[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Research and writing take minutes; the database must not drop the idle connection."""
+    seed(conn)
+    keep = db.keep_awake
+    monkeypatch.setattr(db, "keep_awake", lambda c: keep(c, every=0.05))
+
+    class SlowAsker(FakeAsker):
+        def ask(
+            self, system: str, prompt: str, schema: dict[str, Any], max_tokens: int = 16000
+        ) -> JsonReply:
+            time.sleep(0.9)
+            return super().ask(system, prompt, schema)
+
+    class SlowResearcher(FakeResearcher):
+        def research(self, system: str, prompt: str, max_tokens: int = 16000) -> ResearchReply:
+            time.sleep(0.9)
+            return super().research(system, prompt)
+
+    conn.execute("SET idle_session_timeout = '300ms'")
+    r = service.run(conn, SlowAsker(), SUNDAY, researcher=SlowResearcher())
+    conn.execute("SET idle_session_timeout = 0")
+    assert r.status == "written"
+    assert conn.execute("SELECT count(*) FROM blog_posts").fetchone() == (1,)
 
 
 def test_a_failed_search_still_writes_from_the_data(conn: psycopg.Connection[Any]) -> None:

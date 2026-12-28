@@ -16,6 +16,7 @@ from typing import Any, Protocol
 
 import psycopg
 
+from jobs import db
 from jobs.blog import facts
 from jobs.summary.service import JsonReply, ResearchReply
 
@@ -219,7 +220,8 @@ def run(
     tin = tout = 0
     if researcher is not None:
         try:
-            found = researcher.research(RESEARCH_SYSTEM, facts.render(week))
+            with db.keep_awake(conn):  # minutes of web research
+                found = researcher.research(RESEARCH_SYSTEM, facts.render(week))
             notes, tin, tout = found.text, found.input_tokens, found.output_tokens
             record["searches"] = found.searches
             record["sources"] = [{"title": t, "url": u} for t, u in found.sources[:60]]
@@ -227,7 +229,8 @@ def run(
             log.warning("weekly article research: %s", exc)
             record["research_failed"] = str(exc)[:300]
     try:
-        reply = asker.ask(SYSTEM, writer_prompt(week, notes), SCHEMA)
+        with db.keep_awake(conn):
+            reply = asker.ask(SYSTEM, writer_prompt(week, notes), SCHEMA)
         d = to_draft(reply.data, week)
     except Exception as exc:
         log.warning("weekly article: %s", exc)
