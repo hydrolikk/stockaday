@@ -102,6 +102,7 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 - "News: Finnhub"
 - "Charts by TradingView Lightweight Charts™, © TradingView, Inc." (linked to tradingview.com)
 - "Symbol directory: Nasdaq Trader"
+- The Kenneth R. French Data Library is credited where its data is used instead: in the Fama-French card (§6.7) and on `/about`.
 - Disclaimer: *"For informational and educational purposes only. Not investment advice. Data may be delayed, incomplete or inaccurate."*
 
 ### 2.7 Before monetizing (checklist, not v1)
@@ -110,6 +111,12 @@ Status: approved plan, no code yet. Decisions below come from the planning inter
 3. Move Vercel from Hobby (non-commercial) to Pro, about $20/month.
 4. Remove the password gate and allow indexing.
 5. Have a lawyer review the disclaimer.
+6. Check that the Kenneth R. French Data Library's terms (§2.8) still allow our use.
+
+### 2.8 Factor returns: Kenneth R. French Data Library
+- **File:** "Fama/French 5 Factors (2x3) [Daily]", a zipped CSV of 1 MB with every day since 1963, in percent. Free, no key. A month is added at a time, some five weeks after it ends (on 2026-12-29 the file ran to 2026-10-30), and past days can be revised.
+- **Terms** (the library's page, read 2026-12-29): others may use the data "as academics would, to produce summary statistics, charts, and figures"; "we do not allow redistribution of the data in any form"; the permission may be withdrawn. So we publish only our regression results (§6.7). The returns themselves stay in `factor_returns`, which `web_ro` cannot read, and never enter this public repo: test files hold invented figures.
+- **Implementation:** `jobs/providers/french.py`, behind the `FactorProvider` interface, called by `python -m jobs.scores` once a week. Each run replaces the last 5 years of `factor_returns` (migration 0042). A failed download, a file in another shape, or one that ends before the stored days leaves the table alone; every other model still runs, and the job log has a warning. `jobs.health` warns when the newest day is over 120 days old. If the permission is withdrawn: empty the table and run the job with `--no-fetch`; the card then says the figures are not available.
 
 ---
 
@@ -276,6 +283,7 @@ provider_fundamentals (       -- the price provider's market cap and EPS, for th
 analytics_latest (security_id PK, as_of_session date, metrics jsonb, series jsonb)
 stock_scores (security_id PK, as_of_session date, scores jsonb, updated_at timestamptz,  -- §6.7, weekly
               swings, strength, strength_score, bankruptcy_zone, pe_percentile, momentum)  -- copied from scores by Postgres (0041), for the screener (§5.15)
+factor_returns (session_date PK, market, size, value, profitability, investment, cash)  -- §2.8, migration 0042; jobs only: never republished
 bot_models (name PK, horizon smallint, trained_on date, as_of date, params jsonb,  -- §5.11, weekly,
             backtest jsonb, updated_at timestamptz)  -- migration 0029; jobs only
 insider_filings (accession_no PK, cik int, accepted_at timestamptz, document text,     -- §6.8, migration 0027
@@ -354,7 +362,7 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 | after summary | `nightly` → `revalidate` + `health` | Asks Vercel to rebuild cached pages and runs the health checks (§4.3). |
 | 00:07 | `pick-guard` | Makes sure today's row exists, writing it with the fallback hash if not. This guards against the scheduler skipping or delaying the nightly run. Then runs `summary`, which writes a summary only if today's pick has none, and `bots`, the robot players' votes on today's pick (§5.11). |
 | Sunday 03:00 | `weekly` → `compact` | Rolls daily rows older than 5 years + 30 days into `weekly_prices`, then deletes them. Prunes news older than 3 years and filings older than 10 years. |
-| after compact | `weekly` → `scores` + `revalidate` | Recomputes `stock_scores` (§6.7) for all active stocks, then asks Vercel to rebuild cached pages. Then the blog draft (§5.7). |
+| after compact | `weekly` → `scores` + `revalidate` | Downloads the latest factor returns (§2.8) and recomputes `stock_scores` (§6.7) for all active stocks, then asks Vercel to rebuild cached pages. Then the blog draft (§5.7). |
 | manual | `backfill` | One-time price backfill, resumable (§4.1). |
 
 ### 4.1 Prices: backfill and nightly
@@ -1620,6 +1628,10 @@ A section on the stock page, after the analytics, for members only. Free visitor
     ½ equal), and the median `key_stats.pe_ttm` of the sector's stocks with a positive one (at least
     5). Statuses `negative_eps`, `stale`, `foreign`, `multi_class` (share classes, or a CIK with
     several active tickers), `missing`. Bolten (*Stock Market Cycles*, 2000) on the multiple.
+- **Advanced analytics** (`jobs/scores/advanced.py`; `AdvancedAnalytics.tsx`): three professional tools in a fold at the end of the section, closed until the reader opens it. Each card says what the tool does, then what it says of this stock, in words for someone who has never met it (`web/lib/advanced.ts`), then the figures. All over the last 756 sessions, at least 500, on total returns; risk-free 4.3%.
+  - **Sortino ratio** (Sortino and Price 1994): yearly return above cash over the downside deviation below the cash rate, with the Sharpe ratio beside it (the same one as in the balance card). The stock beside the S&P 500 over the same sessions; ratios less than 0.1 apart are said to be about the same.
+  - **Calmar ratio** (Young 1991): compound yearly return over the largest drop of the same 3 years, with the drop's dates and the day the old high came back. The stock beside the S&P 500. Both ratios say that the index leaves out dividends, which makes its figures slightly low.
+  - **Fama-French five factors** (2015): the stock's daily return above Treasury bills regressed on market, size, value, profitability and investment, over the last 756 sessions the factors cover (§2.8). Newey-West standard errors (5 lags). Each exposure as a dot with its 95% range on a scale from −2 to 2, and the kind of stock it has moved like; "No clear link" when the range holds 0 or the exposure is under 0.1. In words: the kind of company it has moved like, from the clear links alone, then R², and alpha per year with its range, said to be too uncertain to tell from luck unless the range leaves 0 out (and then that 1 stock in 20 looks so by chance). Statuses: `missing` until factor returns are stored, `insufficient`.
 - **Charts** (`RiskCharts.tsx`, on `components/chart/`): the four charts look and work like the price
   chart (§5.3): the full width of their column, 300 px high (240 on phones), the axis on the right,
   hairlines across only, 12 px text at its real size, a dashed crosshair with its values on the

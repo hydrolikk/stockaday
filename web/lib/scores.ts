@@ -124,6 +124,23 @@ export type Moves = Short | {
   worst: [string, number][]; best: [string, number][];
 };
 
+type Reward = { ret: number; downside: number; sortino: number; sharpe: number };
+export type Sortino = Short | {
+  status: "ok"; obs: number; risk_free: number; stock: Reward; market: Reward | null;
+};
+
+/** Yearly growth against the worst drop: when it began, ended, and was made up (null: not yet). */
+type Drop = {
+  cagr: number; drop: number; peak: string; low: string; back: string | null; calmar: number;
+};
+export type Calmar = Short | { status: "ok"; obs: number; stock: Drop; market: Drop | null };
+
+/** Exposures to the five factors, and alpha per year: [estimate, standard error]. */
+export type FamaFrench = Short | {
+  status: "ok"; obs: number; start: string; end: string; r2: number; alpha: [number, number];
+  exposures: Record<"market" | "size" | "value" | "profitability" | "investment", [number, number]>;
+};
+
 /** P/E against its own history (SPEC §6.7): month-end P/E points over up to 5 years. */
 export type PeHistory = {
   status: "ok" | "negative_eps" | "stale" | "insufficient" | "missing" | "foreign" | "multi_class";
@@ -168,7 +185,7 @@ export type ScoresDoc = {
   altman: AltmanScore; piotroski: PiotroskiScore; beneish: BeneishScore; risk: MarketRisk;
   dcf: ReverseDcf; trend: Trend; factors?: Partial<Record<Factor, FactorScore>>;
   portfolio?: Portfolio; garch?: GarchFit; beta_path?: BetaPath; moves?: Moves;
-  pe_history?: PeHistory;
+  pe_history?: PeHistory; sortino?: Sortino; calmar?: Calmar; fama_french?: FamaFrench;
 };
 
 export type Scores = { asOf: string; scores: ScoresDoc };
@@ -185,6 +202,9 @@ export const SCORES_ABOUT = {
   beta_path: "/about#beta-path",
   moves: "/about#moves",
   pe_history: "/about#pe-history",
+  sortino: "/about#sortino",
+  calmar: "/about#calmar",
+  fama_french: "/about#fama-french",
 } as const;
 
 /** Why a model has no figure, in words; null when it has one. */

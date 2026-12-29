@@ -104,6 +104,75 @@ test.describe("risk and outlook", () => {
     await expect(page.getByTestId("about-balance")).toContainText("Ledoit and Wolf");
   });
 
+  test("advanced analytics stay folded until opened, then explain themselves", async ({ page }, info) => {
+    await login(page, "/stock/KO");
+    const fold = page.getByTestId("advanced");
+    const summary = fold.locator("summary");
+    await expect(summary).toContainText("Advanced analytics");
+    await expect(summary).toContainText("explained in plain words");
+    await expect(page.getByTestId("sortino-table")).toBeHidden();
+    await expect(page.getByTestId("risk-fama_french")).toBeHidden();
+    await summary.scrollIntoViewIfNeeded();
+    await fold.screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/advanced-closed-${info.project.name}.png` });
+
+    // From the keyboard, as any fold.
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    const cards = ["sortino", "calmar", "fama_french"].map((id) => fold.getByTestId(`risk-${id}`));
+    for (const card of cards) {
+      await expect(card).toBeVisible();
+      await expect(card).toContainText("What it does.");
+      await expect(card).toContainText("What it means here.");
+      await expect(card.getByRole("link", { name: "How is this calculated?" })).toBeVisible();
+    }
+    const [sortino, calmar, ff] = cards;
+    await expect(page.getByTestId("sortino-table").locator("tbody tr").first()).toHaveText("Sortino ratio0.250.70");
+    await expect(page.getByTestId("sortino-sentence")).toContainText("less well paid for the falls they sat through");
+    // The Sharpe ratio of the stock alone, as in the balance card.
+    await expect(sortino).toContainText("Sharpe ratio0.180.51");
+    await expect(page.getByTestId("calmar-sentence")).toContainText(
+      "its worst drop was 16.3%, from 14 Aug 2024 to 22 Jan 2025. It was back at its old high on 16 Sep 2025.",
+    );
+    await expect(calmar).toContainText("Back at its old high16 Sep 2025Not yet");
+    await expect(page.getByTestId("exposure-market")).toContainText("Reacts less than most · 0.41");
+    await expect(page.getByTestId("exposure-size")).toContainText("Like large companies · −0.28");
+    await expect(page.getByTestId("exposure-value")).toContainText("No clear link · 0.05");
+    await expect(page.getByTestId("exposure-profitability")).toContainText("Like very profitable companies");
+    await expect(page.getByTestId("exposure-market")).toContainText("when the market moved 1%, the stock tended to move 0.41%");
+    await expect(page.getByTestId("fama-french-sentence")).toContainText(
+      "The stock has moved like large, very profitable and slowly expanding companies. Together, the five factors explain 31%",
+    );
+    await expect(page.getByTestId("fama-french-sentence")).toContainText("too wide a range to tell it from luck");
+    await expect(ff).toContainText("23 Oct 2023 to 30 Oct 2026");
+    await expect(ff.getByRole("link", { name: "Kenneth R. French Data Library" })).toHaveAttribute("rel", /noopener/);
+    await expect(fold).toContainText("not what comes next");
+    // Nothing sticks out sideways, down to a small phone.
+    for (const width of info.project.name === "phone" ? [320, 412] : [768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      // The charts above redraw a moment after the window changes.
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: `at ${width} px` })
+        .toBeLessThanOrEqual(width);
+      for (const id of ["sortino-table", "calmar-table"]) {
+        const spare = await page.getByTestId(id).evaluate((t) => t.parentElement!.clientWidth - t.scrollWidth);
+        expect(spare, `${id} at ${width} px`).toBeGreaterThanOrEqual(0);
+      }
+    }
+    await fold.screenshot({ style: NO_SECTION_MENU, path: `e2e/screenshots/advanced-open-${info.project.name}.png` });
+
+    await ff.getByRole("link", { name: "How is this calculated?" }).click();
+    await expect(page).toHaveURL(/\/about#fama-french$/);
+    await expect(page.getByTestId("about-fama-french")).toContainText("does not allow its data to be passed on");
+    for (const id of ["sortino", "calmar"]) await expect(page.getByTestId(`about-${id}`)).toBeVisible();
+  });
+
+  test("advanced analytics without factor returns still give the two ratios", async ({ page }) => {
+    await login(page, "/stock/BRK.B");
+    const fold = page.getByTestId("advanced");
+    await fold.locator("summary").click();
+    await expect(page.getByTestId("risk-sortino")).toContainText("What it does.");
+    await expect(page.getByTestId("risk-fama_french")).toContainText("the factor returns have not arrived yet");
+  });
+
   test("a financial company says why there is no bankruptcy score", async ({ page }) => {
     await login(page, "/stock/BRK.B");
     const section = page.getByTestId("risk");
@@ -118,6 +187,8 @@ test.describe("risk and outlook", () => {
     await openTodaysStock(page);
     const locked = page.getByTestId("risk-locked");
     await expect(locked).toContainText("Altman Z-score");
+    await expect(locked).toContainText("Sortino, Calmar and Fama-French");
+    await expect(page.getByTestId("advanced")).toHaveCount(0);
     await expect(locked.getByRole("link", { name: "Unlock with a membership" }))
       .toHaveAttribute("href", "/pricing");
     await expect(page.getByTestId("piotroski-score")).toHaveCount(0);
