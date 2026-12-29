@@ -1133,7 +1133,9 @@ Registered users call the stock of the day twice: will it close higher or lower 
     outcomes known before it starts (Monte Carlo: 1,500 rows a block, 500 paths), and reports
     accuracy, "always up" on the same rows, and the share of up calls. Stored in `bot_models`
     (`params`, `backtest`), printed by the job and kept in `job_runs.stats`. If no model is stored
-    yet, the daily run trains first. About 10 seconds and 1 GB. If the models fail, the other
+    yet, the daily run trains first. The signals are computed only over the sessions with stock
+    prices, not the index's whole history since 1928, which only gives the market's long-run mean.
+    About 25 seconds and 2 GB for 5,000 stocks. If the models fail, the other
     robots still vote, the model robots sit the day out, and the step fails (run `partial`) so the
     failure shows; it runs last in `pick-guard`.
 - **Private leaderboards** (for streamers and friends; `web/lib/privateBoards.ts`, rules in

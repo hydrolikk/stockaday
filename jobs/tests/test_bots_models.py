@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import psycopg
+import pytest
 
 from jobs.bots import features as ft
 from jobs.bots import models as md
@@ -155,6 +156,22 @@ def test_training_and_daily_votes(conn: psycopg.Connection[Any]) -> None:
         mine = {h: d for u, h, d in votes if u == f"bot:{no:03d}"}
         assert mine[spec.horizon] == md.call(result.probs[model])
     assert run(conn, today).votes == 0  # a rerun changes nothing
+
+
+def test_the_panel_covers_only_the_sessions_with_prices(conn: psycopg.Connection[Any]) -> None:
+    # The index is stored since 1928. A frame over all of it, for every stock and signal, is what
+    # ran the weekly job out of memory.
+    cal = _seed_market(conn, sessions=400, stocks=4)
+    old = pd.bdate_range(end=pd.Timestamp(cal[0]) - pd.Timedelta(days=1), periods=2000)
+    with conn.cursor().copy("COPY benchmark_prices (symbol, session_date, close) FROM STDIN") as cp:
+        for k, d in enumerate(old):
+            cp.write_row(("^GSPC", d.date(), 100 + float(k)))
+    panel = tr.load_panel(conn, cal[-1] + timedelta(days=1))
+    assert [d.date() for d in panel.calendar] == cal
+    assert panel.closes.shape == (400, 4) and len(panel.market) == len(panel.drift) == 400
+    # The market's drift still comes from its whole history.
+    last = float(panel.market.iloc[-1])
+    assert panel.drift[-1] == pytest.approx(np.log(last / 100) / 2399)
 
 
 def test_first_run_trains_when_no_model_is_stored(conn: psycopg.Connection[Any]) -> None:
