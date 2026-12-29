@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Membership" };
 const PERKS = [
   ["Every company", "The full page of every NYSE and Nasdaq stock we follow, not just today's: chart, filings, news, ratios and analytics."],
   ["Screener", "Filter all of them by size, P/E, price swings, trend, financial strength and insider buying."],
-  ["Risk and outlook", "Bankruptcy risk, financial strength, how bad the bad days get, and what today's price implies."],
+  ["Risk and outlook", "Bankruptcy risk, financial strength, how bad the bad days get, what today's price implies, and professional measures in plain words."],
   ["Watchlist and comparator", "Follow up to 50 stocks, compare 5 side by side, and be told when one reports earnings, has insider trades or moves sharply."],
   ["Search and archive", "Any stock by ticker or name, and every past pick with its return since."],
 ] as const;

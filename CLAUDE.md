@@ -37,7 +37,7 @@ uv run --project jobs python -m jobs.insiders           # Form 4 insider trades 
 uv run --project jobs python -m jobs.stats              # also asks Yahoo for sectors and missing market cap/EPS; --no-fetch
 uv run --project jobs python -m jobs.financials         # statement items per FY + TTM; prints tag coverage
 uv run --project jobs python -m jobs.analytics
-uv run --project jobs python -m jobs.scores             # risk and outlook (SPEC §6.7); weekly, Sundays
+uv run --project jobs python -m jobs.scores             # risk and outlook (SPEC §6.7); weekly, Sundays; --no-fetch keeps the stored Fama-French factors
 uv run --project jobs python -m jobs.summary            # AI summary for today's/tomorrow's pick; --tickers KO --dry-run
 uv run --project jobs python -m jobs.blog               # weekly blog draft (Sundays); --dry-run, --force, --date
 uv run --project jobs python -m jobs.pick              # today's row if missing, then tomorrow's
@@ -56,7 +56,8 @@ uv run --project jobs python -m jobs.demo              # public demo: simulated 
 ## Rules
 - Run every command from the repo root (`python -m jobs.x` imports `jobs` from there).
 - The website reads market data only via the read-only role (`web/lib/db.ts`). Its only writes are the account tables, votes, name reports, blocked players, private leaderboards, watchlists, streaming links, streamers' pictures, blog posts, Lifestyle items and categories, and rate limits (SPEC §5.6), via the `web_app` role (`web/lib/accountsDb.ts`). It never calls Yahoo, SEC, Finnhub or Nasdaq; it calls only Neon Auth and Stripe, for accounts, Twitch and Kick, only when a player links a channel (SPEC §5.11: the token is revoked at once), and Sentry for errors (off without a DSN, never with personal data).
-- Only `jobs/providers/yahoo.py` imports `yfinance`; only `jobs/providers/finnhub.py` talks to Finnhub. Everything else uses the `PriceProvider` / `NewsProvider` interfaces.
+- Only `jobs/providers/yahoo.py` imports `yfinance`; only `jobs/providers/finnhub.py` talks to Finnhub; only `jobs/providers/french.py` to the Kenneth R. French Data Library. Everything else uses the `PriceProvider` / `NewsProvider` / `FactorProvider` interfaces.
+- Never republish the Fama-French factor returns (SPEC §2.8): not on a page, not in this public repo. Pages show only what we calculate from them.
 - `yfinance` is pinned to an exact version. Always pass `auto_adjust=False, actions=True`. Upgrade only after `pytest -m live` passes.
 - All SEC requests go through the shared client (≤ 5 req/s, `User-Agent` from `SEC_USER_AGENT`).
 - Tests never touch the network. Record fixtures instead.

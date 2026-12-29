@@ -2,12 +2,14 @@
 factor percentiles across all of them, written to stock_scores.
 
 Inputs are the stored statements (jobs.financials), key stats (jobs.stats), the beta from
-analytics_latest (jobs.analytics) and three years of prices. Nothing is fetched.
+analytics_latest (jobs.analytics) and prices. The Fama-French factors are the one thing it downloads
+(refresh_factors); when that fails, the stored ones are used and every other model still runs.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import math
 import time
 from collections import Counter, defaultdict
@@ -15,6 +17,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
+import httpx
 import numpy as np
 import pandas as pd
 import psycopg
@@ -22,13 +25,22 @@ import psycopg
 from jobs import db
 from jobs.analytics import metrics as am
 from jobs.analytics.service import _frame
+from jobs.providers import FACTOR_COLUMNS, FactorProvider
+from jobs.scores import advanced as ad
 from jobs.scores import dynamics as dy
 from jobs.scores import models as sm
 from jobs.scores import portfolio as pf
 from jobs.scores import valuation as va
 from jobs.stats.fundamentals import FactRow, quarterly_eps, split_factor
 
-PRICE_DAYS = 1200  # calendar days of prices to load: a bit over three years of sessions
+log = logging.getLogger(__name__)
+
+# Calendar days of prices to load: three years of sessions, plus the months by which the
+# Fama-French factors run late.
+PRICE_DAYS = 1350
+FACTOR_YEARS = 5  # of factor returns kept: as far back as the daily prices go
+# The models that need prices only.
+PRICE_MODELS = ("risk", "garch", "beta_path", "moves", "sortino", "calmar", "fama_french")
 MIN_FACTOR_PARTS = 2  # a composite needs at least this many of its parts
 
 FACTORS: dict[str, tuple[str, ...]] = {
@@ -44,6 +56,8 @@ class ScoresResult:
     stocks: int = 0
     written: int = 0
     status: dict[str, Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
+    factors: str = "not fetched"  # how the factor download went
+    factors_to: date | None = None  # the latest stored day
     seconds: float = 0.0
 
     def stats(self) -> dict[str, Any]:
@@ -51,6 +65,8 @@ class ScoresResult:
             "stocks": self.stocks,
             "written": self.written,
             "status": {k: dict(v) for k, v in self.status.items()},
+            "factors": self.factors,
+            "factors_to": self.factors_to.isoformat() if self.factors_to else None,
             "seconds": round(self.seconds, 1),
         }
 
@@ -351,9 +367,51 @@ def pe_histories(
     return out
 
 
-def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
+def refresh_factors(conn: psycopg.Connection[Any], provider: FactorProvider) -> str:
+    """Replaces factor_returns with the provider's latest years; says how it went. The library
+    revises past days, so every row is written again. A failed download, or a file that ends
+    before the stored days, leaves the table as it was."""
+    try:
+        with db.keep_awake(conn):
+            frame = provider.fetch()
+    except (httpx.HTTPError, ValueError) as exc:
+        log.warning("factor returns not updated: %s", exc)
+        return f"failed: {exc}"
+    last: date = frame.index[-1].date()
+    stored = conn.execute("SELECT max(session_date) FROM factor_returns").fetchone()
+    if stored and stored[0] and stored[0] > last:
+        log.warning("factor returns not updated: they end on %s, ours on %s", last, stored[0])
+        return f"failed: the file ends on {last}, before the stored days"
+    recent = frame[frame.index >= pd.Timestamp(last - timedelta(days=FACTOR_YEARS * 366))]
+    with conn.transaction():
+        conn.execute("DELETE FROM factor_returns")
+        with conn.cursor().copy(
+            f"COPY factor_returns (session_date, {', '.join(FACTOR_COLUMNS)}) FROM STDIN"
+        ) as cp:
+            for day, values in zip(recent.index, recent[FACTOR_COLUMNS].to_numpy(), strict=True):
+                cp.write_row((day.date(), *(float(v) for v in values)))
+    return f"{len(recent)} days"
+
+
+def load_factors(conn: psycopg.Connection[Any]) -> pd.DataFrame:
+    rows = conn.execute(
+        f"SELECT session_date, {', '.join(FACTOR_COLUMNS)} FROM factor_returns ORDER BY 1"
+    ).fetchall()
+    return pd.DataFrame(
+        [r[1:] for r in rows], index=pd.DatetimeIndex([r[0] for r in rows]), columns=FACTOR_COLUMNS
+    )
+
+
+def run(
+    conn: psycopg.Connection[Any], today: date, provider: FactorProvider | None = None
+) -> ScoresResult:
+    """Every model for every active stock. With a provider, the factors are updated first."""
     started = time.monotonic()
     result = ScoresResult()
+    if provider is not None:
+        result.factors = refresh_factors(conn, provider)
+    factors = load_factors(conn)
+    result.factors_to = None if factors.empty else factors.index[-1].date()
     stocks = load_stocks(conn)
     result.stocks = len(stocks)
     bench = conn.execute("SELECT max(session_date) FROM benchmark_prices").fetchone()
@@ -411,13 +469,16 @@ def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
                 doc["garch"] = dy.garch(r)
                 doc["beta_path"] = dy.beta_path(r, market)
                 doc["moves"] = dy.moves(r)
+                doc["sortino"] = ad.sortino(r, market)
+                doc["calmar"] = ad.calmar(r, market)
+                doc["fama_french"] = ad.fama_french(r, factors)
                 mom = sm.momentum(tr)
                 if mom is not None:
                     inputs["momentum_12_1"] = mom
                 if doc["risk"]["status"] == "ok":
                     inputs["low_vol"] = -float(doc["risk"]["sigma_1y"])
             else:
-                for key in ("risk", "garch", "beta_path", "moves"):
+                for key in PRICE_MODELS:
                     doc[key] = {"status": "insufficient", "obs": 0}
             fund, fraw = fundamentals(s, sorted(splits.get(sid, [])), latest)
             doc.update(fund)
@@ -438,10 +499,7 @@ def run(conn: psycopg.Connection[Any], today: date) -> ScoresResult:
             "altman",
             "piotroski",
             "beneish",
-            "risk",
-            "garch",
-            "beta_path",
-            "moves",
+            *PRICE_MODELS,
             "dcf",
             "trend",
             "portfolio",

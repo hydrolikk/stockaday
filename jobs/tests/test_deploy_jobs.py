@@ -61,7 +61,7 @@ def test_the_website_role_reads_market_data_only_and_writes_nothing(
         conn.execute("GRANT SELECT ON app_users TO web_ro")
         leaky = health.Report()
         health.check_web_role(conn, leaky)
-        assert leaky.failures == ["web_ro can read people's data: app_users"]
+        assert leaky.failures == ["web_ro can read private tables: app_users"]
 
     # And a new table that is neither opened to the pages nor listed as private.
     with conn.transaction(force_rollback=True):
@@ -84,6 +84,23 @@ def test_the_private_tables_exist_and_match_the_grants_script(
     script = (config.MIGRATIONS_DIR.parent / "grants_web_ro.sql").read_text()
     listed = script.split("REVOKE SELECT ON\n", 1)[1].split("FROM web_ro", 1)[0]
     assert {t.strip() for t in listed.split(",")} == health.PRIVATE_TABLES
+
+
+def test_late_factor_returns_are_a_warning(conn: psycopg.Connection[Any]) -> None:
+    today = date(2026, 12, 29)
+
+    def warnings() -> list[str]:
+        report = health.Report()
+        health.check_factors(conn, today, report)
+        assert report.ok
+        return report.warnings
+
+    assert warnings() == []  # none stored yet: the weekly job has not run
+    add = "INSERT INTO factor_returns VALUES (%s, 0, 0, 0, 0, 0, 0)"
+    conn.execute(add, (date(2026, 8, 28),))
+    assert warnings() == ["the Fama-French factors end on 2026-08-28: is the download failing?"]
+    conn.execute(add, (date(2026, 10, 30),))
+    assert warnings() == []
 
 
 def test_a_missing_role_is_a_warning_not_a_failure(conn: psycopg.Connection[Any]) -> None:

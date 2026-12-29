@@ -8,10 +8,12 @@ from datetime import date, timedelta
 from typing import Any
 
 import numpy as np
+import pandas as pd
 import psycopg
 import pytest
 
 from jobs import db
+from jobs.providers import FACTOR_COLUMNS
 from jobs.scores import service
 from jobs.scores.service import run
 
@@ -155,6 +157,10 @@ def test_scores_every_active_stock(conn: psycopg.Connection[Any]) -> None:
         assert doc["garch"]["status"] == "ok" and doc["moves"]["status"] == "ok"
         # The seeded S&P 500 never moves: no beta to track.
         assert doc["beta_path"]["status"] == "insufficient"
+        # Nor any swing or drop to divide by; and no factor returns have been stored.
+        for ratio in ("sortino", "calmar"):
+            assert doc[ratio]["status"] == "ok" and doc[ratio]["market"] is None
+        assert doc["fama_french"] == {"status": "missing"}
         assert doc["factors"]["momentum"]["status"] == "ok"
         assert doc["factors"]["low_volatility"]["peers"] == 4
     # The calmest stock ranks highest on low volatility.
@@ -204,6 +210,38 @@ def test_long_computing_does_not_lose_the_scores(
     result = run(conn, LATEST)
     conn.execute("SET idle_session_timeout = 0")
     assert result.written == 4
+
+
+class FakeFactors:
+    name = "fake"
+
+    def __init__(self, days: list[date] | None) -> None:
+        self.days = days
+
+    def fetch(self) -> pd.DataFrame:
+        if self.days is None:
+            raise ValueError("the library is down")
+        values = np.random.default_rng(3).normal(0, 0.01, (len(self.days), 6))
+        return pd.DataFrame(values, index=pd.DatetimeIndex(self.days), columns=FACTOR_COLUMNS)
+
+
+def test_the_factors_are_fetched_and_their_failure_costs_nothing_else(
+    conn: psycopg.Connection[Any],
+) -> None:
+    seed(conn)
+    result = run(conn, LATEST, FakeFactors(None))
+    assert result.written == 4 and result.factors == "failed: the library is down"
+    assert result.stats()["factors_to"] is None
+    assert result.status["fama_french"] == {"missing": 4}
+
+    result = run(conn, LATEST, FakeFactors(SESSIONS[:-40]))
+    assert result.stats()["factors_to"] == SESSIONS[-41].isoformat()
+    ff = scores(conn)["FOR"]["fama_french"]  # prices only: a foreign filer has it too
+    assert ff["status"] == "ok" and ff["obs"] == 756 and ff["end"] == SESSIONS[-41].isoformat()
+
+    # Down again: the stored factors still serve.
+    result = run(conn, LATEST, FakeFactors(None))
+    assert result.status["fama_french"] == {"ok": 4}
 
 
 def test_portfolio_partners(conn: psycopg.Connection[Any]) -> None:

@@ -1,47 +1,17 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatCompact, formatDate, formatPercent } from "@/lib/format";
 import type { Point } from "@/lib/ranges";
 import {
-  BAND_LABEL, F_SIGNALS, FACTOR_PARTS, FACTORS, M_INDICES, REGIME_LABEL, SCORES_ABOUT, type Scores,
+  BAND_LABEL, F_SIGNALS, FACTOR_PARTS, FACTORS, M_INDICES, REGIME_LABEL, type Scores,
   ZONE_LABEL, altmanSentence, beneishSentence, dcfSentence, factorWords, formatFactorValue,
-  type Portfolio, betaSentence, peSentence, peUnavailable, garchSentence, movesSentence, paceSentence, portfolioSentence, rate, riskSentence, scoreUnavailable,
+  type Portfolio, betaSentence, peSentence, peUnavailable, garchSentence, movesSentence, paceSentence, portfolioSentence, rate, riskSentence,
 } from "@/lib/scores";
+import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { PageLink } from "./PageLink";
+import { Card, Figures, Na } from "./RiskCard";
 import a from "./AnalyticsSection.module.css";
 import { BetaChart, FrontierChart, MovesChart, PeChart } from "./RiskCharts";
 import styles from "./RiskOutlook.module.css";
-
-function Card({ id, title, children, wide }: {
-  id: keyof typeof SCORES_ABOUT; title: string; children: ReactNode; wide?: boolean;
-}) {
-  return (
-    <article className={`${a.card} ${wide ? a.wide : ""}`} aria-labelledby={`r-${id}`}
-      data-testid={`risk-${id}`}>
-      <h3 id={`r-${id}`} className={a.cardTitle}>{title}</h3>
-      {children}
-      <p className={a.how}><Link href={SCORES_ABOUT[id]}>How is this calculated?</Link></p>
-    </article>
-  );
-}
-
-function Figures({ items }: { items: { label: string; value: string; testId?: string }[] }) {
-  return (
-    <dl className={a.figures}>
-      {items.map((it) => (
-        <div key={it.label}>
-          <dt>{it.label}</dt>
-          <dd className="num" data-testid={it.testId}>{it.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function Na({ s }: { s: { status: string } | undefined }) {
-  const text = scoreUnavailable(s);
-  return text ? <p className={a.na}>{text}</p> : null;
-}
 
 function Badge({ tone, children, testId }: {
   tone: "good" | "mid" | "bad"; children: ReactNode; testId?: string;
@@ -126,6 +96,7 @@ export function RiskOutlookLocked() {
         <li>Value, quality, momentum and low-volatility percentiles</li>
         <li>The growth the price implies (reverse DCF) and the multi-year trend</li>
         <li>Stocks that would have balanced it (a Markowitz optimizer)</li>
+        <li>Advanced analytics in plain words: Sortino, Calmar and Fama-French</li>
       </ul>
       <p className={styles.unlock}>
         <PageLink href="/pricing" className={styles.primary}>Unlock with a membership</PageLink>
@@ -401,6 +372,7 @@ export function RiskOutlook({ scores, daily }: { scores: Scores | null; daily: P
           <Balance p={s.portfolio} />
         </Card>
       </div>
+      <AdvancedAnalytics s={s} />
     </section>
   );
 }

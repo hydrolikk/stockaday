@@ -1,0 +1,38 @@
+/* The fold at the end of "Risk and outlook": a full-width row that opens onto the cards. */
+.fold { border-top: 1px solid var(--grid); }
+.fold > summary {
+  position: relative; display: grid; gap: 2px; padding: 18px 44px 18px 0; cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after {
+  content: ""; position: absolute; right: 14px; top: 50%; width: 9px; height: 9px;
+  margin-top: -7px; border: solid var(--text-secondary); border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.fold[open] > summary::after { margin-top: -2px; transform: rotate(225deg); }
+.fold > summary:hover .title { text-decoration: underline; }
+.title { margin: 0; font-size: 1.1rem; font-weight: 700; }
+.what { color: var(--text-secondary); font-size: 0.9rem; }
+.intro { margin: 0 0 16px; color: var(--text-muted); font-size: 0.85rem; }
+
+.text { margin: 0 0 10px; color: var(--text-secondary); font-size: 0.9rem; }
+.text b { color: var(--text-primary); }
+.beside th[scope="row"] { font-weight: 400; color: var(--text-primary); white-space: normal; }
+.beside tbody tr:first-child :is(th, td) { font-weight: 700; }
+
+/* An exposure: a dot in its likely range, on a line from −2 to 2 with a mark at 0. */
+.text + .exposures { margin: 16px 0 12px; }
+.scale { position: relative; height: 14px; margin: 4px 0; }
+.scale::before {
+  content: ""; position: absolute; inset: 6px 0; border-radius: 1px; background: var(--grid);
+}
+.zero { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-muted); }
+.band {
+  position: absolute; top: 4px; bottom: 4px; min-width: 2px; border-radius: 3px;
+  background: var(--series-1); opacity: 0.35;
+}
+.dot {
+  position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;
+  background: var(--series-1); box-shadow: 0 0 0 2px var(--surface-1);
+}

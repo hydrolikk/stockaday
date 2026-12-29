@@ -2,6 +2,7 @@
 
 - Prices: coverage of the last session, OHLC sanity and database size (jobs.prices.health).
 - Picks: today's and tomorrow's (UTC) stock_of_the_day rows exist.
+- Fama-French factors: a warning when the weekly job has not received new ones for a long time.
 - Website role: `web_ro` can read every table except people's data (PRIVATE_TABLES) and write none
   (M8 acceptance 4). On Neon, a role made in the console joins `neon_superuser`, which can read and
   write everything; this catches that.
@@ -24,13 +25,16 @@ from jobs.prices import health as price_health
 
 WEB_ROLE = "web_ro"
 WRITE_PRIVILEGES = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
-# People's data: only `web_app` and the jobs read these (migration 0039). A new table is closed to
-# `web_ro`: its migration grants SELECT on it, or its name goes here and in db/grants_web_ro.sql.
+FACTORS_LATE_DAYS = 120  # the library adds a month at a time, some five weeks after it ends
+# People's data: only `web_app` and the jobs read these (migration 0039). And factor_returns, which
+# we may not republish (SPEC §2.8). A new table is closed to `web_ro`: its migration grants SELECT
+# on it, or its name goes here and in db/grants_web_ro.sql.
 PRIVATE_TABLES = frozenset(
     {
         "achievement_awards",
         "app_settings",
         "app_users",
+        "factor_returns",
         "invites",
         "name_reports",
         "pick_votes",
@@ -77,6 +81,15 @@ def check_picks(conn: psycopg.Connection[Any], today: date, report: Report) -> N
         report.failures.append(f"no stock_of_the_day row for {', '.join(missing)}")
 
 
+def check_factors(conn: psycopg.Connection[Any], today: date, report: Report) -> None:
+    """The scores job goes on with the stored factors when the download fails, so say it here."""
+    row = conn.execute("SELECT max(session_date) FROM factor_returns").fetchone()
+    last: date | None = row[0] if row else None
+    report.stats["factors_to"] = str(last) if last else None
+    if last and (today - last).days > FACTORS_LATE_DAYS:
+        report.warnings.append(f"the Fama-French factors end on {last}: is the download failing?")
+
+
 def check_web_role(conn: psycopg.Connection[Any], report: Report, role: str = WEB_ROLE) -> None:
     exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone()
     if not exists:
@@ -111,7 +124,7 @@ def check_web_role(conn: psycopg.Connection[Any], report: Report, role: str = WE
     if unreadable:
         report.failures.append(f"{role} cannot read {', '.join(unreadable[:5])}")
     if exposed:
-        report.failures.append(f"{role} can read people's data: {', '.join(exposed[:5])}")
+        report.failures.append(f"{role} can read private tables: {', '.join(exposed[:5])}")
 
 
 def run(conn: psycopg.Connection[Any], today: date, now: datetime | None = None) -> Report:
@@ -121,6 +134,7 @@ def run(conn: psycopg.Connection[Any], today: date, now: datetime | None = None)
     report.failures += h.failures
     report.warnings += h.warnings
     check_picks(conn, today, report)
+    check_factors(conn, today, report)
     check_web_role(conn, report)
     return report
 

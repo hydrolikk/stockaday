@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { FRENCH_LIBRARY } from "@/components/AdvancedAnalytics";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { REPO_URL, isDemo } from "@/lib/demo";
@@ -69,7 +70,8 @@ export default function About() {
             </ul>
             <p>
               The private site uses daily prices from Yahoo Finance, filings and fundamentals from
-              SEC EDGAR, and headlines from Finnhub. The{" "}
+              SEC EDGAR, headlines from Finnhub, and factor returns from the Kenneth R. French Data
+              Library. The{" "}
               <a href={REPO_URL} rel="noopener noreferrer" target="_blank">source code</a> is
               public.
             </p>
@@ -642,6 +644,66 @@ export default function About() {
             The card gives the share of months with a lower P/E than today, the median, and the
             band holding 8 months in 10 (10th to 90th percentile), with the median P/E of the
             sector&apos;s stocks today. Companies with several share classes are left out.
+          </p>
+        </Section>
+
+        <Section id="sortino" title="19. Sortino ratio (advanced analytics)">
+          <p>
+            Over the last 756 sessions, about 3 years (at least 500), what the stock earned above cash
+            for each unit of downside deviation (Sortino and Price, 1994):
+          </p>
+          <F>Sortino = (252 · mean(rₜ) − r_f) / √(252 · mean(min(rₜ − r_f / 252, 0)²))</F>
+          <p>
+            r_f is the 4.3% used for the reverse DCF. Days above the cash rate count as 0 in the
+            denominator, which is still divided by all the days. The Sharpe ratio (1966) beside it has
+            the same numerator over the full volatility, √252 · stdev(rₜ). The S&amp;P 500&apos;s
+            figures cover the same sessions, without dividends (see Notation).
+          </p>
+        </Section>
+
+        <Section id="calmar" title="20. Calmar ratio (advanced analytics)">
+          <p>
+            Terry Young&apos;s ratio (1991), over the same 3 years: the compound yearly growth of the
+            total return index over its largest drop from a high.
+          </p>
+          <F>growth = (TR_end / TR_start)^(1 / years) − 1</F>
+          <F>drop = min over t of (TRₜ / highest TR up to t − 1)</F>
+          <F>Calmar = growth / −drop</F>
+          <p>
+            &ldquo;Back at its old high&rdquo; is the first session after the lowest point that closed
+            at or above the high before the drop. The drawdown card covers 5 years, so its worst drop
+            can be an older one.
+          </p>
+        </Section>
+
+        <Section id="fama-french" title="21. Fama-French five factors (advanced analytics)">
+          <p>
+            Eugene Fama and Kenneth French (2015) describe stock returns with five factors, each the
+            return of one group of US stocks less that of its opposite:
+          </p>
+          <ul>
+            <li><b>Market</b> (Mkt − RF): all US stocks, less one-month Treasury bills;</li>
+            <li><b>Size</b> (SMB): small companies less large ones;</li>
+            <li><b>Value</b> (HML): high book value for the price less low;</li>
+            <li><b>Profitability</b> (RMW): robust operating profits less weak ones;</li>
+            <li><b>Investment</b> (CMA): companies whose assets grow slowly less those whose assets
+              grow fast.</li>
+          </ul>
+          <F>rₜ − RFₜ = α + b·Mktₜ + s·SMBₜ + h·HMLₜ + r·RMWₜ + c·CMAₜ + εₜ</F>
+          <p>
+            One regression on daily total returns (OLS), over the last 756 sessions that the factors
+            cover (at least 500). The likely ranges are ±1.96 standard errors of Newey and West (1987,
+            5 lags), which allow for calm and wild spells. &ldquo;No clear link&rdquo;: the range
+            holds 0, or the exposure is under 0.1. Alpha is α × 252. R² is the share of the daily moves
+            that the five explain.
+          </p>
+          <p>
+            An exposure says how the price moved, not what the company is: a large company can move
+            like small ones. The factor returns come from the{" "}
+            <a href={FRENCH_LIBRARY} rel="noopener noreferrer" target="_blank">
+              Kenneth R. French Data Library
+            </a>, which publishes them some weeks late. The library does not allow its data to be
+            passed on, so we show only what we calculate from it.
           </p>
         </Section>
 

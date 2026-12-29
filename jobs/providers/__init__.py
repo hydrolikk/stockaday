@@ -15,6 +15,8 @@ import pandas as pd
 
 BAR_COLUMNS = ["symbol", "session_date", "open", "high", "low", "close", "volume"]
 ACTION_COLUMNS = ["symbol", "ex_date", "action", "value"]
+# Daily returns of the Fama-French factors, as fractions (table factor_returns).
+FACTOR_COLUMNS = ["market", "size", "value", "profitability", "investment", "cash"]
 
 
 def empty_bars() -> pd.DataFrame:
@@ -103,4 +105,12 @@ class NewsProvider(Protocol):
     def fetch(self, symbol: str, start: date, end: date) -> list[NewsArticle]:
         """Headlines about `symbol` (our ticker, e.g. 'BRK.B') published start..end inclusive
         (provider's dates). Raises on failure after the provider's own retries."""
+        ...
+
+
+class FactorProvider(Protocol):
+    name: str
+
+    def fetch(self) -> pd.DataFrame:
+        """Every day of the five factors: FACTOR_COLUMNS, indexed by session date, oldest first."""
         ...
