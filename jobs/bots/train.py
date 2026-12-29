@@ -31,9 +31,10 @@ MIN_TRAIN_ROWS = 200  # a fold needs this many known outcomes before it
 
 @dataclass
 class Panel:
-    calendar: pd.DatetimeIndex
+    calendar: pd.DatetimeIndex  # the sessions the stock prices cover
     closes: pd.DataFrame  # sessions × security_id
     market: pd.Series
+    drift: np.ndarray  # the market's mean daily log move from its first stored session, long before
 
 
 def load_panel(conn: psycopg.Connection[Any], before: date) -> Panel:
@@ -46,6 +47,7 @@ def load_panel(conn: psycopg.Connection[Any], before: date) -> Panel:
         raise RuntimeError("no S&P 500 sessions in benchmark_prices")
     calendar = pd.DatetimeIndex([pd.Timestamp(d) for d, _ in bench])
     market = pd.Series([float(c) for _, c in bench], index=calendar)
+    drift = _market_drift(market)
     rows = conn.execute(
         "SELECT security_id, session_date, close FROM daily_prices"
         " WHERE session_date < %s AND close > 0",
@@ -54,8 +56,13 @@ def load_panel(conn: psycopg.Connection[Any], before: date) -> Panel:
     long = pd.DataFrame(rows, columns=["sid", "d", "c"])
     long["d"] = pd.to_datetime(long["d"])
     long["c"] = long["c"].astype(float)
+    if len(long):
+        # The index goes back to 1928 and the stocks some 5 years. Every signal is a sessions ×
+        # stocks frame, so the empty decades would take 20 times the memory (25 GB, SPEC §5.11).
+        first = int(calendar.searchsorted(long["d"].min()))
+        calendar, market, drift = calendar[first:], market.iloc[first:], drift[first:]
     closes = long.pivot(index="d", columns="sid", values="c").reindex(calendar)
-    return Panel(calendar, closes, market)
+    return Panel(calendar, closes, market, drift)
 
 
 @dataclass
@@ -87,9 +94,10 @@ def _matrix(rows: Rows, spec: md.Spec, mask: np.ndarray) -> np.ndarray:
     return np.column_stack([rows.x[f][mask] for f in spec.features])
 
 
-def _market_drift(market: pd.Series, upto: int | None = None) -> float:
-    r = np.diff(np.log(market.to_numpy(float)[: None if upto is None else upto + 1]))
-    return float(np.nanmean(r)) if len(r) else 0.0
+def _market_drift(market: pd.Series) -> np.ndarray:
+    """At each session, the mean daily log move since the first one: what was known that day."""
+    logs = np.log(market.to_numpy(float))
+    return (logs - logs[0]) / np.maximum(np.arange(len(logs)), 1)
 
 
 def _mc_probs(
@@ -101,7 +109,7 @@ def _mc_probs(
         window = logr[max(0, t - md.MC_WINDOW + 1) : t + 1, c]
         out[k] = md.montecarlo_up(
             window,
-            _market_drift(panel.market, t),
+            float(panel.drift[t]),
             spec.sessions,
             md.seed_for("backtest", spec.name, t, c),
             paths,
@@ -167,7 +175,7 @@ def backtest(panel: Panel, rows: Rows, spec: md.Spec, logr: np.ndarray) -> dict[
 def fit(panel: Panel, rows: Rows, spec: md.Spec) -> dict[str, Any]:
     """The parameters used for the daily calls, fitted on every known outcome."""
     if spec.kind == "montecarlo":
-        return {"market_drift": _market_drift(panel.market)}
+        return {"market_drift": float(panel.drift[-1])}
     y = rows.y[spec.horizon]
     known = np.isfinite(y)
     return md.fit_logistic(_matrix(rows, spec, known), y[known])
