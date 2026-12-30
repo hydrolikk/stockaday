@@ -1,5 +1,5 @@
 import { StreamIcons } from "@/components/StreamIcons";
-import { LINK_ERRORS, PLATFORMS, PLATFORM_LABEL, type Platform, type StreamLink, channelUrl } from "@/lib/streamRules";
+import { PLATFORMS, PLATFORM_LABEL, type Platform, type StreamLink, channelUrl, linkResult } from "@/lib/streamRules";
 import { disconnectStream } from "./actions";
 import styles from "./account.module.css";
 
@@ -11,11 +11,7 @@ export function Streaming({ links, enabled, result, name, plan }: {
 }) {
   const shown = PLATFORMS.filter((p) => enabled.includes(p) || links.some((l) => l.platform === p));
   if (!shown.length) return null;
-  const linked = result?.startsWith("linked-") ? result.slice(7) : null;
-  const flash = linked
-    ? `Your ${PLATFORM_LABEL[linked as Platform] ?? ""} channel is linked.`
-    : result === "unlinked" ? "The channel is unlinked." : null;
-  const error = result ? LINK_ERRORS[result] : undefined;
+  const { flash, error } = linkResult(result);
   return (
     <section className="open-section" id="streaming" aria-labelledby="streaming-heading">
       <h2 id="streaming-heading" className="section-title">

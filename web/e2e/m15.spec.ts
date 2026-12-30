@@ -1,5 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
-import { ADMIN_EMAIL, MEMBER_EMAIL } from "./env";
+import { ADMIN_EMAIL, MEMBER_EMAIL, SITE_PASSWORD } from "./env";
 import { login, signInAs } from "./helpers";
 
 // M15: password reset, email verification, legal pages, rate limits and the sitemap (SPEC §5.6,
@@ -140,6 +140,35 @@ test.describe("M15: rate limits", () => {
     await page.getByLabel("Email").fill("someone@example.com");
     await page.getByRole("button", { name: "Log in" }).click();
     await expect(page.locator("#auth-error")).toHaveText("Too many tries. Wait a minute and try again.");
+  });
+});
+
+test.describe("the private site's password page", () => {
+  test("refuses even the right password after 10 tries from one address", async ({ page }, info) => {
+    test.setTimeout(90_000);
+    await startOfMinute(page);
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": testIp() });
+    await page.goto("/login");
+    const error = page.locator("#login-error");
+    const enter = async (password: string) => {
+      await page.getByLabel("Password").fill(password);
+      const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/login"));
+      await page.getByRole("button", { name: "Enter" }).click();
+      await answered;
+      await expect(page.getByRole("button", { name: "Enter" })).toBeEnabled();
+    };
+    for (let i = 0; i < 10; i++) {
+      await enter(`guess-${i}`);
+      await expect(error).toHaveText("Wrong password.");
+    }
+    await enter(SITE_PASSWORD);
+    await expect(error).toHaveText(/^Too many tries\. Try again in \d+ minutes?\.$/);
+    await page.screenshot({ path: `e2e/screenshots/login-too-many-${info.project.name}.png` });
+
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": testIp() }); // someone else gets in
+    await page.getByLabel("Password").fill(SITE_PASSWORD);
+    await page.getByRole("button", { name: "Enter" }).click();
+    await page.waitForURL((u) => u.pathname === "/");
   });
 });
 

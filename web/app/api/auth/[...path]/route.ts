@@ -1,4 +1,5 @@
 import { neonAuth } from "@/lib/neonAuth";
+import { isCounted, shareOf, whenThereIsRoom } from "@/lib/neonLimits";
 import { googleSignIn } from "@/lib/session";
 import { authLimit, hit, tooManyResponse } from "@/lib/rateLimit";
 
@@ -8,11 +9,6 @@ import { authLimit, hit, tooManyResponse } from "@/lib/rateLimit";
 // Deleting only the sign-in, for one, would leave the votes, the email address and the subscription
 // behind: accounts are deleted from the account page (lib/deleteAccount.ts), which removes everything.
 const READS = new Set(["get-session"]);
-// The calls that check a password or send or check an emailed code count against the per-IP auth limit.
-const LIMITED = new Set([
-  "sign-in/email", "sign-up/email",
-  "email-otp/send-verification-otp", "email-otp/verify-email", "email-otp/reset-password",
-]);
 // Signing in with Google: refused until the site turns it on.
 const SOCIAL = "sign-in/social";
 const SIGN_OUT = "sign-out";
@@ -36,10 +32,14 @@ export async function POST(request: Request, ctx: Ctx) {
   if (path === SOCIAL && !googleSignIn()) {
     return Response.json({ code: "GOOGLE_OFF", message: "Google sign-in is not available." }, { status: 404 });
   }
-  if (path !== SOCIAL && path !== SIGN_OUT && !LIMITED.has(path)) return notHere();
-  if (path !== SIGN_OUT) {
-    const verdict = await hit(authLimit(), request.headers);
+  if (path !== SOCIAL && path !== SIGN_OUT && !isCounted(path)) return notHere();
+  if (path === SIGN_OUT) return neonAuth().handler().POST(request, ctx);
+  // The per-IP auth limit, then the visitor's share of the count Neon Auth keeps for all of them.
+  for (const limit of isCounted(path) ? [authLimit(), shareOf(path)] : [authLimit()]) {
+    const verdict = await hit(limit, request.headers);
     if (!verdict.ok) return tooManyResponse(verdict);
   }
-  return neonAuth().handler().POST(request, ctx);
+  const body = await request.text(); // read once, sent again if Neon Auth has no room yet
+  const again = () => new Request(request.url, { method: "POST", headers: request.headers, body });
+  return whenThereIsRoom(() => neonAuth().handler().POST(again(), ctx));
 }

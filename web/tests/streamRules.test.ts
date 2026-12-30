@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  authorizeUrl, channelFrom, channelUrl, pkceChallenge, randomToken, readPending, validChannel,
+  authorizeUrl, channelFrom, channelUrl, linkResult, pkceChallenge, randomToken, readPending, validChannel,
 } from "@/lib/streamRules";
 
 describe("stream links", () => {
@@ -52,5 +52,14 @@ describe("stream links", () => {
     expect(readPending(JSON.stringify({ ...p, platform: "youtube" }), 1000)).toBeNull();
     expect(readPending("not json", 1000)).toBeNull();
     expect(readPending(null)).toBeNull();
+  });
+
+  it("says how a link went, and nothing for a word that is not ours", () => {
+    expect(linkResult("linked-kick")).toEqual({ flash: "Your Kick channel is linked." });
+    expect(linkResult("unlinked")).toEqual({ flash: "The channel is unlinked." });
+    expect(linkResult("denied")).toEqual({ error: "The link was cancelled." });
+    const odd = ["constructor", "toString", "__proto__", "hasOwnProperty", "linked-constructor", "linked-", "x", "",
+      undefined, ["denied", "denied"]];
+    for (const word of odd) expect(linkResult(word), String(word)).toEqual({});
   });
 });

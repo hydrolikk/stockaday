@@ -42,6 +42,29 @@ export async function answer(call: Promise<{ error: (AuthFailure & { status?: nu
   }
 }
 
+/**
+ * Asks Neon Auth to email a code. Straight from the browser when it can: Neon Auth sends 3 a minute per
+ * address that calls it, and through our server all visitors have the same one. A network that blocks
+ * Neon's address, or a site it does not know (a preview), goes through our server instead.
+ */
+export async function sendCode(
+  neon: string | null, email: string, type: "email-verification" | "forget-password",
+): Promise<AuthAnswer> {
+  if (neon) {
+    try {
+      const res = await fetch(`${neon}/email-otp/send-verification-otp`, {
+        method: "POST", credentials: "omit", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, type }),
+      });
+      const failure = res.ok ? null : (await res.json().catch(() => ({}))) as NonNullable<AuthFailure>;
+      return { failure, status: res.status };
+    } catch {
+      // Never left the browser: on to our own server.
+    }
+  }
+  return answer(authClient().emailOtp.sendVerificationOtp({ email, type }));
+}
+
 /** POST to an e2e-only test route (AUTH_FAKE=1); returns the failure, if any. */
 export async function fakePost(path: string, body: unknown): Promise<AuthAnswer> {
   const res = await fetch(path, {

@@ -20,7 +20,7 @@ describe("leaderboard names", () => {
     for (const bad of ["ab", "a".repeat(21), "-abc", "abc_", "héllo", "a<b>c", "tab\tbed!"]) {
       expect(checkNickname(bad).ok, bad).toBe(false);
     }
-    for (const reserved of ["Admin", "stock a day", "StockADay", "Player 12", "player_3", "support"]) {
+    for (const reserved of ["Admin", "Admin1", "stock a day", "StockADay", "stock_a_day", "Player 12", "player_3", "support"]) {
       expect(checkNickname(reserved), reserved).toEqual({ ok: false, error: "That name is reserved. Pick another." });
     }
   });

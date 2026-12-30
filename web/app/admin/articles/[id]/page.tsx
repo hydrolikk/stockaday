@@ -32,7 +32,7 @@ export default async function EditArticle({ params, searchParams }: Props) {
   const post = await postById(Number((await params).id));
   if (!post) notFound();
   const q = await searchParams;
-  const error = q.error ? ERRORS[q.error] : null;
+  const error = q.error && Object.hasOwn(ERRORS, q.error) ? ERRORS[q.error] : null;
   const notice = Object.keys(NOTICES).find((k) => q[k]);
   const live = post.status === "published";
   return (

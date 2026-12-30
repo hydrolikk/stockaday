@@ -21,6 +21,9 @@ describe("private leaderboard names", () => {
   it("refuse names that pass for the site", () => {
     expect(checkBoardName("Official picks")).toMatchObject({ ok: false });
     expect(checkBoardName("Stock A Day staff")).toMatchObject({ ok: false });
+    expect(checkBoardName("Stock_A_Day club")).toMatchObject({ ok: false });
+    expect(checkBoardName("Adm1n picks")).toMatchObject({ ok: false });
+    expect(checkBoardName("Support & resistance")).toMatchObject({ ok: false });
     expect(checkBoardName("Officially Bullish")).toMatchObject({ ok: true });
   });
 

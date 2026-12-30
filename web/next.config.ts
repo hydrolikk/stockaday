@@ -13,7 +13,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     const [policy, ...safety] = securityHeaders({
-      dsn: process.env.NEXT_PUBLIC_SENTRY_DSN, dev: process.env.NODE_ENV === "development",
+      dsn: process.env.NEXT_PUBLIC_SENTRY_DSN, neonAuth: process.env.NEON_AUTH_BASE_URL,
+      dev: process.env.NODE_ENV === "development",
     });
     // Private site: no indexing anywhere (SPEC §5.1). The public demo (§5.5) and the public
     // site (PUBLIC_SITE=1, §5.6) are indexable.

@@ -7,7 +7,7 @@ vi.stubEnv("BETTER_AUTH_URL", "https://stockaday.app/api/auth");
 const server = vi.fn();
 vi.stubGlobal("fetch", server);
 
-const { answer, authClient, failureText } = await import("@/lib/authClient");
+const { answer, authClient, failureText, sendCode } = await import("@/lib/authClient");
 const { tooManyResponse } = await import("@/lib/rateLimit");
 const refuse = (status: number, body: unknown) => server.mockImplementation(async () => Response.json(body, { status }));
 const signIn = () => answer(authClient().signIn.email({ email: "me@example.com", password: "not-this-one" }));
@@ -39,6 +39,42 @@ describe("the addresses the account forms call (SPEC §5.6)", () => {
       "GET get-session", "POST email-otp/reset-password", "POST email-otp/send-verification-otp",
       "POST email-otp/verify-email", "POST sign-in/email", "POST sign-in/social", "POST sign-out", "POST sign-up/email",
     ]);
+  });
+});
+
+describe("asking for an emailed code (SPEC §5.6)", () => {
+  const NEON = "https://auth.example.com/db/auth";
+  const direct = `${NEON}/email-otp/send-verification-otp`;
+  const asked = () => server.mock.calls.map(([url]) => String(url));
+
+  it("goes straight from the browser to Neon Auth, without cookies", async () => {
+    server.mockImplementation(async () => Response.json({ success: true }));
+    expect(await sendCode(NEON, "me@example.com", "forget-password")).toEqual({ failure: null, status: 200 });
+    expect(asked()).toEqual([direct]);
+    const init = server.mock.calls[0][1];
+    expect(init).toMatchObject({ method: "POST", credentials: "omit" });
+    expect(JSON.parse(init.body)).toEqual({ email: "me@example.com", type: "forget-password" });
+  });
+
+  it("goes through our server when the browser cannot reach it", async () => {
+    server.mockImplementation(async (url) => {
+      if (String(url) === direct) throw new TypeError("Failed to fetch");
+      return Response.json({ success: true });
+    });
+    expect(await sendCode(NEON, "me@example.com", "email-verification")).toEqual({ failure: null, status: 200 });
+    expect(asked()).toHaveLength(2);
+    expect(asked()[1]).toContain("/api/auth/email-otp/send-verification-otp");
+    server.mockClear();
+    await sendCode(null, "me@example.com", "email-verification");
+    expect(asked()).toHaveLength(1);
+    expect(asked()[0]).toContain("/api/auth/");
+  });
+
+  it("does not ask twice when Neon Auth says no", async () => {
+    refuse(429, { message: "Too many requests. Please try again later." });
+    const { failure, status } = await sendCode(NEON, "me@example.com", "email-verification");
+    expect(failureText(failure, status)).toMatch(/Too many tries/);
+    expect(asked()).toEqual([direct]);
   });
 });
 
