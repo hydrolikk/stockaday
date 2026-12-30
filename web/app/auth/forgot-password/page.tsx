@@ -22,7 +22,7 @@ export default async function Page() {
         <div className={styles.box}>
           <h1 className={`page-title ${styles.title}`}>Reset your password</h1>
           <p className="muted" style={{ margin: 0 }}>We will email you a code to choose a new one.</p>
-          <ResetForm fake={fakeAuth()} />
+          <ResetForm fake={fakeAuth()} neon={process.env.NEON_AUTH_BASE_URL ?? null} />
           <p className="muted" style={{ marginBottom: 0 }}>
             Remembered it? <Link href="/auth/sign-in">Log in</Link>
           </p>

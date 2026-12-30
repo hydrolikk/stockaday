@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { type AuthAnswer, answer, authClient, failureText, fakePost } from "@/lib/authClient";
+import { type AuthAnswer, answer, authClient, failureText, fakePost, sendCode } from "@/lib/authClient";
 import styles from "../../login/login.module.css";
 
 // Password reset by emailed code (SPEC §5.6): codes work on Neon's shared email service, where
 // reset links need the site's own SMTP. Step one never says whether the address has an account.
-export function ResetForm({ fake }: { fake: boolean }) {
+export function ResetForm({ fake, neon }: { fake: boolean; neon: string | null }) { // neon: Neon Auth's address
   const router = useRouter();
   const [email, setEmail] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,11 +27,11 @@ export function ResetForm({ fake }: { fake: boolean }) {
     }
   }
 
-  function sendCode(e: FormEvent<HTMLFormElement>) {
+  function askForCode(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const address = String(new FormData(e.currentTarget).get("email") ?? "").trim();
     run(() => fake ? fakePost("/api/test/otp", { action: "send" })
-      : answer(authClient().emailOtp.sendVerificationOtp({ email: address, type: "forget-password" })), () => setEmail(address));
+      : sendCode(neon, address, "forget-password"), () => setEmail(address));
   }
 
   function reset(e: FormEvent<HTMLFormElement>) {
@@ -47,7 +47,7 @@ export function ResetForm({ fake }: { fake: boolean }) {
 
   if (!email) {
     return (
-      <form onSubmit={sendCode} className={styles.form}>
+      <form onSubmit={askForCode} className={styles.form}>
         <label htmlFor="email" className={styles.label}>Email</label>
         <input id="email" name="email" type="email" required autoFocus autoComplete="email" className={styles.input} />
         {errorLine}

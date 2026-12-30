@@ -17,6 +17,8 @@ function envInt(name: string, fallback: number): number {
 
 /** Sign-in, sign-up, email codes and password resets: per IP and minute. */
 export const authLimit = (): Limit => ({ scope: "auth", max: envInt("RATE_LIMIT_AUTH", 10), windowSec: 60 });
+/** The password page of the private site: per IP and ten minutes. */
+export const sitePasswordLimit = (): Limit => ({ scope: "site", max: 10, windowSec: 600 });
 /** Search box requests (one per keystroke, debounced): per IP and minute. */
 export const searchLimit = (): Limit => ({ scope: "search", max: envInt("RATE_LIMIT_SEARCH", 60), windowSec: 60 });
 

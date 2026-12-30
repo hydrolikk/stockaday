@@ -75,7 +75,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           {verify && !verified && (
             <p className={styles.notice} data-testid="flash">Confirm your email address first, then you can become a member.</p>
           )}
-          {!verified && <VerifyEmail email={a.email} fake={fakeAuth()} />}
+          {!verified && <VerifyEmail email={a.email} fake={fakeAuth()} neon={process.env.NEON_AUTH_BASE_URL ?? null} />}
           {!v.premium && !maySubscribe(a, await signupsOpen(), v.admin) && (
             <p className={styles.notice} data-testid="waitlist">
               Memberships are invitation-only for now. You are on the list, and we will email you

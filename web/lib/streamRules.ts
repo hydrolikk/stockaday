@@ -101,10 +101,22 @@ export function channelFrom(platform: Platform, body: unknown): { id: string; ch
   return { id: String(id), channel };
 }
 
-export const LINK_ERRORS: Record<string, string> = {
+const LINK_ERRORS: Record<string, string> = {
   denied: "The link was cancelled.",
   expired: "That took too long or came from another browser. Try again.",
   failed: "The platform did not answer as expected. Try again in a moment.",
   taken: "That channel is already linked to another account.",
   off: "Linking that platform is not available yet.",
 };
+
+/**
+ * What the account page says after a link or an unlink, from the `stream` word in its address.
+ * Anyone can write anything there: a word that is not one of ours says nothing.
+ */
+export function linkResult(result: unknown): { flash?: string; error?: string } {
+  if (typeof result !== "string") return {};
+  if (result === "unlinked") return { flash: "The channel is unlinked." };
+  const linked = PLATFORMS.find((p) => result === `linked-${p}`);
+  if (linked) return { flash: `Your ${PLATFORM_LABEL[linked]} channel is linked.` };
+  return Object.hasOwn(LINK_ERRORS, result) ? { error: LINK_ERRORS[result] } : {};
+}

@@ -145,7 +145,7 @@ export default async function LifestyleAdmin({ searchParams }: { searchParams: P
           Sponsored cards: Seeking Alpha {sponsors["seeking-alpha"] ? <strong>set</strong> : "not set"} · Simply
           Wall St {sponsors["simply-wall-st"] ? <strong>set</strong> : "not set"}. A card shows only once its link is set.
         </p>
-        {q.error && <p className={styles.flashError} role="alert" data-testid="flash">{ERRORS[q.error] ?? "Something went wrong."}</p>}
+        {q.error && <p className={styles.flashError} role="alert" data-testid="flash">{Object.hasOwn(ERRORS, q.error) ? ERRORS[q.error] : "Something went wrong."}</p>}
         {flash && <p className={styles.flash} role="status" data-testid="flash">{FLASH[flash]}</p>}
         {categories.map((c) => (
           <section key={c.slug} id={`category-${c.slug}`} className="open-section" data-testid={`admin-${c.slug}`}>

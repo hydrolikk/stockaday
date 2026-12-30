@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { type AuthAnswer, answer, authClient, failureText, fakePost } from "@/lib/authClient";
+import { type AuthAnswer, answer, authClient, failureText, fakePost, sendCode } from "@/lib/authClient";
 import styles from "./account.module.css";
 
 // Email verification by code (SPEC §5.6). Needed to vote and to choose a leaderboard name, so one
 // person cannot play as many, and to pay, so receipts and account emails reach a real inbox.
-export function VerifyEmail({ email, fake }: { email: string; fake: boolean }) {
+export function VerifyEmail({ email, fake, neon }: {
+  email: string; fake: boolean; neon: string | null; // Neon Auth's address
+}) {
   const router = useRouter();
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +30,7 @@ export function VerifyEmail({ email, fake }: { email: string; fake: boolean }) {
   }
 
   const send = () => run(() => fake ? fakePost("/api/test/otp", { action: "send" })
-    : answer(authClient().emailOtp.sendVerificationOtp({ email, type: "email-verification" })), () => setSent(true));
+    : sendCode(neon, email, "email-verification"), () => setSent(true));
 
   function verify(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

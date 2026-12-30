@@ -455,9 +455,9 @@ All jobs are Python modules in `jobs/`, run as `uv run python -m jobs.<name>`. E
 
 ### 5.1 Access control
 - **Middleware** (code that runs before every request) redirects to `/login` unless a valid session cookie is present.
-- **Login:** `/login` checks `SITE_PASSWORD` and sets an HttpOnly cookie, signed with `SESSION_SECRET` and valid for 30 days.
+- **Login:** `/login` checks `SITE_PASSWORD` and sets an HttpOnly cookie, signed with `SESSION_SECRET` and valid for 30 days. At most 10 tries every ten minutes per IP address, right or wrong (`site` in the rate limits, §5.6); past that even the right password is refused until the ten minutes are over.
 - **No indexing:** `robots.txt` disallows everything, and every page sends an `X-Robots-Tag: noindex` header (until `PUBLIC_SITE=1`, §5.8).
-- **What browsers refuse** (`web/lib/securityHeaders.ts`, set on every answer by `next.config.ts`): a Content-Security-Policy, so no other site can show our pages in a frame, and scripts and requests stay on our own address (plus Sentry's when a DSN is set; pictures may come from any https address, for the Lifestyle covers); forms lead only to us and Stripe; no camera, microphone or location; and the older `X-Frame-Options`, `X-Content-Type-Options` and `Referrer-Policy`. A new outside script, request or form target needs its address added there: `e2e/browser-protections.spec.ts` fails on anything refused.
+- **What browsers refuse** (`web/lib/securityHeaders.ts`, set on every answer by `next.config.ts`): a Content-Security-Policy, so no other site can show our pages in a frame, and scripts and requests stay on our own address (plus Sentry's when a DSN is set, and Neon Auth's, to ask for an emailed code, §5.6; pictures may come from any https address, for the Lifestyle covers); forms lead only to us and Stripe; no camera, microphone or location; and the older `X-Frame-Options`, `X-Content-Type-Options` and `Referrer-Policy`. A new outside script, request or form target needs its address added there: `e2e/browser-protections.spec.ts` fails on anything refused.
 - **Usage analytics:** Vercel Web Analytics (`@vercel/analytics`, the `<Analytics />` component in the root layout) counts page views, visitors, referrers, countries and devices, with no cookies. The numbers are on the Vercel project's Analytics tab, which is turned on there; `/admin` (§5.6) covers accounts and data health, not traffic. The counter skips the password, so the login page and the open Lifestyle pages (§5.10) are counted for everyone: the middleware lets through the project's own four addresses (`/<id>/script.js`, `view`, `event`, `session`), which Vercel sets at build time in `NEXT_PUBLIC_VERCEL_OBSERVABILITY_CLIENT_CONFIG` (`web/lib/visitCounter.ts`), and the older `/_vercel/*`. With one shared password, it counts browsers, not people.
 
 ### 5.2 Routes
@@ -611,7 +611,7 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
 - **Logins:** Neon Auth (managed Better Auth; `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`),
   email and password, through `/api/auth/*`. Pages: `/auth/sign-up`, `/auth/sign-in`,
   `/auth/forgot-password`, `/account`. The session's user carries `emailVerified`. Only the endpoints
-  our forms call are passed on (the lists in `web/app/api/auth/[...path]/route.ts`): Neon Auth's others
+  our forms call are passed on (`web/app/api/auth/[...path]/route.ts` and `web/lib/neonLimits.ts`): Neon Auth's others
   (organizations, its admin tools, its API reference, changing an email) answer 404.
 - **Google sign-in** (off until `GOOGLE_SIGN_IN=1`): "Continue with Google" above the email form on
   `/auth/sign-in` and `/auth/sign-up`; the first use creates the account. Neon Auth runs it, with our
@@ -638,11 +638,20 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   excepted): the button is hidden and `startCheckout` sends the user back to `/account?verify=1`.
   The session cookie caches the user, so an unconfirmed answer is checked again against Neon Auth
   (`emailVerifiedNow`). Sign-up says the user accepts the terms and privacy policy (§5.8).
+- **Neon Auth's own limits** (`web/lib/neonLimits.ts`): Neon Auth counts tries by the address that calls it,
+  has no setting for it, and ignores any header naming the visitor (measured in December 2026: 5 sign-ins
+  and 5 sign-ups every 10 seconds, 3 codes sent and 9 checked a minute). Through our server all visitors
+  share that count, so:
+  - the browser asks Neon Auth for an emailed code itself (`sendCode` in `web/lib/authClient.ts`, no
+    cookies), and is counted alone. When it cannot reach it, the request goes through `/api/auth/*`;
+  - every other counted call has a share per visitor (scopes `neon:<call>`) under half of Neon's number, so
+    one visitor cannot use it up for the others;
+  - when Neon Auth still has no room, our server asks again for up to about 20 seconds instead of refusing.
 - **Rate limits** (M15, migration 0013): fixed one-minute windows counted in `rate_limits`, per
   scope and client, where the client is SHA-256 of the IP (`x-real-ip`, else the first
   `x-forwarded-for`, set by Vercel) and `SESSION_SECRET`: no address is stored. Scopes: `auth`
   (`RATE_LIMIT_AUTH`, default 10) for POSTs to Neon Auth's sign-in, sign-up, email-code and
-  reset endpoints and the e2e test routes; `search` (`RATE_LIMIT_SEARCH`, default 60) for
+  reset endpoints and the e2e test routes; `neon:<call>` (above; 10 or 60 seconds); `site` (10 every ten minutes) for the password page (§5.1); `search` (`RATE_LIMIT_SEARCH`, default 60) for
   `/api/search`; `vote` (`RATE_LIMIT_VOTE`, default 20) for votes and leaderboard name changes
   (§5.11); `report` (10) for name reports; `block` (30) for blocking players; `board` (`RATE_LIMIT_BOARD`, default 30) for private leaderboard changes; `watch` (`RATE_LIMIT_WATCH`, default 60) for watchlist changes (§5.12). Over the limit: 429 with `Retry-After`, and the forms say "Too many tries".
   Rows older than a day are deleted as requests go. Without `ACCOUNTS_DATABASE_URL` or on a
@@ -960,8 +969,9 @@ Registered users call the stock of the day twice: will it close higher or lower 
   level card. After a vote the row's check mark shows "+10 XP". When the level is higher than the
   last one this browser saw (`stockaday.level` in localStorage), a "Level up!" notice shows once.
 - **Names:** `app_users.nickname`, set under "Leaderboard name" on `/account` with a confirmed email (§5.6): 3–20 letters,
-  digits, spaces, `-` and `_`, unique regardless of case, with staff-like names and
-  "Player <n>" refused (`web/lib/nickname.ts`). Until set, the player shows as
+  digits, spaces, `-` and `_`, unique regardless of case, with "Player <n>" and names that pass for the site or its team
+  refused, look-alike digits and separators included: "Admin1", "stock_a_day"
+  (`web/lib/teamNames.ts`, `web/lib/nickname.ts`). Until set, the player shows as
   "Player <player_no>". The board never shows emails or account names.
 - **Word filter** (`web/lib/nameFilter.ts`, pure and tested): a player cannot pick a leaderboard name, nor
   name a private leaderboard, with an English or French slur, insult or vulgar word. It reads

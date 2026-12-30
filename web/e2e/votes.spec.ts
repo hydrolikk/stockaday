@@ -376,7 +376,7 @@ test.describe("votes and leaderboard", () => {
     await expect(input).toHaveAttribute("placeholder", /^Player \d+$/);
     const save = form.getByRole("button", { name: "Save" });
 
-    await input.fill("Admin");
+    await input.fill("stock_a_day");
     await save.click();
     await expect(form.getByRole("alert")).toHaveText("That name is reserved. Pick another.");
     await input.fill("bull run"); // taken, whatever the case

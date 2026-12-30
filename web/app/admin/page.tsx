@@ -73,7 +73,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (!v.admin) notFound();
   const { preview } = await getViewer();
   const sp = await searchParams;
-  const q = (sp.q ?? "").slice(0, 100);
+  const q = typeof sp.q === "string" ? sp.q.slice(0, 100) : ""; // written twice, it comes as a list
   const deleted = sp.deleted === "1";
   const [counts, open, invites, users, jobs, fresh, posts, reported] = await Promise.all([
     userCounts(), signupsOpen(), listInvites(), listUsers(q), jobHealth(), dataFreshness(), allPosts(), reportedNames(),

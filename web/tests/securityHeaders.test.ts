@@ -20,6 +20,13 @@ describe("what browsers refuse on our pages (SPEC §5.1)", () => {
     expect(rule(contentPolicy({ dsn: "not an address" }), "connect-src")).toBe("connect-src 'self'");
   });
 
+  it("lets the browser ask Neon Auth for an emailed code", () => {
+    const neonAuth = "https://ep-example.neonauth.us-east-1.aws.neon.tech/tickerday/auth";
+    expect(rule(contentPolicy({ neonAuth }), "connect-src"))
+      .toBe("connect-src 'self' https://ep-example.neonauth.us-east-1.aws.neon.tech");
+    expect(rule(contentPolicy({ neonAuth: "" }), "connect-src")).toBe("connect-src 'self'");
+  });
+
   it("lets the subscription forms lead to Stripe", () => {
     expect(rule(contentPolicy(), "form-action")).toContain("https://checkout.stripe.com https://billing.stripe.com");
   });
