@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 import { ADMIN_EMAIL } from "./env";
-import { login } from "./helpers";
+import { login, signInAs } from "./helpers";
 
 // The header (SPEC §5.4): the logo and the account links and menu on one bar, and under it a tab
 // strip that scrolls sideways when the tabs don't fit, never the page.
@@ -77,9 +77,9 @@ test(`a wide system font keeps ${who.link} beside the logo`, async ({ page }) =>
 test("the tabs scroll sideways on a phone and the current one is underlined and in view", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "a phone's width");
   await login(page, "/");
-  await page.goto("/lifestyle"); // open without the site password, so log in first
+  await page.goto("/past-picks"); // the last tab
   const strip = page.getByTestId("header-tabs");
-  const tab = strip.getByRole("link", { name: "Lifestyle" });
+  const tab = strip.getByRole("link", { name: "Archive" });
   await expect(tab).toHaveAttribute("aria-current", "page");
   await expect(strip.locator("[aria-current=page]")).toHaveCount(1);
   // Today's tab is the first; on a phone the last ones start out of view, so the strip scrolls.
@@ -91,7 +91,7 @@ test("the tabs scroll sideways on a phone and the current one is underlined and 
   expect(tabBox!.x + tabBox!.width).toBeLessThanOrEqual(stripBox!.x + stripBox!.width);
   // The yellow bar under it.
   expect(await tab.evaluate((el) => getComputedStyle(el, "::after").backgroundColor)).toBe("rgb(255, 212, 0)");
-  await page.getByRole("banner").screenshot({ path: "e2e/screenshots/header-tabs-lifestyle-phone.png" });
+  await page.getByRole("banner").screenshot({ path: "e2e/screenshots/header-tabs-last-phone.png" });
 
   // Scrolled back to the start by hand, Today shows again.
   await strip.evaluate((el) => { el.scrollLeft = 0; });
@@ -100,6 +100,16 @@ test("the tabs scroll sideways on a phone and the current one is underlined and 
   await page.goto("/");
   await expect(page.getByTestId("header-tabs").getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
   await page.getByRole("banner").screenshot({ path: "e2e/screenshots/header-tabs-today-phone.png" });
+});
+
+test("the tabs come in the same order for everyone", async ({ page }, info) => {
+  const tabs = page.getByTestId("header-tabs").getByRole("link");
+  await login(page, "/");
+  await expect(tabs).toHaveText(["Today", "Leaderboard", "Lifestyle", "Market", "Screener", "Watchlist", "Blog", "Archive"]);
+  await page.getByRole("banner").screenshot({ path: `e2e/screenshots/header-tabs-order-${info.project.name}.png` });
+  await signInAs(page, null);
+  await page.goto("/");
+  await expect(tabs).toHaveText(["Today", "Leaderboard", "Lifestyle", "Market", "Blog"]);
 });
 
 test("the current page's tab is marked; a stock page has none", async ({ page }) => {
