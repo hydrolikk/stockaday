@@ -7,6 +7,9 @@ about 250 articles, the newest; the news job asks again for the rest (`max_items
 The API key goes in the X-Finnhub-Token header, never in the URL (URLs end up in logs). If
 FINNHUB_API_KEY is not set, requests go without it: a proxy that adds the header (a "network
 secret") then supplies it; otherwise Finnhub answers 401 and the job says what is missing.
+
+Finnhub also answers 403 for a single stock it does not cover (seen live on 2026-12-29: KBR.V,
+a when-issued share on its first day). A stock it surely covers then tells the two apart.
 """
 
 from __future__ import annotations
@@ -29,10 +32,15 @@ MAX_PER_MINUTE = 50  # Finnhub's free limit is 60
 # (seen live on 2026-12-14: KO's 31-day windows came back with 244-249 articles that covered
 # only their last two weeks). The limit is not exact, so anything from 200 on counts as full.
 FULL_RESPONSE = 200
+COVERED = "AAPL"  # asked after a 403: if this is refused too, the key is the problem
 
 
 class FinnhubAuthError(ProviderAuthError):
     pass
+
+
+class FinnhubNotCoveredError(RuntimeError):
+    """Finnhub refuses this one stock; the others are not affected."""
 
 
 def parse_company_news(payload: Any) -> list[NewsArticle]:
@@ -86,15 +94,32 @@ class FinnhubNewsProvider:
         self.request_times: list[float] = []  # limiter clock at each first attempt
 
     def fetch(self, symbol: str, start: date, end: date) -> list[NewsArticle]:
-        self.request_times.append(self.limiter.wait())
-        url = f"/company-news?symbol={symbol}&from={start.isoformat()}&to={end.isoformat()}"
         try:
-            resp = get_with_retry(self.client, url, waits=self.waits, sleep=self.limiter.sleep)
+            resp = self._get(symbol, start, end)
         except httpx.HTTPStatusError as exc:
-            if exc.response.status_code in (401, 403):
+            if exc.response.status_code == 401 or (
+                exc.response.status_code == 403 and self._refuses_all(end)
+            ):
                 raise FinnhubAuthError(
                     f"Finnhub refused the request (HTTP {exc.response.status_code}): set"
                     " FINNHUB_API_KEY in .env (see .env.example)"
                 ) from exc
+            if exc.response.status_code == 403:
+                raise FinnhubNotCoveredError(f"Finnhub does not cover {symbol} (HTTP 403)") from exc
             raise
         return parse_company_news(resp.json())
+
+    def _get(self, symbol: str, start: date, end: date) -> httpx.Response:
+        self.request_times.append(self.limiter.wait())
+        url = f"/company-news?symbol={symbol}&from={start.isoformat()}&to={end.isoformat()}"
+        return get_with_retry(self.client, url, waits=self.waits, sleep=self.limiter.sleep)
+
+    def _refuses_all(self, day: date) -> bool:
+        """After a 403: is a stock Finnhub surely covers refused too?"""
+        try:
+            self._get(COVERED, day, day)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in (401, 403):
+                return True
+            raise
+        return False
