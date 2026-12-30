@@ -3,12 +3,18 @@
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { type AuthAnswer, answer, authClient, failureText, fakePost, sendCode } from "@/lib/authClient";
-import styles from "./account.module.css";
+import styles from "./VerifyEmail.module.css";
 
 // Email verification by code (SPEC §5.6). Needed to vote and to choose a leaderboard name, so one
-// person cannot play as many, and to pay, so receipts and account emails reach a real inbox.
-export function VerifyEmail({ email, fake, neon }: {
+// person cannot play as many, and to pay, so receipts and account emails reach a real inbox. It sits
+// at the top of the account page and, `inline`, in the vote box (§5.11), so nobody has to leave it.
+export interface VerifyEmailProps {
   email: string; fake: boolean; neon: string | null; // Neon Auth's address
+}
+
+export function VerifyEmail({ email, fake, neon, inline = false, onConfirmed }: VerifyEmailProps & {
+  inline?: boolean;
+  onConfirmed?: () => void; // instead of the account page's thanks
 }) {
   const router = useRouter();
   const [sent, setSent] = useState(false);
@@ -39,23 +45,28 @@ export function VerifyEmail({ email, fake, neon }: {
       : answer(authClient().emailOtp.verifyEmail({ email, otp })), async () => {
       // Refresh the cached session so the server sees the new state.
       if (!fake) await authClient().getSession({ query: { disableCookieCache: true } });
-      router.replace("/account?verified=1");
+      if (onConfirmed) onConfirmed();
+      else router.replace("/account?verified=1");
       router.refresh();
     });
   }
 
   return (
-    <div className={styles.verify} data-testid="verify-email">
+    <div className={inline ? styles.inline : styles.card} data-testid="verify-email">
       <p style={{ margin: 0 }}>
-        <strong>Confirm your email address.</strong> You need it to vote, to choose a
-        leaderboard name and to become a member.
+        {inline ? (
+          <><strong>One step left: confirm your email address.</strong> It keeps the game to one vote per person.</>
+        ) : (
+          <><strong>Confirm your email address.</strong> You need it to vote, to choose a
+          leaderboard name and to become a member.</>
+        )}
       </p>
       {!sent ? (
-        <button type="button" onClick={send} disabled={pending} className={styles.secondary}>
+        <button type="button" onClick={send} disabled={pending} className={inline ? styles.primary : styles.secondary}>
           {pending ? "Sending…" : "Email me a code"}
         </button>
       ) : (
-        <form onSubmit={verify} className={styles.verifyForm}>
+        <form onSubmit={verify} className={styles.form}>
           <label htmlFor="otp">Code sent to {email}</label>
           <input
             id="otp" name="otp" required autoFocus inputMode="numeric" autoComplete="one-time-code"

@@ -53,7 +53,11 @@ test.describe("M13: free visitors", () => {
     await page.goto("/stock/BRK.B");
     await expect(page.getByTestId("paywall")).toBeVisible();
     await expect(page.getByTestId("price-chart")).toHaveCount(0);
-    await expect(page.getByText(`${PLAN_PRICE_LABEL}, cancel any time.`)).toBeVisible();
+    // Memberships are closed in the tests: said here, before anyone registers for one.
+    await expect(page.getByTestId("invitation-only")).toContainText("invitation-only for now");
+    await expect(page.getByText(`${PLAN_PRICE_LABEL}, cancel any time.`)).toHaveCount(0);
+    await expect(page.getByTestId("paywall").getByRole("link", { name: "Join the waiting list" }))
+      .toHaveAttribute("href", "/auth/sign-up?next=/pricing");
     await page.screenshot({ path: `e2e/screenshots/m13-paywall-${info.project.name}.png`, fullPage: true });
 
     await page.goto("/past-picks");
@@ -64,10 +68,13 @@ test.describe("M13: free visitors", () => {
     expect(search.status()).toBe(401);
   });
 
-  test("the pricing page asks for an account first", async ({ page }, info) => {
+  test("the pricing page says memberships are by invitation before asking for an account", async ({ page }, info) => {
     await page.goto("/pricing");
     await expect(page.getByTestId("price")).toHaveText(PLAN_PRICE_LABEL);
-    await expect(page.getByRole("link", { name: "Create an account" })).toBeVisible();
+    await expect(page.getByTestId("terms-line")).toContainText("By invitation only for now."); // beside the price
+    await expect(page.getByTestId("invitation-only")).toContainText("Memberships are invitation-only for now");
+    await expect(page.getByRole("link", { name: "Join the waiting list" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Create an account" })).toHaveCount(0);
     await page.screenshot({ path: `e2e/screenshots/m13-pricing-${info.project.name}.png`, fullPage: true });
   });
 
@@ -113,7 +120,7 @@ test.describe("M13: sign up, approval and subscription", () => {
     await page.getByRole("button", { name: "Create account" }).click();
     await page.waitForURL("**/account");
     await expect(page.getByTestId("plan")).toHaveText("Free");
-    await expect(page.getByTestId("waitlist")).toBeVisible();
+    await expect(page.getByTestId("waitlist")).toContainText("you are on the waiting list");
     const header = page.getByRole("banner");
     await expect(header.getByRole("link", { name: "Unlock every stock" })).toBeVisible();
     await expect(header.getByTestId("auth-links")).toHaveCount(0);

@@ -8,6 +8,7 @@ import { LevelUp } from "@/components/LevelUp";
 import { achievementsFor } from "@/lib/achievementStats";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { VerifyEmail } from "@/components/VerifyEmail";
 import { isPaying, maySubscribe, planLabel } from "@/lib/access";
 import { recentSignIn } from "@/lib/deletionRules";
 import { formatDate } from "@/lib/format";
@@ -31,7 +32,6 @@ import { PrivateBoards } from "./PrivateBoards";
 import { SignOutButton } from "./SignOutButton";
 import { Streaming } from "./Streaming";
 import { StreamPictures } from "./StreamPictures";
-import { VerifyEmail } from "./VerifyEmail";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your account" };
@@ -78,8 +78,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           {!verified && <VerifyEmail email={a.email} fake={fakeAuth()} neon={process.env.NEON_AUTH_BASE_URL ?? null} />}
           {!v.premium && !maySubscribe(a, await signupsOpen(), v.admin) && (
             <p className={styles.notice} data-testid="waitlist">
-              Memberships are invitation-only for now. You are on the list, and we will email you
-              when your account is approved.
+              Memberships are invitation-only for now, and you are on the waiting list. Once you are
+              approved, a &ldquo;Become a member&rdquo; button shows here.
             </p>
           )}
           <dl className={styles.rows}>

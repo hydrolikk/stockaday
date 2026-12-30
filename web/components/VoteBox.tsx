@@ -13,6 +13,7 @@ import { CallMark } from "./CallMark";
 import { LevelLine } from "./Level";
 import { LevelUp } from "./LevelUp";
 import { PageLink } from "./PageLink";
+import { VerifyEmail, type VerifyEmailProps } from "./VerifyEmail";
 import styles from "./VoteBox.module.css";
 
 // The up-or-down votes on today's pick (SPEC §5.11): a panel per horizon (a week, 90 days), side by
@@ -20,7 +21,7 @@ import styles from "./VoteBox.module.css";
 // (behind a click) and big Up / Down buttons. A vote confirms with a check mark, then its panel is only the call,
 // the XP earned and still to win, and the crowd's split as a bar. The player's level and streak are
 // one line at the foot. Visitors get Register and Log in links instead of the buttons, and players who
-// have not confirmed their email a link to do it.
+// have not confirmed their email do it in the box: the buttons then take its place.
 
 const CONFIRM_MS = 1100;
 
@@ -77,9 +78,10 @@ function WhenScored({ vote }: { vote: HorizonVote }) {
   );
 }
 
-export function VoteBox({ ticker, initial, signedIn, confirmed, reference, announced, title }: {
+export function VoteBox({ ticker, initial, signedIn, confirmed, verify, reference, announced, title }: {
   ticker: string; initial: VoteState; signedIn: boolean;
   confirmed: boolean; // their email address: votes need it
+  verify: VerifyEmailProps | null; // what confirming it here takes; null for visitors
   reference: { date: string; close: number } | null;
   announced?: number; // the level the results reveal above it already announces
   title?: string | null; // a custom title an admin gave the player, in place of the level's
@@ -89,6 +91,7 @@ export function VoteBox({ ticker, initial, signedIn, confirmed, reference, annou
     Object.fromEntries(initial.votes.map((v) => [v.horizon, v.myVote ? "voted" : "open"])));
   const [chosen, setChosen] = useState<{ horizon: Horizon; direction: Direction } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [justConfirmed, setJustConfirmed] = useState(false);
   const [pending, startTransition] = useTransition();
   const box = useRef<HTMLElement>(null);
   const timeLeft = formatTimeLeft(voteClosesAt(state.pickDate) - useNow(initial.asOf));
@@ -123,7 +126,7 @@ export function VoteBox({ ticker, initial, signedIn, confirmed, reference, annou
   }
 
   const allVoted = signedIn && state.votes.every((v) => phase[v.horizon] === "voted" && v.myVote);
-  const toConfirm = signedIn && !confirmed && !state.votes.some((v) => v.myVote);
+  const toConfirm = signedIn && !confirmed && !justConfirmed && !state.votes.some((v) => v.myVote);
   const boxState = !signedIn ? "visitor" : toConfirm ? "unconfirmed" : !state.open ? "closed" : allVoted ? "voted" : ended ? "ended" : "open";
   const price = reference && <strong className="num">{formatPrice(reference.close)}</strong>;
 
@@ -166,14 +169,7 @@ export function VoteBox({ ticker, initial, signedIn, confirmed, reference, annou
           </div>
         </>
       ) : toConfirm ? (
-        <>
-          <p className={styles.pitch}>
-            One vote per person: confirm your email address, and your calls count from then on.
-          </p>
-          <div className={styles.actions}>
-            <Link href="/account" className={`${styles.button} ${styles.primary}`}>Confirm your email</Link>
-          </div>
-        </>
+        verify && <VerifyEmail {...verify} inline onConfirmed={() => { setError(null); setJustConfirmed(true); }} />
       ) : !state.open ? (
         <p className={styles.pitch}>Voting opens in a few minutes.</p>
       ) : (
@@ -241,6 +237,9 @@ export function VoteBox({ ticker, initial, signedIn, confirmed, reference, annou
             );
           })}
         </div>
+      )}
+      {justConfirmed && state.open && !ended && state.votes.every((v) => phase[v.horizon] === "open") && (
+        <p className={styles.pitch} role="status" data-testid="email-confirmed">Your email address is confirmed. Make your calls.</p>
       )}
       {signedIn && !toConfirm && state.open && ended && !allVoted && (
         <p className={styles.pitch} data-testid="vote-ended">

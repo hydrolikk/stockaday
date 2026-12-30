@@ -103,7 +103,7 @@ test("a missing stock still answers 404, and a visitor's watchlist still redirec
 
 test("a button shrinks while pressed, but not with reduced motion", async ({ page }) => {
   await login(page, "/past-picks", { as: null });
-  const button = page.getByRole("link", { name: "See membership" });
+  const button = page.getByRole("link", { name: "Join the waiting list" });
   const transform = () => button.evaluate((el) => getComputedStyle(el).transform);
   const press = async () => {
     const box = (await button.boundingBox())!;
