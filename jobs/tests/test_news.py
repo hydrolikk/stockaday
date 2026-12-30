@@ -14,7 +14,12 @@ import pytest
 from jobs.net import RateLimiter, peak_rate
 from jobs.news.service import NewsConfig, headline_key, prune, run
 from jobs.providers import ProviderAuthError
-from jobs.providers.finnhub import FinnhubAuthError, FinnhubNewsProvider, parse_company_news
+from jobs.providers.finnhub import (
+    FinnhubAuthError,
+    FinnhubNewsProvider,
+    FinnhubNotCoveredError,
+    parse_company_news,
+)
 from jobs.tests.conftest import FIXTURES
 from jobs.tests.fake_news import FakeNewsProvider, article
 
@@ -106,6 +111,27 @@ def test_a_bad_key_is_an_auth_error() -> None:
     with pytest.raises(FinnhubAuthError, match="FINNHUB_API_KEY") as err:
         provider(rec).fetch("KO", date(2025, 12, 1), date(2025, 12, 2))
     assert isinstance(err.value, ProviderAuthError)
+
+
+def test_a_403_is_about_one_stock_or_about_the_key() -> None:
+    days = (date(2025, 12, 1), date(2025, 12, 2))
+    refused = httpx.Response(403, json={"error": "You don't have access to this resource."})
+
+    rec = Recorder([refused, httpx.Response(200, json=[])])
+    p = provider(rec)
+    with pytest.raises(FinnhubNotCoveredError, match=r"KBR\.V") as err:
+        p.fetch("KBR.V", *days)
+    assert not isinstance(err.value, ProviderAuthError)
+    assert [r.url.params["symbol"] for r in rec.requests] == ["KBR.V", "AAPL"]
+    assert len(p.request_times) == 2  # both count towards the 50 a minute
+
+    for second in (refused, httpx.Response(401, json={"error": "Invalid API key"})):
+        with pytest.raises(FinnhubAuthError):
+            provider(Recorder([refused, second])).fetch("KO", *days)
+
+    # Finnhub down at that moment says nothing about the key.
+    with pytest.raises(httpx.HTTPStatusError):
+        provider(Recorder([refused, httpx.Response(404)])).fetch("KO", *days)
 
 
 def test_throttle_stays_at_50_per_minute() -> None:
@@ -294,6 +320,24 @@ def test_an_auth_error_stops_the_run(conn: psycopg.Connection[Any]) -> None:
     with pytest.raises(ProviderAuthError):
         run(conn, fake, NewsConfig(), TODAY)
     assert len(fake.calls) == 1
+
+
+def test_a_stock_finnhub_refuses_does_not_stop_the_others(conn: psycopg.Connection[Any]) -> None:
+    seed(conn, ("KBR.V", "KO", "PEP"))
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403 if request.url.params["symbol"] == "KBR.V" else 200, json=[])
+
+    for night in (1, 2):  # the second night starts with the first one's failure
+        finnhub = FinnhubNewsProvider(
+            api_key="k",
+            transport=httpx.MockTransport(answer),
+            limiter=RateLimiter(1000.0),
+        )
+        result = run(conn, finnhub, NewsConfig(backfill=False), TODAY)
+        assert list(result.failed) == ["KBR.V"]
+        assert result.nightly_ok == 2
+        assert status(conn, 1)[1:] == (None, night, "Finnhub does not cover KBR.V (HTTP 403)")
 
 
 def test_provisional_sessions_are_placed_again(conn: psycopg.Connection[Any]) -> None:
