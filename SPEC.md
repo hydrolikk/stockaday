@@ -595,7 +595,10 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   `/stock/<ticker>` page, `/about`, `/pricing` and the sign-in pages. Members see every stock page,
   the search (`/api/search` answers 401 otherwise, and the header hides the box), `/past-picks`,
   `/screener` (§5.15) and `/watchlist` (§5.12). `/pricing` lists what a membership adds.
-  Other pages show a paywall with the stock's name and a link to `/pricing`. The rules are pure
+  Other pages show a paywall with the stock's name and a link to `/pricing`. While sign-ups are closed,
+  `/pricing` and every paywall say that memberships are by invitation before a visitor registers, and
+  their button is "Join the waiting list"; opening sign-ups in `/admin` brings back the normal offer. No
+  email is sent on approval, and no page promises one. The rules are pure
   functions in `web/lib/access.ts`.
 - **Member:** a Stripe subscription in `active`, `trialing` or `past_due`; free access granted
   by an admin (`premium_override`); the Streamer plan; or an admin (`ADMIN_EMAILS`, comma-separated).
@@ -632,8 +635,8 @@ Prepared for the public launch; the shared password (§5.1) stays in front until
   OTP, `forget-password`), which works on Neon's shared email service; reset links would need
   custom SMTP. Step one always answers "if an account exists, we sent a code". Then code and new
   password; success lands on `/auth/sign-in?reset=1`.
-- **Email verification** (M15): `/account` shows "Confirm your email address" until it is
-  confirmed, by emailed code (`email-verification`). Votes and leaderboard names need it (§5.11), so
+- **Email verification** (M15): `/account` and the vote box (§5.11) ask for it until it is
+  confirmed, by emailed code (`email-verification`, `web/components/VerifyEmail.tsx`). Votes and leaderboard names need it (§5.11), so
   one person cannot play as many. Checkout needs a confirmed email too (admins
   excepted): the button is hidden and `startCheckout` sends the user back to `/account?verify=1`.
   The session cookie caches the user, so an unconfirmed answer is checked again against Neon Auth
@@ -857,7 +860,7 @@ Registered users call the stock of the day twice: will it close higher or lower 
 - **Who votes:** any signed-in account with a confirmed email (§5.6), once per pick and horizon, on today's pick only (UTC date).
   A vote is final. Before today's row is stored (just after midnight, until `pick-guard`) the box
   says voting opens shortly. Visitors see Register and Log in instead of the buttons, and players who
-  have not confirmed their email a link to do it. Off when
+  have not confirmed their email do it in the box, by emailed code: the vote buttons then take its place. Off when
   accounts are off (the demo): no box, no header link, `/leaderboard` is 404.
 - **The box** sits under the stock header on `/` (`web/components/VoteBox.tsx`), one of the few
   boxes on the stock page (§5.4): one box with nearly square corners and none inside it, its parts

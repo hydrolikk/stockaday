@@ -38,6 +38,20 @@ export default async function PricingPage() {
   let action: React.ReactNode;
   if (v.premium) {
     action = <p data-testid="already-member">{planLabel(v.account, v.admin) === "Streamer" ? "You have all of this free with the Streamer plan." : "You are a member."} <Link href="/account">Your account</Link></p>;
+  } else if (!v.user && !open) {
+    // Said before they register: an account is not yet a membership.
+    action = (
+      <>
+        <p className={styles.notice} data-testid="invitation-only">
+          <strong>Memberships are invitation-only for now.</strong> Create a free account to join the waiting
+          list. It also lets you vote on the stock of the day.
+        </p>
+        <div className={styles.actions}>
+          <Link href="/auth/sign-up?next=/pricing" className={styles.primary}>Join the waiting list</Link>
+          <Link href="/auth/sign-in?next=/pricing">I already have an account</Link>
+        </div>
+      </>
+    );
   } else if (!v.user) {
     action = (
       <div className={styles.actions}>
@@ -50,8 +64,8 @@ export default async function PricingPage() {
   } else if (!maySubscribe(v.account, open, v.admin)) {
     action = (
       <p className={styles.notice} data-testid="waitlist">
-        Memberships are invitation-only for now. You are on the list, and we will email you when
-        your account is approved.
+        Memberships are invitation-only for now, and you are on the waiting list. Once you are
+        approved, a &ldquo;Become a member&rdquo; button shows here and on <Link href="/account">your account page</Link>.
       </p>
     );
   } else {
@@ -68,7 +82,10 @@ export default async function PricingPage() {
         <section className={styles.page}>
           <h1 className="page-title">Membership</h1>
           {price && <p className={styles.price} data-testid="price">{price}</p>}
-          <p className="muted" style={{ margin: 0 }}>Monthly. Cancel any time from your account.</p>
+          <p className="muted" style={{ margin: 0 }} data-testid="terms-line">
+            {!v.premium && !maySubscribe(v.account, open, v.admin) && <strong>By invitation only for now. </strong>}
+            Monthly. Cancel any time from your account.
+          </p>
           <ul className={styles.features}>
             {perks.map(([title, text]) => <li key={title}><b>{title}.</b> {text}</li>)}
           </ul>

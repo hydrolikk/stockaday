@@ -164,7 +164,7 @@ test.describe("votes and leaderboard", () => {
     });
   });
 
-  test("a player with an unconfirmed email gets a way to confirm it, and no vote", async ({ page }, info) => {
+  test("a player confirms their email in the vote box, then votes there", async ({ page }, info) => {
     const confirmed = `soon-${info.project.name}@example.com`;
     const unconfirmed = `unverified-voter-${info.project.name}@example.com`;
     await withTodayPickLock(async (db) => {
@@ -176,8 +176,8 @@ test.describe("votes and leaderboard", () => {
       await login(page, "/", { as: unconfirmed });
       const box = page.getByTestId("vote-box");
       await expect(box).toHaveAttribute("data-state", "unconfirmed");
-      await expect(box.getByRole("button")).toHaveCount(0);
-      await expect(box.getByRole("link", { name: "Confirm your email" })).toHaveAttribute("href", "/account");
+      await expect(box.getByRole("button", { name: "Up" })).toHaveCount(0);
+      await expect(box.getByRole("button")).toHaveText(["Email me a code"]);
       await box.scrollIntoViewIfNeeded();
       await box.screenshot({ path: `e2e/screenshots/vote-unconfirmed-${info.project.name}.png` });
 
@@ -189,6 +189,26 @@ test.describe("votes and leaderboard", () => {
       await page.getByTestId("vote-7").getByRole("button", { name: "Up" }).click();
       await expect(box.getByRole("alert")).toHaveText(/^Confirm your email address first/);
       expect(await db`SELECT 1 FROM pick_votes WHERE user_id = ANY(${ids})`).toHaveLength(0);
+
+      // The code is asked for, corrected and accepted in the box, where the buttons then appear.
+      await page.reload();
+      await box.getByRole("button", { name: "Email me a code" }).click();
+      const code = box.getByLabel(`Code sent to ${unconfirmed}`);
+      await code.fill("111111");
+      await box.getByRole("button", { name: "Confirm" }).click();
+      await expect(box.getByRole("alert")).toHaveText(/That code is not right/);
+      await expect(box).toHaveAttribute("data-state", "unconfirmed");
+      await box.screenshot({ path: `e2e/screenshots/vote-code-${info.project.name}.png` });
+      await code.fill("123456");
+      await box.getByRole("button", { name: "Confirm" }).click();
+      await expect(box).toHaveAttribute("data-state", "open");
+      await expect(box.getByTestId("email-confirmed")).toBeVisible();
+      await expect(page).toHaveURL(/\/$/);
+      await box.screenshot({ path: `e2e/screenshots/vote-confirmed-${info.project.name}.png` });
+      await page.getByTestId("vote-7").getByRole("button", { name: "Up" }).click();
+      await expect(page.getByTestId("vote-7")).toHaveAttribute("data-state", "voted");
+      await expect(box.getByTestId("email-confirmed")).toHaveCount(0);
+      expect(await db`SELECT 1 FROM pick_votes WHERE user_id = ${`fake:${unconfirmed}`}`).toHaveLength(1);
     });
   });
 

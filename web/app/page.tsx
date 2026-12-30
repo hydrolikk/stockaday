@@ -11,7 +11,7 @@ import { getPick, todayUtc } from "@/lib/picks";
 import { getCloseBefore, getStockById } from "@/lib/stocks";
 import { newResults } from "@/lib/reveal";
 import { levelChange, tallyXp } from "@/lib/revealRules";
-import { emailVerifiedNow } from "@/lib/session";
+import { emailVerifiedNow, fakeAuth } from "@/lib/session";
 import { homeMetadata, siteJsonLd } from "@/lib/seo";
 import { sponsorFor } from "@/lib/sponsors";
 import { getViewer } from "@/lib/viewer";
@@ -79,6 +79,7 @@ export default async function Home() {
             belowHeader={votes && (
               <VoteBox
                 key={votes.pickDate} ticker={stock.ticker} initial={votes} signedIn={!!user} confirmed={confirmed}
+                verify={user && { email: user.email, fake: fakeAuth(), neon: process.env.NEON_AUTH_BASE_URL ?? null }}
                 reference={reference}
                 announced={level?.up ? level.after.level : undefined} title={account?.customTitle}
               />
