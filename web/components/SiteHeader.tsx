@@ -21,12 +21,13 @@ export async function SiteHeader() {
   const v = await getViewer();
   const tabs: Tab[] = [
     { href: "/", label: "Today", testId: "today-link" },
-    ...(v.premium ? [{ href: "/past-picks", label: "Archive", testId: "archive-link" }] : []),
+    ...(v.accounts ? [{ href: "/leaderboard", label: "Leaderboard", testId: "leaderboard-link" }] : []),
+    ...(isDemo() ? [] : [{ href: "/lifestyle", label: "Lifestyle" }]),
+    { href: "/market", label: "Market", testId: "market-link" },
     ...(v.premium && !isDemo() ? [{ href: "/screener", label: "Screener", testId: "screener-link" }] : []),
     ...(v.premium && v.user ? [{ href: "/watchlist", label: "Watchlist", testId: "watchlist-link" }] : []),
-    ...(v.accounts ? [{ href: "/leaderboard", label: "Leaderboard", testId: "leaderboard-link" }] : []),
-    { href: "/market", label: "Market", testId: "market-link" },
-    ...(isDemo() ? [] : [{ href: "/blog", label: "Blog" }, { href: "/lifestyle", label: "Lifestyle" }]),
+    ...(isDemo() ? [] : [{ href: "/blog", label: "Blog" }]),
+    ...(v.premium ? [{ href: "/past-picks", label: "Archive", testId: "archive-link" }] : []),
   ];
   return (
     <>
