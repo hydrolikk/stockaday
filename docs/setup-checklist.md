@@ -169,14 +169,14 @@ weekly articles where the card will go.
 - [ ] Weekly blog: the first draft is written on Sunday (needs the `ANTHROPIC_API_KEY` GitHub
       secret); review and publish it in `/admin/articles`.
 - At launch:
-  - [ ] Resend: verify stockaday.app (DNS records), then Neon → Email provider → Custom SMTP
+  - [x] Resend: verify stockaday.app (DNS records), then Neon → Email provider → Custom SMTP
         (host `smtp.resend.com`, port 465, user `resend`, password = Resend API key, sender
         e.g. `auth@stockaday.app`).
-  - [ ] Neon Auth: turn off "Allow Localhost".
+  - [x] Neon Auth: turn off "Allow Localhost".
   - [ ] Have the terms and privacy policy reviewed.
   - [ ] Data licence: Yahoo and Finnhub free data are personal use only. A public site with real
         prices needs a display licence (Tiingo, about $250/month) and Vercel Pro.
-  - [ ] Set `PUBLIC_SITE=1` (removes the password, lets search engines index the site).
+  - [x] Set `PUBLIC_SITE=1` (removes the password, lets search engines index the site).
 
 ## 8. Code follow-ups (Claude)
 

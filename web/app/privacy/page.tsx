@@ -138,6 +138,8 @@ export default function Privacy() {
         <li><strong>Neon</strong>: our database and login service (accounts, passwords, sessions,
           and the emails with sign-in and reset codes). When you ask for a code, your browser asks
           Neon directly, so Neon sees your IP address and uses it to limit repeated requests.</li>
+        <li><strong>Resend</strong>: delivers those emails, so it receives your email address and the
+          message with its code.</li>
         <li><strong>Stripe</strong>: payments and invoices.</li>
         <li><strong>Vercel</strong>: hosting and page-view statistics.</li>
         <li><strong>Sentry</strong>: error reports.</li>
