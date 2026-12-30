@@ -99,6 +99,7 @@ test.describe("M15: legal pages", () => {
     await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
     await expect(page.getByText("Who processes it for us")).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "delivers those emails" })).toContainText("Resend");
     await page.screenshot({ path: `e2e/screenshots/m15-privacy-${info.project.name}.png`, fullPage: true });
 
     await page.goto("/auth/sign-up");
