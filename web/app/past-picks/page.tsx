@@ -9,10 +9,11 @@ import { companyName } from "@/lib/names";
 import { returnSincePick } from "@/lib/pastPick";
 import { getPastPicks, todayUtc } from "@/lib/picks";
 import styles from "./past-picks.module.css";
+import { membersOnly } from "@/lib/seo";
 
 export const dynamic = "force-dynamic"; // today's pick changes at midnight UTC
 
-export const metadata: Metadata = { title: "Past picks" };
+export const metadata: Metadata = { title: "Past picks", ...membersOnly() };
 
 export default async function PastPicks() {
   const viewer = await getViewer();

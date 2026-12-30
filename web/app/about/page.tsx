@@ -7,8 +7,13 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { REPO_URL, isDemo } from "@/lib/demo";
 import { RATIO_GROUPS } from "@/lib/ratios";
 import styles from "./about.module.css";
+import { canonical } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "How the analytics are calculated" };
+export const metadata: Metadata = {
+  title: "How the analytics are calculated",
+  description: "Every ratio and measure on Stock A Day, with its formula and what it means in plain words: P/E, beta, volatility, Sharpe, drawdown and more.",
+  alternates: canonical("/about"),
+};
 
 function F({ children }: { children: ReactNode }) {
   return <code className={styles.formula}>{children}</code>;

@@ -9,9 +9,14 @@ import { billingConfigured } from "@/lib/stripe";
 import { getViewer, signupsOpen } from "@/lib/viewer";
 import styles from "../account/account.module.css";
 import { startCheckout } from "../account/actions";
+import { canonical } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Membership" };
+export const metadata: Metadata = {
+  title: "Membership",
+  description: "Today's stock is free. Members open every NYSE and Nasdaq stock we follow, the screener, risk scores, a watchlist and the archive.",
+  alternates: canonical("/pricing"),
+};
 
 // What a membership adds, checked against what the pages give members only (SPEC §5.6).
 const PERKS = [

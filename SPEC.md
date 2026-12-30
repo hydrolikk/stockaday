@@ -791,6 +791,14 @@ Weekly articles for readers and search engines, built from this site's data and 
   `/about`, the legal pages, and on the public site `/pricing`, `/delete-account`, `/blog`, `/lifestyle` with its categories and every published
   article (with its last change); on the demo, `/past-picks` and every stock. Member-only stock
   pages are not listed on the public site. The private site's sitemap is empty.
+- **What search engines and AI assistants read** (`web/lib/seo.ts`): the homepage's title is the site's
+  name and what it does, and its description names today's stock. Every page open to everyone has its
+  own description and a canonical link, so the `vercel.app` copy counts as the same page. The homepage
+  carries schema.org `Organization` and `WebSite`, articles carry `Article`. Shared links show
+  `public/og.png` (no market data on it). On the real site, stock pages and `/past-picks` are `noindex`:
+  visitors see only the membership offer there. `/llms.txt` lists the open pages and the articles for AI
+  assistants (404 on the private site and the demo). AI crawlers follow the same `robots.txt` rules as
+  the others: none is singled out.
 
 ### 5.9 Error tracking
 Sentry (`@sentry/nextjs`): `instrumentation.ts` (server and edge, plus `onRequestError`) and

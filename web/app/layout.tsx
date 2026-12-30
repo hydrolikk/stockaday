@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Manrope } from "next/font/google";
 import { DemoBanner } from "@/components/DemoBanner";
 import { indexable, isDemo, siteUrl } from "@/lib/demo";
+import { OPEN_GRAPH, SITE_DESCRIPTION } from "@/lib/seo";
 import { DEFAULT_THEME, THEME_COLORS, THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -24,7 +25,9 @@ export const metadata: Metadata = isDemo()
   : {
       title: { default: "Stock A Day", template: "%s · Stock A Day" },
       metadataBase: new URL(siteUrl()),
-      description: "One stock a day from the NYSE and Nasdaq, told through its price, filings and news.",
+      description: SITE_DESCRIPTION,
+      openGraph: OPEN_GRAPH, // the title and description come from each page
+      twitter: { card: "summary_large_image" },
       ...(indexable() ? {} : { robots: { index: false, follow: false } }),
     };
 

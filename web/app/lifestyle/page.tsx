@@ -10,6 +10,7 @@ import { PREVIEW_SMALL, nameInText } from "@/lib/lifestyleRules";
 import { ShelfList } from "./ShelfList";
 import { Top } from "./Top";
 import styles from "./lifestyle.module.css";
+import { canonical } from "@/lib/seo";
 
 // The Lifestyle page (SPEC §5.10): a few items of each category, a menu to jump between them and a
 // button to each category's own page. Open to everyone, even while the rest of the site needs the
@@ -19,6 +20,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Lifestyle",
   description: "Books, clothing and more, picked by Stock A Day for people who like markets.",
+  alternates: canonical("/lifestyle"),
 };
 
 export default async function LifestylePage() {
