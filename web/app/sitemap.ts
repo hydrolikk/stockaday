@@ -15,7 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!indexable()) return [];
   const base = siteUrl();
   const pages: MetadataRoute.Sitemap = [
-    { url: `${base}/`, changeFrequency: "daily", priority: 1 },
+    { url: `${base}/`, lastModified: new Date().toISOString().slice(0, 10), changeFrequency: "daily", priority: 1 },
     { url: `${base}/about`, changeFrequency: "monthly" },
     { url: `${base}/market`, changeFrequency: "daily", priority: 0.6 },
     { url: `${base}/disclaimer`, changeFrequency: "yearly", priority: 0.2 },

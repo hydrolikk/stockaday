@@ -7,12 +7,14 @@ import { formatDate, formatPercent } from "@/lib/format";
 import { PERIODS, breadthSentence, cellTitle, heat } from "@/lib/market";
 import { getBreadth, getSectorTable } from "@/lib/marketData";
 import styles from "@/components/Market.module.css";
+import { canonical } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "The market",
   description:
     "How many stocks are rising with the market, and which sectors have led or lagged the S&P 500.",
+  alternates: canonical("/market"),
 };
 
 const HEAT_CLASS: Record<number, string | undefined> = {

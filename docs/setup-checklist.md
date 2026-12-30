@@ -173,6 +173,10 @@ weekly articles where the card will go.
         (host `smtp.resend.com`, port 465, user `resend`, password = Resend API key, sender
         e.g. `auth@stockaday.app`).
   - [x] Neon Auth: turn off "Allow Localhost".
+  - [ ] Google Search Console: add the domain property `stockaday.app`, verify it with the DNS record it
+        gives (in Vercel), then submit `https://stockaday.app/sitemap.xml`.
+  - [ ] Bing Webmaster Tools: import the site from Google Search Console (Bing also feeds some AI
+        assistants).
   - [ ] Have the terms and privacy policy reviewed.
   - [ ] Data licence: Yahoo and Finnhub free data are personal use only. A public site with real
         prices needs a display licence (Tiingo, about $250/month) and Vercel Pro.

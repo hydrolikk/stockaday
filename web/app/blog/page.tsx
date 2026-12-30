@@ -5,12 +5,14 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { publishedPosts } from "@/lib/blog";
 import styles from "./blog.module.css";
 import { postMeta } from "./PostDate";
+import { canonical } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "The week in stocks",
   description:
     "Every week, a closer look at a few of the stocks of the day: how they did against the market and their competitors, and why.",
+  alternates: canonical("/blog"),
 };
 
 export default async function BlogIndex() {

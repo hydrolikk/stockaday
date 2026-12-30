@@ -12,6 +12,7 @@ import { sponsorFor } from "@/lib/sponsors";
 import { getViewer } from "@/lib/viewer";
 import { isWatched } from "@/lib/watchlist";
 import { WatchButton } from "@/app/watchlist/WatchControls";
+import { canonical, membersOnly } from "@/lib/seo";
 
 // Rendered per request: who may see the page depends on the visitor (SPEC §5.6).
 export const dynamic = "force-dynamic";
@@ -21,7 +22,11 @@ type Props = { params: Promise<{ ticker: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await findStock((await params).ticker);
   if (found.kind !== "found") return { title: "Stock not found" };
-  return { title: `${companyName(found.stock.securityName)} (${found.stock.ticker})` };
+  return {
+    title: `${companyName(found.stock.securityName)} (${found.stock.ticker})`,
+    alternates: canonical(`/stock/${encodeURIComponent(found.stock.ticker)}`),
+    ...membersOnly(),
+  };
 }
 
 export default async function StockPage({ params }: Props) {
